@@ -205,6 +205,12 @@ meson_subprojects=(
 
 section_switch meson-configure "meson: configure"
 
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  FATAL_LINK_WARNINGS="-Wl,-fatal_warnings -Wl,-no_warn_duplicate_libraries"
+else
+  FATAL_LINK_WARNINGS=-Wl,--fatal-warnings
+fi
+
 rm -rf _build
 # shellcheck disable=SC2046
 meson setup _build \
@@ -218,9 +224,9 @@ meson setup _build \
       -D buildtype=${BUILDTYPE:?} \
       -D build-tests=${RUN_MESON_TESTS} \
       -D c_args="$(echo -n $C_ARGS)" \
-      -D c_link_args="$(echo -n $C_LINK_ARGS) -Wl,--fatal-warnings" \
+      -D c_link_args="$(echo -n $C_LINK_ARGS) ${FATAL_LINK_WARNINGS}" \
       -D cpp_args="$(echo -n $CPP_ARGS)" \
-      -D cpp_link_args="$(echo -n $CPP_LINK_ARGS) -Wl,--fatal-warnings" \
+      -D cpp_link_args="$(echo -n $CPP_LINK_ARGS) ${FATAL_LINK_WARNINGS}" \
       -D enable-glcpp-tests=false \
       -D libunwind=${UNWIND} \
       ${DRI_LOADERS} \

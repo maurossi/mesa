@@ -838,3 +838,85 @@ debian-x86_32:
     VULKAN_DRIVERS: "swrast"
     DRI_LOADERS:
       -D glvnd=disabled
+
+
+macos-aarch64:
+  extends:
+    - .build-common
+    - .use-macos-aarch64
+    - .meson-build-only
+  needs: []
+  rules:
+    # Only run in nightly pipelines; macOS is not supported by any company and
+    # as such cannot block merge requests as nobody would be able to address
+    # blocking issues.
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: on_success
+    # Allow manual runs in merge requests
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $GITLAB_USER_LOGIN != "marge-bot"
+      when: manual
+    # Allow manual runs in forks
+    - if: $CI_PROJECT_NAMESPACE != "mesa"
+      when: manual
+  variables:
+    BUILDTYPE: debug
+    GALLIUM_DRIVERS: "llvmpipe,softpipe,zink"
+    GALLIUM_DUMP_CPU: "true"
+    UNWIND: "enabled"
+    S3_JWT_FILE: $CI_PROJECT_DIR/s3_jwt
+    OBJC: cc
+  timeout: 1h
+  before_script: []  # just to override the default before_script; see explanation below
+  script:
+    # The default shell on macOS is zsh, and we're currently relying on a bash
+    # hack of defining functions in env vars to export them from one script to
+    # another (see setup-test-env.sh), so we need to copy-paste everything
+    # that ends in a job script into a single string and execute that in bash.
+    # Note to self: might be able to `chsh -s /bin/bash` while creating the
+    # image, and drop the hack below.
+    - |
+      env bash <(cat <<'SCRIPT_END'
+      set -e
+
+      export SCRIPTS_DIR=$(mktemp -d) &&
+      curl -L -s --retry 4 -f --retry-all-errors --retry-delay 60 -O --output-dir "${SCRIPTS_DIR}" "${CI_PROJECT_URL}/-/raw/${CI_COMMIT_SHA}/.gitlab-ci/setup-test-env.sh" &&
+      . ${SCRIPTS_DIR}/setup-test-env.sh
+      eval "$S3_JWT_FILE_SCRIPT"
+
+      section_start install_brew "Install brew"
+      NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+      eval "$(/opt/homebrew/bin/brew shellenv)"
+      section_end install_brew
+
+      section_start install_deps "Install Mesa dependencies"
+      cat > Brewfile <<EOL
+      brew "bison"
+      brew "expat"
+      brew "gettext"
+      brew "libx11"
+      brew "libxcb"
+      brew "libxdamage"
+      brew "libxext"
+      brew "libxrandr"
+      brew "llvm"
+      brew "molten-vk"
+      brew "ninja"
+      brew "pkg-config"
+      brew "uv"
+      EOL
+      brew update
+      brew bundle --verbose
+      uv venv --managed-python --python 3.14 _venv
+      export PATH="$PWD/_venv/bin:$PATH"
+      uv pip install --python _venv/bin/python mako packaging pyyaml meson
+      section_end install_deps
+
+      export PATH="/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+      export EXTRA_OPTION="$EXTRA_OPTION -D moltenvk-dir=$(brew --prefix molten-vk)"
+
+      section_start build-glx-dri "Build with glx=dri"
+      DRI_LOADERS="$DRI_LOADERS -D glx=dri" .gitlab-ci/meson/build.sh
+      section_end build-glx-dri
+
+      SCRIPT_END
+      ) </dev/null

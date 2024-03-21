@@ -1,0 +1,5 @@
+.use-macos-aarch64:
+  # Only use this machine for nightly or manual jobs
+  tags: [gst-mac-arm]
+  # FIXME: generate our own build & test containers with everything we need pre-installed
+  image: "registry.freedesktop.org/gstreamer/gstreamer/macos-arm64/26-tahoe:2025-09-30.0"
