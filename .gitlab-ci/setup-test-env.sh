@@ -36,10 +36,14 @@ function _error_msg() (
 # Some date binaries (like the BusyBox one) use -D instead of -d for date parsing.
 # This fallback handles both cases: try GNU coreutils-style first, then fallback to BusyBox if it fails.
 # The BusyBox fallback needs '|| true' because it returns an error status even when it outputs the time.
+if [[ "$OSTYPE" == "darwin"* ]]; then
+export JOB_START_S=$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "${CI_JOB_STARTED_AT:?}" +"%s")
+else
 export JOB_START_S=$(
   date -u +"%s" -d "$CI_JOB_STARTED_AT" 2>/dev/null ||
   { date -u +"%s" -D "%Y-%m-%dT%H:%M:%SZ" "$CI_JOB_STARTED_AT" 2>/dev/null || true; }
 )
+fi
 
 function get_job_seconds {
     DATE_S=$(date -u +"%s")
