@@ -51,6 +51,7 @@ MESA_VK_LIB_SUFFIX_broadcom := broadcom
 MESA_VK_LIB_SUFFIX_panfrost := panfrost
 MESA_VK_LIB_SUFFIX_virtio := virtio
 MESA_VK_LIB_SUFFIX_swrast := lvp
+MESA_VK_LIB_SUFFIX_nouveau := nouveau
 
 include $(CLEAR_VARS)
 
@@ -123,6 +124,7 @@ LOCAL_SHARED_LIBRARIES += \
     libhidlbase \
     libutils
 ifeq ($(shell test $(PLATFORM_SDK_VERSION) -ge 35; echo $$?), 0)
+LOCAL_STATIC_LIBRARIES += libzstd
 LOCAL_SHARED_LIBRARIES += libui
 LOCAL_STATIC_LIBRARIES += libzstd
 MESON_GEN_PKGCONFIGS += ui
@@ -133,6 +135,14 @@ endif
 ifneq ($(filter true, $(BOARD_MESA3D_PERFETTO)),)
 LOCAL_STATIC_LIBRARIES += libperfetto_client_experimental
 MESON_GEN_PKGCONFIGS += perfetto
+endif
+
+ifeq ($(strip $(BOARD_MESA3D_GALLIUM_VA)),true)
+LIBVA_DIR := hardware/intel/common/libva
+LIBVA_VERSION_MAJOR := $(shell sed -n -e 's/va_api_major_version *= *//p' $(LIBVA_DIR)/meson.build)
+LIBVA_VERSION_MINOR := $(shell sed -n -e 's/va_api_minor_version *= *//p' $(LIBVA_DIR)/meson.build)
+MESON_GEN_PKGCONFIGS += libva:$(LIBVA_VERSION_MAJOR).$(LIBVA_VERSION_MINOR)
+LOCAL_SHARED_LIBRARIES += libva
 endif
 
 __MY_SHARED_LIBRARIES := $(LOCAL_SHARED_LIBRARIES)
@@ -217,6 +227,12 @@ endif
 ifneq ($(filter true, $(BOARD_MESA3D_PERFETTO)),)
 # Module 'libgpudataproducer', produces '/vendor/lib{64}/libgpudataproducer.so'
 $(eval $(call mesa3d-lib,libgpudataproducer,,MESA3D_LIBGPUDATAPRODUCER_BIN))
+endif
+
+ifeq ($(strip $(BOARD_MESA3D_GALLIUM_VA)),true)
+# Module 'libgallium_drv_video', produces '/vendor/lib{64}/dri/libgallium_drv_video.so'
+# This module also trigger video driver symlinks creation process
+$(eval $(call mesa3d-lib,libgallium_drv_video,dri,MESA3D_GALLIUM_VA_BIN))
 endif
 
 #-------------------------------------------------------------------------------
