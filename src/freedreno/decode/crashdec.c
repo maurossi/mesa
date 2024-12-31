@@ -995,11 +995,14 @@ decode_indexed_registers(void)
                      !strcmp(name, "CP_DRAW_STATE") ||
                      !strcmp(name, "CP_ROQ_DBG") || 0;
 
-         if (!strcmp(name, "CP_SQE_STAT") || !strcmp(name, "CP_BV_SQE_STAT"))
+         if (!strcmp(name, "CP_SQE_STAT") || !strcmp(name, "CP_BV_SQE_STAT") ||
+             !strcmp(name, "CP_AQE_STAT_0") || !strcmp(name, "CP_AQE_STAT_1"))
             dump_cp_sqe_stat(buf);
 
          if (!strcmp(name, "CP_SQE_UCODE_DBG") ||
-             !strcmp(name, "CP_BV_SQE_UCODE_DBG"))
+             !strcmp(name, "CP_BV_SQE_UCODE_DBG") ||
+             !strcmp(name, "CP_AQE_UCODE_DBG_0") ||
+             !strcmp(name, "CP_AQE_UCODE_DBG_1"))
             dump_cp_ucode_dbg(buf);
 
          if (!strcmp(name, "CP_MEM_POOL_DBG"))
