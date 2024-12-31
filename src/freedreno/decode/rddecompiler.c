@@ -447,6 +447,163 @@ decompile_domain(uint32_t pkt, const uint32_t *dwords, uint32_t sizedwords,
 
 static void
 decompile_commands(const uint32_t *dwords, uint32_t sizedwords, int level,
+                   uint32_t *cond_count);
+
+static void
+decompile_mesh_shader_desc(const uint32_t *dwords, int level)
+{
+   struct rnndomain *dom;
+   int i;
+
+   dom = rnn_finddomain(rnn->db, "A8XX_MESH_SHADER");
+
+   for (i = 0; i < 26; i++) {
+      struct rnndecaddrinfo *info = rnndec_decodeaddr(rnn->vc, dom, i, 0);
+      if (strcmp(info->name, "TASK_IB_BASE") == 0 ||
+          strcmp(info->name, "MESH_IB_BASE") == 0) {
+         uint64_t ib_addr = dwords[i] | ((uint64_t)dwords[i+1] << 32);
+         uint32_t ib_size = dwords[i + 2];
+
+         if (ib_addr) {
+            uint32_t *ptr = hostptr(ib_addr);
+            if (strcmp(info->name, "TASK_IB_BASE") == 0)
+               printlvl(level, "/* task shader */ {\n");
+            else
+               printlvl(level, "/* mesh shader */ {\n");
+            printlvl(level + 1, "begin_mesh_ib();\n");
+
+            decompile_commands(ptr, ib_size, level + 1, NULL);
+
+            printlvl(level + 1, "end_mesh_ib();\n");
+            printlvl(level, "}\n");
+         } else {
+            printlvl(level, "pkt(cs, 0x0);\n");
+            printlvl(level, "pkt(cs, 0x0);\n");
+            printlvl(level, "pkt(cs, 0x0);\n");
+         }
+         i += 2;
+         continue;
+      }
+
+      if (strstr(info->name, "CS_BASE") ||
+          strcmp(info->name, "SP_PS_BASE") == 0) {
+         printlvl(level, "/* %s */\n", info->name);
+         decompile_shader(NULL, 0, &dwords[i], level, false);
+         i++;
+         continue;
+      }
+
+      char *decoded;
+      if (!(info && info->typeinfo)) {
+         printlvl(level, "pkt(cs, 0x%x);\n", dwords[i]);
+         continue;
+      }
+      uint32_t value = dwords[i];
+      decoded = rnndec_decodeval(rnn->vc, info->typeinfo, value);
+
+      printlvl(level, "/* %s */\n", decoded);
+      printlvl(level, "pkt(cs, 0x%x);\n", dwords[i]);
+
+      free(decoded);
+      free(info->name);
+      free(info);
+   }
+}
+
+static void
+decompile_aqe(const uint32_t *dwords, uint32_t sizedwords, int level)
+{
+   struct rnndomain *dom;
+   int i;
+
+   dom = rnn_finddomain(rnn->db, "CP_SEND_ME_TO_AQE");
+
+   printlvl(level, "pkt7(cs, CP_SEND_ME_TO_AQE, %u);\n", sizedwords);
+
+   uint32_t slot_count = 0;
+
+   for (i = 0; i < sizedwords; i++) {
+      struct rnndecaddrinfo *info = NULL;
+      if (dom) {
+         info = rnndec_decodeaddr(rnn->vc, dom, i, 0);
+      }
+
+      if (strcmp(info->name, "SLOT_COUNT") == 0) {
+         slot_count = dwords[i];
+      }
+
+      if (strcmp(info->name, "SHADER_IB_ADDRS") == 0) {
+         uint64_t ibaddrs_addr = dwords[i] | ((uint64_t)dwords[i+1] << 32);
+         uint64_t ibsizes_addr = dwords[i+2] | ((uint64_t)dwords[i+3] << 32);
+         uint64_t *ibaddrs = hostptr(ibaddrs_addr);
+         uint32_t *ibsizes = hostptr(ibsizes_addr);
+
+         printlvl(level, "{\n");
+         printlvl(level + 1, "begin_rt();\n");
+
+         for (unsigned j = 0; j < slot_count - 1; j++) {
+            uint64_t ibaddr = ibaddrs[j];
+            uint32_t ibsize = ibsizes[j];
+
+            printlvl(level + 1, "/* shader %u */ {\n", j);
+            printlvl(level + 2, "begin_rt_ib();\n");
+
+            uint32_t *ptr = hostptr(ibaddr);
+            decompile_commands(ptr, ibsize, level + 2, NULL);
+
+            printlvl(level + 2, "end_rt_ib();\n");
+            printlvl(level + 1, "}\n");
+         }
+
+         printlvl(level + 1, "end_rt();\n");
+         printlvl(level, "}\n");
+
+         i += 3; /* end_rt() emits 4 dwords. Skip the extra 3 dwords. */
+         continue;
+      }
+
+      if (strcmp(info->name, "SHADER_DESCRIPTOR") == 0) {
+         uint64_t desc_addr = dwords[i] | ((uint64_t)dwords[i+1] << 32);
+         uint32_t *desc = hostptr(desc_addr);
+
+         printlvl(level, "{\n");
+         printlvl(level + 1, "begin_mesh_shader_desc();\n");
+
+         decompile_mesh_shader_desc(desc, level + 1);
+
+         printlvl(level + 1, "end_mesh_shader_desc();\n");
+         printlvl(level, "}\n");
+         i++; /* end_mesh_shader_desc() emits 2 dwords. Skip the extra one. */
+         continue;
+      }
+
+      char *decoded;
+      if (!(info && info->typeinfo)) {
+         printlvl(level, "pkt(cs, 0x%x);\n", dwords[i]);
+         continue;
+      }
+      uint64_t value = dwords[i];
+      bool reg64 = info->typeinfo->high >= 32 && i < sizedwords - 1;
+      if (reg64) {
+         value |= (uint64_t)dwords[i + 1] << 32;
+      }
+      decoded = rnndec_decodeval(rnn->vc, info->typeinfo, value);
+
+      printlvl(level, "/* %s */\n", decoded);
+      printlvl(level, "pkt(cs, 0x%x);\n", dwords[i]);
+      if (reg64) {
+         printlvl(level, "pkt(cs, 0x%x);\n", dwords[i + 1]);
+         i++;
+      }
+
+      free(decoded);
+      free(info->name);
+      free(info);
+   }
+}
+
+static void
+decompile_commands(const uint32_t *dwords, uint32_t sizedwords, int level,
                    uint32_t *cond_count)
 {
    int dwords_left = sizedwords;
@@ -577,6 +734,8 @@ decompile_commands(const uint32_t *dwords, uint32_t sizedwords, int level,
                decompile_domain(val, dwords + 1, count - 1, dom_name, packet_name,
                                 level);
             }
+         } else if (val == CP_SEND_ME_TO_AQE) {
+            decompile_aqe(dwords + 1, count - 1, level);
          } else {
             const char *packet_name = pktname(val);
             const char *dom_name = packet_name;
