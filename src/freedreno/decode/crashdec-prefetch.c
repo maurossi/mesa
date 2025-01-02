@@ -182,7 +182,14 @@ handle_prefetch(const uint32_t *dwords, uint32_t sizedwords)
    if (!options.ibs[1].rem)
       return;
 
-   struct ib *ib1 = scan_cmdstream(&rb_state, 1, dwords, sizedwords);
+   struct ib *ib1;
+
+   if (!dwords) {
+      push_ib(&rb_state, &(struct ib){ options.ibs[1].base, sizedwords });
+      ib1 = &rb_state.history[0];
+   } else {
+      ib1 = scan_cmdstream(&rb_state, 1, dwords, sizedwords);
+   }
 
    if (!ib1)
       return;
@@ -231,7 +238,7 @@ handle_prefetch(const uint32_t *dwords, uint32_t sizedwords)
        * This approach works in practice because there will be some other pkts
        * in IB1 to setup for the next tile, breaking up prefetch.
        */
-      if (ib2) {
+      if (ib2 && dwords) {
          assert(options.ibs[2].crash_found);
          struct ib *first_rb_ib = get_ib(&rb_state, 0);
 

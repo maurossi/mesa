@@ -564,13 +564,13 @@ snapshot_shader_block(uint32_t type, uint32_t pipe, int sp, int usptp,
 }
 
 static inline void
-snapshot_gpu_object(uint64_t gpuaddr, uint32_t size, uint32_t *buf)
+snapshot_gpu_object(int type, uint64_t gpuaddr, uint32_t size, uint32_t *buf)
 {
    if (!snapshot)
       return;
 
    struct snapshot_gpu_object_v2 gpu_object = {
-      .type = SNAPSHOT_GPU_OBJECT_GENERIC,
+      .type = type,
       .gpuaddr = gpuaddr,
       .ptbase = 0,  /* We don't have this.. use magic value? */
       .size = size / 4, /* dwords */
