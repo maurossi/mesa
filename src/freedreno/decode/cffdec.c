@@ -2939,7 +2939,7 @@ parse_cp_indirect(const uint32_t *dwords, uint32_t sizedwords, uint64_t *ibaddr,
       /* a5xx+.. high 32b of gpu addr, then size: */
       *ibaddr = dwords[0];
       *ibaddr |= ((uint64_t)dwords[1]) << 32;
-      *ibsize = dwords[2];
+      *ibsize = dwords[2] & 0xfffff;
 
       return dwords + 3;
    } else {
