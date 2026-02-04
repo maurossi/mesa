@@ -2876,6 +2876,14 @@ tu6_emit_viewport_fdm(struct tu_cs *cs, struct tu_cmd_buffer *cmd,
       state.vp.viewport_count = cmd->state.max_fdm_layers;
    unsigned size = tu6_viewport_size<CHIP>(cmd->device, &state.vp, &state.rs);
    tu_cs_begin_sub_stream(&cmd->sub_cs, size, cs);
+   if (CHIP >= A8XX) {
+      if (state.fake_single_viewport) {
+         for (int i = 1; i < state.vp.viewport_count; i++)
+            state.vp.viewports[i] = state.vp.viewports[0];
+      }
+      tu6_emit_viewport<CHIP>(cs, &state.vp, rs);
+      return;
+   }
    tu_create_fdm_bin_patchpoint(cmd, cs, size, TU_FDM_NONE,
                                 fdm_apply_viewports<CHIP>, state);
    cmd->state.rp.shared_viewport |= !cmd->state.per_view_viewport &&
@@ -2944,6 +2952,8 @@ fdm_apply_scissors(struct tu_cmd_buffer *cmd, struct tu_cs *cs, void *data,
 
    struct vk_viewport_state vp = state->vp;
 
+   bool hw_transform = CHIP >= A8XX && !binning && !state->custom_resolve;
+
    for (unsigned i = 0; i < vp.scissor_count; i++) {
       unsigned view = (state->share_scale || views == 1) ? 0 : i;
       VkExtent2D frag_area = tile->frag_areas[view];
@@ -2951,6 +2961,23 @@ fdm_apply_scissors(struct tu_cmd_buffer *cmd, struct tu_cs *cs, void *data,
       VkRect2D scissor =
          state->fake_single_viewport ? state->vp.scissors[0] : state->vp.scissors[i];
       VkOffset2D hw_viewport_offset = hw_viewport_offsets[view];
+
+      if (hw_transform) {
+         int32_t min_x = MAX2(scissor.offset.x, bin.offset.x);
+         int32_t min_y = MAX2(scissor.offset.y, bin.offset.y);
+         int32_t max_x =
+            MIN2(scissor.offset.x + (int32_t)scissor.extent.width,
+                 bin.offset.x + (int32_t)bin.extent.width);
+         int32_t max_y =
+            MIN2(scissor.offset.y + (int32_t)scissor.extent.height,
+                 bin.offset.y + (int32_t)bin.extent.height);
+         vp.scissors[i].offset = (VkOffset2D) { min_x, min_y };
+         vp.scissors[i].extent = (VkExtent2D) {
+            (uint32_t)MAX2(max_x - min_x, 0),
+            (uint32_t)MAX2(max_y - min_y, 0),
+         };
+         continue;
+      }
 
       VkOffset2D tile_start = common_bin_offset;
       if (state->custom_resolve && !binning) {
