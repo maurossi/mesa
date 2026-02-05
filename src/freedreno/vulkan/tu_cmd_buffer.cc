@@ -4017,14 +4017,6 @@ tu6_tile_render_end(struct tu_cmd_buffer *cmd, struct tu_cs *cs,
    tu_cs_sanity_check(cs);
 }
 
-static void
-tu_identity_frag_area(struct tu_cmd_buffer *cmd,
-                      struct tu_tile_config *tile)
-{
-   for (unsigned i = 0; i < tu_fdm_num_layers(cmd); i++)
-      tile->frag_areas[i] = (VkExtent2D) { 1, 1 };
-}
-
 static VkResult
 tu_allocate_transient_attachments(struct tu_cmd_buffer *cmd, bool sysmem)
 {
@@ -4219,21 +4211,15 @@ tu_cmd_render_tiles(struct tu_cmd_buffer *cmd,
                else
                   tx = tile_row_i;
 
-               struct tu_tile_config _tile = {
-                  .pos = { tx1 + tx, ty },
-                  .pipe = pipe,
-                  .slot_mask = 1u << (slot_row + tx),
-                  .sysmem_extent = { 1, 1 },
-                  .gmem_extent = { 1, 1 },
-               };
+               struct tu_tile_config _tile;
                struct tu_tile_config *tile = &_tile;
                if (has_fdm) {
                   tile = &tiles[ty * vsc->tile_count.width + (tx1 + tx)];
                   if (tile->merged_tile || !tile->visible_views)
                      continue;
                } else {
-                  tu_calc_bin_visibility(cmd, tile, fdm_offsets);
-                  tu_identity_frag_area(cmd, tile);
+                  _tile = tu_calc_tile(cmd, tx1 + tx, ty, pipe,
+                                       1u << (slot_row + tx), fdm, fdm_offsets);
                }
 
 #ifdef HAVE_PERFETTO

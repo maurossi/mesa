@@ -237,6 +237,29 @@ tu_calc_bin_visibility(struct tu_cmd_buffer *cmd,
    }
 }
 
+struct tu_tile_config
+tu_calc_tile(struct tu_cmd_buffer *cmd,
+             uint32_t x, uint32_t y,
+             uint32_t pipe, uint32_t slot_mask,
+             const struct tu_image_view *fdm,
+             const VkOffset2D *fdm_offsets)
+{
+   struct tu_tile_config tile = {
+      .pos = { x, y },
+      .pipe = pipe,
+      .slot_mask = slot_mask,
+      .sysmem_extent = { 1, 1 },
+      .gmem_extent = { 1, 1 },
+   };
+   tu_calc_bin_visibility(cmd, &tile, fdm_offsets);
+   if (fdm || (TU_DEBUG(FDM) && cmd->state.pass->has_fdm))
+      tu_calc_frag_area(cmd, &tile, fdm, fdm_offsets);
+   else
+      for (unsigned i = 0; i < tu_fdm_num_layers(cmd); i++)
+         tile.frag_areas[i] = (VkExtent2D) { 1, 1 };
+   return tile;
+}
+
 static bool
 try_merge_tiles(struct tu_tile_config *dst, struct tu_tile_config *src,
                 unsigned views, bool has_abs_bin_mask, bool shared_viewport)

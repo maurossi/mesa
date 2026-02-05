@@ -94,4 +94,11 @@ tu_calc_bin_visibility(struct tu_cmd_buffer *cmd,
                        struct tu_tile_config *tile,
                        const VkOffset2D *offsets);
 
+struct tu_tile_config
+tu_calc_tile(struct tu_cmd_buffer *cmd,
+             uint32_t x, uint32_t y,
+             uint32_t pipe, uint32_t slot_mask,
+             const struct tu_image_view *fdm,
+             const VkOffset2D *fdm_offsets);
+
 #endif
