@@ -98,8 +98,12 @@ panfrost_precomp_shader_create(
 
    pan_cast_and_pack(spd.cpu, SHADER_PROGRAM, cfg) {
       cfg.stage = pan_shader_stage(&res->info);
+#if PAN_ARCH >= 15
+      cfg.register_count = pan_register_count(res->info.work_reg_count);
+#else
       cfg.register_allocation =
          pan_register_allocation(res->info.work_reg_count);
+#endif
       cfg.binary = res->code_ptr;
       cfg.preload.r48_r63 = (res->info.preload >> 48);
       cfg.flush_to_zero_mode = panfrost_ftz_mode(&res->info);

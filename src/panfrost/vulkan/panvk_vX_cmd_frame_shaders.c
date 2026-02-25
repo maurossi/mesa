@@ -250,8 +250,12 @@ get_frame_shader(struct panvk_device *dev,
    panvk_priv_mem_write_desc(shader->spd, 0, SHADER_PROGRAM, cfg) {
       cfg.stage = MALI_SHADER_STAGE_FRAGMENT;
       cfg.fragment_coverage_bitmask_type = MALI_COVERAGE_BITMASK_TYPE_GL;
+#if PAN_ARCH >= 15
+      cfg.register_count = pan_register_count(shader->info.work_reg_count);
+#else
       cfg.register_allocation =
          pan_register_allocation(shader->info.work_reg_count);
+#endif
       cfg.binary = panvk_priv_mem_dev_addr(shader->code_mem);
       cfg.preload.r48_r63 = shader->info.preload >> 48;
    }

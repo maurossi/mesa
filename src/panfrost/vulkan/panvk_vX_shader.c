@@ -1324,8 +1324,12 @@ panvk_shader_upload(struct panvk_device *dev,
             cfg.vertex_warp_limit = MALI_WARP_LIMIT_HALF;
 #endif
 
+#if PAN_ARCH >= 15
+         cfg.register_count = pan_register_count(shader->info.work_reg_count);
+#else
          cfg.register_allocation =
             pan_register_allocation(shader->info.work_reg_count);
+#endif
          cfg.binary = panvk_shader_variant_get_dev_addr(shader);
          cfg.preload.r48_r63 = (shader->info.preload >> 48);
          cfg.flush_to_zero_mode = shader_ftz_mode(shader);
@@ -1343,8 +1347,12 @@ panvk_shader_upload(struct panvk_device *dev,
       panvk_priv_mem_write_desc(shader->spds.all_points, 0, SHADER_PROGRAM,
                                 cfg) {
          cfg.stage = pan_shader_stage(&shader->info);
+#if PAN_ARCH >= 15
+         cfg.register_count = pan_register_count(shader->info.work_reg_count);
+#else
          cfg.register_allocation =
             pan_register_allocation(shader->info.work_reg_count);
+#endif
          cfg.binary = panvk_shader_variant_get_dev_addr(shader);
          cfg.preload.r48_r63 = (shader->info.preload >> 48);
          cfg.flush_to_zero_mode = shader_ftz_mode(shader);
@@ -1358,8 +1366,12 @@ panvk_shader_upload(struct panvk_device *dev,
       panvk_priv_mem_write_desc(shader->spds.all_triangles, 0, SHADER_PROGRAM,
                                 cfg) {
          cfg.stage = pan_shader_stage(&shader->info);
+#if PAN_ARCH >= 15
+         cfg.register_count = pan_register_count(shader->info.work_reg_count);
+#else
          cfg.register_allocation =
             pan_register_allocation(shader->info.work_reg_count);
+#endif
          cfg.binary = panvk_shader_variant_get_dev_addr(shader) +
                       shader->info.vs.no_psiz_offset;
          cfg.preload.r48_r63 = (shader->info.preload >> 48);

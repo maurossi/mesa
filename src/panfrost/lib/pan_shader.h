@@ -28,7 +28,15 @@ pan_shader_stage(const struct pan_shader_info *info)
 }
 #endif
 
-#if PAN_ARCH >= 7
+#if PAN_ARCH >= 15
+static inline uint32_t pan_register_count(unsigned work_reg_count)
+{
+	assert(work_reg_count <= 128);
+        /* Do MAX2 here to ensure empty shaders (work_reg_count = 0) still end
+         * up in the range [16, 128] */
+        return MAX2(work_reg_count, 16);
+}
+#elif PAN_ARCH >= 7
 static inline enum mali_shader_register_allocation
 pan_register_allocation(unsigned work_reg_count)
 {
@@ -221,8 +229,16 @@ pan_shader_get_spd_addr(const struct pan_shader_info *shader_info,
                         uint64_t spd_ptr)
 {
    uint64_t ret = spd_ptr;
-
-#if PAN_ARCH >= 14
+#if PAN_ARCH >= 15
+   if (shader_info->stage == MESA_SHADER_COMPUTE) {
+      struct mali_shader_program_pointer_packed spp;
+      pan_pack(&spp, SHADER_PROGRAM_POINTER, ctx) {
+         ctx.register_count = pan_register_count(shader_info->work_reg_count);
+         ctx.pointer = spd_ptr;
+      }
+      ret = ((uint64_t)spp.opaque[1] << 32) | spp.opaque[0];
+   }
+#elif PAN_ARCH == 14
    if (shader_info->stage == MESA_SHADER_COMPUTE)
       ret |= pan_register_allocation(shader_info->work_reg_count);
 #endif
