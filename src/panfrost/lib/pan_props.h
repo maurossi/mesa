@@ -77,6 +77,8 @@ uint64_t pan_clamp_to_usable_va_range(const struct pan_kmod_dev *dev,
 uint64_t pan_choose_gpu_va_alignment(const struct pan_kmod_vm *vm,
                                      uint64_t size);
 
+unsigned pan_max_threads_per_wg(const struct pan_kmod_dev_props *props);
+
 unsigned pan_compute_max_threads_per_core(const struct pan_kmod_dev_props *props,
                                           unsigned work_reg_count);
 

@@ -754,8 +754,9 @@ panfrost_get_compute_state_info(struct pipe_context *pipe, void *cso,
 
    unsigned threads_per_core =
       pan_compute_max_threads_per_core(props, cs->info.work_reg_count);
+   unsigned max_threads_per_wg = pan_max_threads_per_wg(props);
    /* max_threads is "per-block", don't exceed the workgroup size */
-   info->max_threads = MIN2(props->max_threads_per_wg, threads_per_core);
+   info->max_threads = MIN2(max_threads_per_wg, threads_per_core);
 
    info->private_memory = cs->info.tls_size;
    info->simd_sizes = pan_subgroup_size(dev->arch);

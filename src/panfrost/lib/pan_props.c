@@ -65,21 +65,48 @@ pan_query_thread_tls_alloc(const struct pan_kmod_dev_props *props)
 }
 
 unsigned
+pan_max_threads_per_wg(const struct pan_kmod_dev_props *props)
+{
+   unsigned arch = pan_arch(props->gpu_id);
+
+   if (arch < 15)
+      return props->max_threads_per_wg;
+
+   /* TODO: This limits the max wg size based on a shader with max number of
+    * registers. We could be smarter here by limiting the available registers
+    * in the compiler, allowing for larger workgroup sizes at the cost of
+    * spilling. */
+   return pan_compute_max_threads_per_core(props, 128);
+}
+
+unsigned
 pan_compute_max_threads_per_core(const struct pan_kmod_dev_props *props,
                                  unsigned work_reg_count)
 {
    unsigned aligned_reg_count;
+   unsigned arch = pan_arch(props->gpu_id);
 
    /* 4, 8 or 16 registers per shader on Midgard
     * 32 or 64 registers per shader on Bifrost
+    * [16, 128] with granulatity of 16 since v15
     */
-   if (pan_arch(props->gpu_id) <= 5) {
+   if (arch <= 5) {
       aligned_reg_count = util_next_power_of_two(MAX2(work_reg_count, 4));
       assert(aligned_reg_count <= 16);
-   } else {
+   } else if (arch <= 14) {
       aligned_reg_count = work_reg_count <= 32 ? 32 : 64;
+   } else {
+      assert(work_reg_count <= 128);
+      /* Use MAX2 here for empty shaders with work_reg_count = 0 */
+      aligned_reg_count = align(MAX2(work_reg_count, 16), 16);
    }
 
+   if (arch >= 15) {
+      return MIN2(
+         props->max_threads_per_core,
+         ROUND_DOWN_TO(props->num_registers_per_core / aligned_reg_count,
+                       props->num_threads_active_granularity));
+   }
    return MIN2(props->max_threads_per_core,
                props->num_registers_per_core / aligned_reg_count);
 }
