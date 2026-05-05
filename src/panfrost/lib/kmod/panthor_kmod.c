@@ -169,8 +169,12 @@ panthor_dev_query_props(struct panthor_kmod_dev *panthor_dev)
 {
    struct pan_kmod_dev_props *props = &panthor_dev->base.props;
 
+   bool has_wide_id = panthor_dev->props.gpu.gpu_id_wide != 0;
+   assert(!has_wide_id || panthor_dev->props.gpu.gpu_id == 0);
+
    *props = (struct pan_kmod_dev_props){
-      .gpu_id = panthor_dev->props.gpu.gpu_id,
+      .gpu_id = has_wide_id ? panthor_dev->props.gpu.gpu_id_wide
+                            : panthor_dev->props.gpu.gpu_id,
       .gpu_variant = panthor_dev->props.gpu.core_features & 0xff,
       .gpu_features = panthor_dev->props.gpu.gpu_features,
       .shader_present = panthor_dev->props.gpu.shader_present,
