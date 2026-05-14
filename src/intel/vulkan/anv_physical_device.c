@@ -517,6 +517,7 @@ get_device_extensions(const struct anv_physical_device *device,
       .EXT_external_memory_acquire_unmodified = true,
       .EXT_external_memory_dma_buf           = true,
       .EXT_external_memory_host              = device->info.has_userptr_uapi,
+      .EXT_external_semaphore_drm_syncobj    = true,
       .EXT_fragment_shader_interlock         = true,
       .EXT_global_priority                   = device->max_context_priority >=
                                                VK_QUEUE_GLOBAL_PRIORITY_MEDIUM_KHR,
@@ -1288,6 +1289,9 @@ get_features(const struct anv_physical_device *pdevice,
 
       /* VK_EXT_vertex_address_binding_unrestricted */
       .vertexAddressBindingUnrestricted = true,
+
+      /* VK_EXT_external_semaphore_drm_syncobj */
+      .externalSemaphoreDrmSyncobj = true,
    };
 
    /* The new DOOM and Wolfenstein games require depthBounds without

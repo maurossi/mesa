@@ -57,3 +57,5 @@ VK_EXT_memory_budget on pvr
 Advertise Mali G710 GPU support on Panfrost
 VK_EXT_external_semaphore_drm_syncobj on RADV
 VK_EXT_external_semaphore_drm_syncobj on NVK
+VK_EXT_external_semaphore_drm_syncobj on ANV
+VK_EXT_external_semaphore_drm_syncobj on hasvk

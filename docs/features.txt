@@ -649,7 +649,7 @@ Khronos extensions that are not part of any Vulkan version:
   VK_EXT_external_memory_dma_buf                        DONE (anv, hasvk, hk, lvp, nvk, panvk, pvr, radv, tu, v3dv, vn)
   VK_EXT_external_memory_host                           DONE (anv, dzn, hasvk, kk, lvp, radv)
   VK_EXT_external_memory_metal                          DONE (kk)
-  VK_EXT_external_semaphore_drm_syncobj                 DONE (nvk, radv)
+  VK_EXT_external_semaphore_drm_syncobj                 DONE (anv, hasvk, nvk, radv)
   VK_EXT_filter_cubic                                   DONE (tu/a650+, vn)
   VK_EXT_fragment_density_map                           DONE (tu)
   VK_EXT_fragment_density_map_offset                    DONE (tu)
