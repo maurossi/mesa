@@ -258,6 +258,7 @@ nvk_get_device_extensions(const struct nvk_instance *instance,
       .EXT_extended_dynamic_state2 = true,
       .EXT_extended_dynamic_state3 = true,
       .EXT_external_memory_dma_buf = true,
+      .EXT_external_semaphore_drm_syncobj = true,
       .EXT_global_priority = true,
       .EXT_global_priority_query = true,
       .EXT_graphics_pipeline_library = true,
@@ -860,6 +861,9 @@ nvk_get_device_features(const struct nv_device_info *info,
 
       /* VK_VALVE_buffer_device_address_allocation_alignment */
       .bufferDeviceAddressAllocationAlignment = true,
+
+      /* VK_EXT_external_semaphore_drm_syncobj */
+      .externalSemaphoreDrmSyncobj = true,
    };
 }
 
