@@ -265,6 +265,21 @@ struct vk_sync_type {
                                 struct vk_sync *sync,
                                 int *fd);
 
+   /** Permanently imports the given syncobj into this vk_sync
+    *
+    * This replaces the guts of the given vk_sync with the syncobj.
+    * In a sense, this vk_sync now aliases whatever vk_sync the FD was
+    * exported from.
+    */
+   VkResult (*import_syncobj)(struct vk_device *device,
+                              struct vk_sync *sync,
+                              int fd);
+
+   /** Export the guts of this vk_sync to a syncobj */
+   VkResult (*export_syncobj)(struct vk_device *device,
+                              struct vk_sync *sync,
+                              int *fd);
+
    /** Imports a sync file into this binary vk_sync
     *
     * If this completes successfully, the vk_sync will now signal whenever
@@ -397,6 +412,14 @@ VkResult MUST_CHECK vk_sync_import_opaque_fd(struct vk_device *device,
 VkResult MUST_CHECK vk_sync_export_opaque_fd(struct vk_device *device,
                                              struct vk_sync *sync,
                                              int *fd);
+
+VkResult MUST_CHECK vk_sync_import_syncobj(struct vk_device *device,
+                                           struct vk_sync *sync,
+                                           int fd);
+
+VkResult MUST_CHECK vk_sync_export_syncobj(struct vk_device *device,
+                                           struct vk_sync *sync,
+                                           int *fd);
 
 VkResult MUST_CHECK vk_sync_import_sync_file(struct vk_device *device,
                                              struct vk_sync *sync,

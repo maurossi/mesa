@@ -47,6 +47,9 @@ vk_sync_semaphore_import_types(const struct vk_sync_type *type,
    if (type->import_opaque_fd)
       handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
 
+   if (type->import_syncobj && semaphore_type == VK_SEMAPHORE_TYPE_TIMELINE)
+      handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
+
    if (type->export_sync_file && semaphore_type == VK_SEMAPHORE_TYPE_BINARY)
       handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
 
@@ -67,6 +70,9 @@ vk_sync_semaphore_export_types(const struct vk_sync_type *type,
 
    if (type->export_opaque_fd)
       handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+   if (type->export_syncobj && semaphore_type == VK_SEMAPHORE_TYPE_TIMELINE)
+      handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
 
    if (type->export_sync_file && semaphore_type == VK_SEMAPHORE_TYPE_BINARY)
       handle_types |= VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
@@ -586,6 +592,10 @@ vk_common_ImportSemaphoreFdKHR(VkDevice _device,
       result = vk_sync_import_opaque_fd(device, sync, fd);
       break;
 
+   case VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT:
+      result = vk_sync_import_syncobj(device, sync, fd);
+      break;
+
    case VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT:
       result = vk_sync_import_sync_file(device, sync, fd);
       break;
@@ -641,6 +651,12 @@ vk_common_GetSemaphoreFdKHR(VkDevice _device,
    switch (pGetFdInfo->handleType) {
    case VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT:
       result = vk_sync_export_opaque_fd(device, sync, pFd);
+      if (result != VK_SUCCESS)
+         return result;
+      break;
+
+   case VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT:
+      result = vk_sync_export_syncobj(device, sync, pFd);
       if (result != VK_SUCCESS)
          return result;
       break;

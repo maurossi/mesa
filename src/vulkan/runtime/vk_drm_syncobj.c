@@ -680,6 +680,8 @@ vk_drm_syncobj_get_type_from_provider(struct util_sync_provider *sync)
       .move = vk_drm_syncobj_move,
       .import_opaque_fd = vk_drm_syncobj_import_opaque_fd,
       .export_opaque_fd = vk_drm_syncobj_export_opaque_fd,
+      .import_syncobj = vk_drm_syncobj_import_opaque_fd,
+      .export_syncobj = vk_drm_syncobj_export_opaque_fd,
       .import_sync_file = vk_drm_syncobj_import_sync_file,
       .export_sync_file = vk_drm_syncobj_export_sync_file,
    };

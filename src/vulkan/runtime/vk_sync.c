@@ -490,6 +490,37 @@ vk_sync_export_opaque_fd(struct vk_device *device,
 }
 
 VkResult
+vk_sync_import_syncobj(struct vk_device *device,
+                       struct vk_sync *sync,
+                       int fd)
+{
+   VkResult result = sync->type->import_syncobj(device, sync, fd);
+   if (unlikely(result != VK_SUCCESS))
+      return result;
+
+   sync->flags |= VK_SYNC_IS_SHAREABLE |
+                  VK_SYNC_IS_SHARED;
+
+   return VK_SUCCESS;
+}
+
+VkResult
+vk_sync_export_syncobj(struct vk_device *device,
+                       struct vk_sync *sync,
+                       int *fd)
+{
+   assert(sync->flags & VK_SYNC_IS_SHAREABLE);
+
+   VkResult result = sync->type->export_syncobj(device, sync, fd);
+   if (unlikely(result != VK_SUCCESS))
+      return result;
+
+   sync->flags |= VK_SYNC_IS_SHARED;
+
+   return VK_SUCCESS;
+}
+
+VkResult
 vk_sync_import_sync_file(struct vk_device *device,
                          struct vk_sync *sync,
                          int sync_file)
