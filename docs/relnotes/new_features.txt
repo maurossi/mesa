@@ -59,3 +59,4 @@ VK_EXT_external_semaphore_drm_syncobj on RADV
 VK_EXT_external_semaphore_drm_syncobj on NVK
 VK_EXT_external_semaphore_drm_syncobj on ANV
 VK_EXT_external_semaphore_drm_syncobj on hasvk
+VK_EXT_external_semaphore_drm_syncobj on panvk

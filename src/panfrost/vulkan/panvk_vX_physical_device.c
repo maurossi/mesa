@@ -170,6 +170,7 @@ panvk_per_arch(get_physical_device_extensions)(
       .EXT_extended_dynamic_state3 = true,
       .EXT_external_memory_acquire_unmodified = true,
       .EXT_external_memory_dma_buf = true,
+      .EXT_external_semaphore_drm_syncobj = true,
       .EXT_global_priority = true,
       .EXT_global_priority_query = true,
       .EXT_graphics_pipeline_library = true,
@@ -809,6 +810,9 @@ panvk_per_arch(get_physical_device_features)(
       .descriptorBufferCaptureReplay = false,
       .descriptorBufferPushDescriptors = PAN_ARCH >= 9,
       .descriptorBufferImageLayoutIgnored = PAN_ARCH >= 9,
+
+      /* VK_EXT_external_semaphore_drm_syncobj */
+      .externalSemaphoreDrmSyncobj = true,
    };
 }
 
