@@ -315,6 +315,8 @@ enum brw_instruction_scheduler_mode {
    BRW_SCHEDULE_PRE_LIFO,
    BRW_SCHEDULE_POST,
    BRW_SCHEDULE_NONE,
+   BRW_SCHEDULE_BLENDED_80,
+   BRW_SCHEDULE_BLENDED_95,
 };
 
 class brw_instruction_scheduler;
