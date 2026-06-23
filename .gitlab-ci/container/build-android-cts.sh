@@ -31,7 +31,7 @@ ANDROID_CTS_MODULES=(
     "CtsSkQPTestCases"
 )
 
-ANDROID_CTS_VERSION="${ANDROID_VERSION}_r5"
+ANDROID_CTS_VERSION="${ANDROID_VERSION}.2_r1"
 
 case "$ANDROID_ARCH" in
   x86_64) ANDROID_CTS_ARCH=x86;;
@@ -64,7 +64,7 @@ else
     # Replace this with the JDK we installed.
     if [ "${DEBIAN_ARCH}" = "arm64" ]; then
         rm -rf /android-cts/jdk
-        mv /usr/lib/jvm/java-21-openjdk-arm64 /android-cts/jdk
+        mv /usr/lib/jvm/java-25-openjdk-arm64 /android-cts/jdk
     fi
 
     # Using zstd compressed tarball instead of zip, the compression ratio is almost the same, but

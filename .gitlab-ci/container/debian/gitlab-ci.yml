@@ -172,11 +172,11 @@ debian/s390x_build:
 # Common Android variables
 .android-variables:
   variables:
-    ANDROID_VERSION: 16
+    ANDROID_VERSION: 17
     # Bump both DEBIAN_BUILD_TAG and DEBIAN_TEST_ANDROID_TAG when updating
     # NDK and SDK versions.
     ANDROID_NDK_VERSION: "r29"
-    ANDROID_SDK_VERSION: 35  # Android 16 would be 36, but NDK only supports up to 35
+    ANDROID_SDK_VERSION: 35  # Android 17 would be 37, but NDK only supports up to 35
     ANDROID_LLVM_VERSION: llvmorg-19.1.7
     ANDROID_LLVM_ARTIFACT_NAME: android-x86_64-llvm-20250822
     # This can be confusing: LLVM_VERSION refers to the host LLVM toolchain
@@ -185,7 +185,7 @@ debian/s390x_build:
     LLVM_VERSION: &debian-android-llvm 19
     CUTTLEFISH_PROJECT_PATH: gfx-ci/android/aosp-manifest
     CUTTLEFISH_BUILD_VERSION_TAGS: mesa-venus
-    CUTTLEFISH_BUILD_NUMBER: 20260610.001
+    CUTTLEFISH_BUILD_NUMBER: 20261207.001
 
 # Android NDK cross-build image
 debian/android_build:

@@ -70,7 +70,7 @@ if "${TEST_CONTAINER}"; then
   )
   # Android CTS only comes with x86_64 Java bundled, so we need to install it on arm64
   if [ "${DEBIAN_ARCH}" = "arm64" ]; then
-    DEPS+=(openjdk-21-jdk-headless)
+    DEPS+=(openjdk-25-jdk-headless)
   fi
 else
   DEPS=()
