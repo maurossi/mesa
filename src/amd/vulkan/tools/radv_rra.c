@@ -487,6 +487,7 @@ radv_rra_trace_init(struct radv_device *device)
 
    struct radv_ray_history_header *ray_history_header = device->rra_trace.ray_history_buffer.map;
    memset(ray_history_header, 0, sizeof(struct radv_ray_history_header));
+   /* All tokens are at 4 bytes aligned so bit 0 can be used to disable writing tokens on the shader side. */
    ray_history_header->offset = 1;
 
    if (radv_physical_device_instance(pdev)->vk.trace_mode & RADV_TRACE_MODE_RRA) {
@@ -1141,6 +1142,7 @@ radv_rra_dump_trace(VkQueue vk_queue, char *filename)
          ac_rdf_chunk_write(rdf_writer, &tokens_chunk); /* It has no data */
       }
 
+      /* All tokens are at 4 bytes aligned so bit 0 can be used to disable writing tokens on the shader side. */
       history_header->offset = 1;
    }
 
@@ -1350,6 +1352,9 @@ radv_gamma_dump_trace(VkQueue vk_queue, char *filename)
       }
 
       fwrite(history_header + 1, history_size, 1, file);
+
+      /* All tokens are at 4 bytes aligned so bit 0 can be used to disable writing tokens on the shader side. */
+      history_header->offset = 1;
    }
 
    result = VK_SUCCESS;
