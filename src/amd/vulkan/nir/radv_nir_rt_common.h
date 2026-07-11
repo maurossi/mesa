@@ -128,6 +128,8 @@ struct radv_ray_traversal_vars {
    nir_deref_instr *iteration_instance_count;
 };
 
+struct radv_ray_history_builder;
+
 struct radv_ray_traversal_args {
    nir_def *root_bvh_base;
    nir_def *flags;
@@ -151,8 +153,6 @@ struct radv_ray_traversal_args {
    bool ignore_cull_mask;
    bool tmin_zero;
 
-   bool write_ray_history;
-
    bool use_bvh_stack_rtn;
    radv_rt_stack_store_cb stack_store_cb;
    radv_rt_stack_load_cb stack_load_cb;
@@ -161,6 +161,8 @@ struct radv_ray_traversal_args {
    radv_triangle_intersection_cb triangle_cb;
 
    void *data;
+
+   struct radv_ray_history_builder *ray_history_builder;
 };
 
 /* For the initialization of instance_bottom_node. Explicitly different than RADV_BVH_INVALID_NODE
@@ -177,9 +179,28 @@ nir_def *radv_build_ray_traversal(const struct radv_compiler_info *compiler_info
 nir_def *radv_build_ray_traversal_gfx12(const struct radv_compiler_info *compiler_info, nir_builder *b,
                                         const struct radv_ray_traversal_args *args);
 
-nir_def *radv_build_token_begin(nir_builder *b, const struct radv_compiler_info *compiler_info,
-                                enum radv_packed_token_type token_type, uint32_t token_size);
+struct radv_ray_history_builder {
+   struct radv_rra_trace_data *rra_trace;
+   nir_def *wave_id;
 
-void radv_build_token_end(nir_builder *b);
+   /* Temporary token state */
+   nir_def *dwords[12];
+   uint32_t dword_count;
+   nir_builder *b;
+   enum radv_packed_token_type token_type;
+};
+
+void radv_ray_history_builder_init(struct radv_ray_history_builder *builder, struct radv_rra_trace_data *rra_trace);
+
+bool radv_ray_history_builder_begin_token(struct radv_ray_history_builder *builder, nir_builder *b,
+                                          enum radv_packed_token_type token_type);
+
+void radv_ray_history_builder_append(struct radv_ray_history_builder *builder, nir_def *dword);
+
+void radv_ray_history_builder_end_token(struct radv_ray_history_builder *builder);
+
+void radv_ray_history_builder_trace_ray(struct radv_ray_history_builder *builder, nir_builder *b,
+                                        const struct radv_ray_traversal_args *args, nir_def *accel_struct,
+                                        nir_def *sbt_offset, nir_def *sbt_stride, nir_def *miss_index);
 
 #endif /* RADV_NIR_RT_COMMON_H */

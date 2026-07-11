@@ -523,43 +523,34 @@ radv_load_instance_id(const struct radv_compiler_info *compiler_info, nir_builde
 }
 
 static void
-radv_build_iteration_token(nir_builder *b, const struct radv_compiler_info *compiler_info, nir_def *node_id)
+radv_build_iteration_token(struct radv_ray_history_builder *builder, nir_builder *b, nir_def *node_id)
 {
-   nir_def *dst_addr =
-      radv_build_token_begin(b, compiler_info, radv_packed_token_iteration, sizeof(struct radv_packed_iteration_token));
-   if (!dst_addr)
+   if (!builder)
       return;
 
-   nir_def *dispatch_indices =
-      ac_nir_load_smem(b, 2, nir_imm_int64(b, compiler_info->rra_trace->ray_history_addr),
-                       nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
-   nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
-   nir_store_global(b, dispatch_index, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   if (!radv_ray_history_builder_begin_token(builder, b, radv_packed_token_iteration))
+      return;
 
-   nir_store_global(b, node_id, dst_addr, .align_mul = 4);
+   radv_ray_history_builder_append(builder, node_id);
 
-   radv_build_token_end(b);
+   radv_ray_history_builder_end_token(builder);
 }
 
 static void
-radv_build_accel_struct_token(nir_builder *b, const struct radv_compiler_info *compiler_info, nir_def *bvh_base)
+radv_build_accel_struct_token(struct radv_ray_history_builder *builder, nir_builder *b,
+                              const struct radv_compiler_info *compiler_info, nir_def *bvh_base)
 {
-   nir_def *dst_addr = radv_build_token_begin(b, compiler_info, radv_packed_token_accel_struct,
-                                              sizeof(struct radv_packed_accel_struct_token));
-   if (!dst_addr)
+   if (!builder)
       return;
 
-   nir_def *dispatch_indices =
-      ac_nir_load_smem(b, 2, nir_imm_int64(b, compiler_info->rra_trace->ray_history_addr),
-                       nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
-   nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
-   nir_store_global(b, dispatch_index, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   if (!radv_ray_history_builder_begin_token(builder, b, radv_packed_token_accel_struct))
+      return;
 
-   nir_store_global(b, build_node_to_addr(compiler_info, b, bvh_base, false), dst_addr, .align_mul = 4);
+   nir_def *accel_struct = build_node_to_addr(compiler_info, b, bvh_base, false);
+   radv_ray_history_builder_append(builder, nir_unpack_64_2x32_split_x(b, accel_struct));
+   radv_ray_history_builder_append(builder, nir_unpack_64_2x32_split_y(b, accel_struct));
 
-   radv_build_token_end(b);
+   radv_ray_history_builder_end_token(builder);
 }
 
 /* When a hit is opaque the any_hit shader is skipped for this hit and the hit
@@ -868,8 +859,7 @@ build_instance_exit(nir_builder *b, const struct radv_compiler_info *compiler_in
       nir_store_deref(b, args->vars.dir, args->dir, 7);
       nir_store_deref(b, args->vars.inv_dir, nir_frcp(b, args->dir), 7);
 
-      if (args->write_ray_history)
-         radv_build_accel_struct_token(b, compiler_info, root_bvh_base);
+      radv_build_accel_struct_token(args->ray_history_builder, b, compiler_info, root_bvh_base);
    }
    nir_pop_if(b, NULL);
 }
@@ -1004,8 +994,7 @@ radv_build_ray_traversal(const struct radv_compiler_info *compiler_info, nir_bui
       nir_pop_if(b, NULL);
 
       nir_def *bvh_node = nir_load_deref(b, args->vars.current_node);
-      if (args->write_ray_history)
-         radv_build_iteration_token(b, compiler_info, bvh_node);
+      radv_build_iteration_token(args->ray_history_builder, b, bvh_node);
 
       if (args->use_bvh_stack_rtn)
          nir_store_var(b, last_visited_node, nir_imm_int(b, RADV_BVH_STACK_TERMINAL_NODE), 0x1);
@@ -1085,8 +1074,7 @@ radv_build_ray_traversal(const struct radv_compiler_info *compiler_info, nir_bui
                nir_store_deref(b, args->vars.bvh_base,
                                build_bvh_base(b, compiler_info, instance_pointer, ptr_flags, false), 0x1);
 
-               if (args->write_ray_history)
-                  radv_build_accel_struct_token(b, compiler_info, instance_pointer);
+               radv_build_accel_struct_token(args->ray_history_builder, b, compiler_info, instance_pointer);
 
                /* Push the instance root node onto the stack */
                if (args->use_bvh_stack_rtn) {
@@ -1338,8 +1326,7 @@ radv_build_ray_traversal_gfx12(const struct radv_compiler_info *compiler_info, n
       nir_pop_if(b, NULL);
 
       nir_def *bvh_node = nir_load_deref(b, args->vars.current_node);
-      if (args->write_ray_history)
-         radv_build_iteration_token(b, compiler_info, bvh_node);
+      radv_build_iteration_token(args->ray_history_builder, b, bvh_node);
 
       nir_def *prev_node = nir_load_deref(b, args->vars.previous_node);
       nir_store_deref(b, args->vars.previous_node, bvh_node, 0x1);
@@ -1391,8 +1378,7 @@ radv_build_ray_traversal_gfx12(const struct radv_compiler_info *compiler_info, n
                nir_store_deref(b, args->vars.top_stack, nir_load_deref(b, args->vars.stack), 1);
                nir_def *new_bvh_base = nir_pack_64_2x32(b, nir_channels(b, result, 0x3 << 2));
                nir_store_deref(b, args->vars.bvh_base, new_bvh_base, 1);
-               if (args->write_ray_history)
-                  radv_build_accel_struct_token(b, compiler_info, new_bvh_base);
+               radv_build_accel_struct_token(args->ray_history_builder, b, compiler_info, new_bvh_base);
 
                /* Push the instance root node onto the stack */
                if (args->use_bvh_stack_rtn) {
@@ -1509,4 +1495,209 @@ radv_build_ray_traversal_gfx12(const struct radv_compiler_info *compiler_info, n
    nir_pop_loop(b, NULL);
 
    return nir_load_var(b, incomplete);
+}
+
+void
+radv_ray_history_builder_init(struct radv_ray_history_builder *builder, struct radv_rra_trace_data *rra_trace)
+{
+   memset(builder, 0, sizeof(*builder));
+   builder->rra_trace = rra_trace;
+}
+
+bool
+radv_ray_history_builder_begin_token(struct radv_ray_history_builder *builder, nir_builder *b,
+                                     enum radv_packed_token_type token_type)
+{
+   if (!builder->rra_trace->ray_history_addr)
+      return false;
+
+   if (!(builder->rra_trace->ray_history_token_mask & BITFIELD_BIT(token_type)))
+      return false;
+
+   builder->dword_count = 0;
+   builder->b = b;
+   builder->token_type = token_type;
+
+   return true;
+}
+
+void
+radv_ray_history_builder_append(struct radv_ray_history_builder *builder, nir_def *dword)
+{
+   assert(dword->bit_size == 32);
+   assert(dword->num_components == 1);
+   assert(builder->dword_count < ARRAY_SIZE(builder->dwords));
+   builder->dwords[builder->dword_count++] = dword;
+}
+
+void
+radv_ray_history_builder_end_token(struct radv_ray_history_builder *builder)
+{
+   nir_builder *b = builder->b;
+
+   nir_def *ray_history_addr = nir_imm_int64(b, builder->rra_trace->ray_history_addr);
+
+   nir_def *launch_id = nir_load_ray_launch_id(b);
+
+   nir_def *trace = nir_imm_true(b);
+   for (uint32_t i = 0; i < 3; i++) {
+      nir_def *remainder =
+         nir_umod_imm(b, nir_channel(b, launch_id, i), builder->rra_trace->ray_history_resolution_scale);
+      trace = nir_iand(b, trace, nir_ieq_imm(b, remainder, 0));
+   }
+
+   nir_push_if(b, trace);
+
+   nir_def *ballot = nir_ballot(b, 1, 64, nir_imm_true(b));
+   nir_def *active_invocation_count = nir_bit_count(b, ballot);
+   nir_def *divergent_dword_stride = nir_imul_imm(b, active_invocation_count, sizeof(uint32_t));
+   nir_def *invocation_index = nir_iadd_imm(
+      b, nir_bit_count(b, nir_ishl(b, ballot, nir_isub(b, nir_imm_int(b, 63), nir_load_subgroup_invocation(b)))), -1);
+   nir_def *invocation_offset = nir_imul_imm(b, invocation_index, sizeof(uint32_t));
+
+   nir_def *convergent[ARRAY_SIZE(builder->dwords)];
+   for (uint32_t i = 0; i < builder->dword_count; i++) {
+      nir_def *first = nir_read_first_invocation(b, builder->dwords[i]);
+      convergent[i] = nir_vote_all(b, 1, nir_ieq(b, first, builder->dwords[i]));
+   }
+
+   bool wave64 = b->shader->info.api_subgroup_size == 64;
+   uint32_t header_size = sizeof(struct radv_packed_token_header) + (wave64 ? sizeof(uint64_t) : sizeof(uint32_t));
+
+   nir_def *size = nir_imm_int(b, header_size);
+   for (uint32_t i = 0; i < builder->dword_count; i++) {
+      size = nir_bcsel(b, convergent[i], nir_iadd_imm(b, size, sizeof(uint32_t)),
+                       nir_iadd(b, size, divergent_dword_stride));
+   }
+
+   static_assert(offsetof(struct radv_ray_history_header, offset) == 0, "Unexpected offset");
+   nir_push_if(b, nir_elect(b, 1));
+   nir_def *base_offset = nir_global_atomic(b, 32, ray_history_addr, size, .atomic_op = nir_atomic_op_iadd);
+   nir_pop_if(b, NULL);
+   base_offset = nir_read_first_invocation(b, nir_if_phi(b, base_offset, nir_undef(b, 1, 32)));
+
+   /* Abuse the dword alignment of token_size to add an invalid bit to offset. */
+   trace = nir_ieq_imm(b, nir_iand_imm(b, base_offset, 1), 0);
+
+   nir_def *in_bounds = nir_uge(b, nir_isub_imm(b, builder->rra_trace->ray_history_buffer_size, size), base_offset);
+   /* Make sure we don't overwrite the header in case of an overflow. */
+   in_bounds = nir_iand(b, in_bounds, nir_uge_imm(b, base_offset, sizeof(struct radv_ray_history_header)));
+
+   nir_push_if(b, nir_iand(b, trace, in_bounds));
+
+   nir_def *dispatch_indices = ac_nir_load_smem(
+      b, 2, ray_history_addr, nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
+   nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
+   nir_def *header_dword0 = nir_ior_imm(b, dispatch_index, builder->token_type << 16);
+   for (uint32_t i = 0; i < builder->dword_count; i++)
+      header_dword0 = nir_bcsel(b, convergent[i], header_dword0, nir_ior_imm(b, header_dword0, BITFIELD64_BIT(20 + i)));
+
+   nir_push_if(b, nir_elect(b, 1));
+   nir_store_global(b, header_dword0, nir_iadd(b, ray_history_addr, nir_u2u64(b, base_offset)), .align_mul = 4);
+
+   if (builder->token_type == radv_packed_token_trace_ray) {
+      builder->wave_id =
+         nir_global_atomic(b, 32, nir_iadd_imm(b, ray_history_addr, offsetof(struct radv_ray_history_header, wave_id)),
+                           nir_imm_int(b, 1), .atomic_op = nir_atomic_op_iadd);
+   }
+   nir_def *header_dword1 = wave64 ? nir_ior_imm(b, builder->wave_id, BITFIELD_BIT(31)) : builder->wave_id;
+   nir_store_global(b, header_dword1,
+                    nir_iadd(b, ray_history_addr, nir_u2u64(b, nir_iadd_imm(b, base_offset, sizeof(uint32_t)))),
+                    .align_mul = 4);
+
+   nir_def *exec_mask = ballot;
+   if (!wave64)
+      exec_mask = nir_unpack_64_2x32_split_x(b, ballot);
+   nir_store_global(b, exec_mask,
+                    nir_iadd(b, ray_history_addr,
+                             nir_u2u64(b, nir_iadd_imm(b, base_offset, sizeof(struct radv_packed_token_header)))),
+                    .align_mul = 4);
+
+   nir_pop_if(b, NULL);
+   if (builder->token_type == radv_packed_token_trace_ray) {
+      builder->wave_id = nir_if_phi(b, builder->wave_id, nir_undef(b, 1, 32));
+      builder->wave_id = nir_read_first_invocation(b, builder->wave_id);
+   }
+
+   base_offset = nir_iadd_imm(b, base_offset, header_size);
+
+   for (uint32_t i = 0; i < builder->dword_count; i++) {
+      nir_push_if(b, convergent[i]);
+      nir_push_if(b, nir_elect(b, 1));
+      nir_store_global(b, builder->dwords[i], nir_iadd(b, ray_history_addr, nir_u2u64(b, base_offset)), .align_mul = 4);
+      nir_pop_if(b, NULL);
+      nir_push_else(b, NULL);
+      nir_store_global(b, builder->dwords[i],
+                       nir_iadd(b, ray_history_addr, nir_u2u64(b, nir_iadd(b, base_offset, invocation_offset))),
+                       .align_mul = 4);
+      nir_pop_if(b, NULL);
+
+      base_offset = nir_bcsel(b, convergent[i], nir_iadd_imm(b, base_offset, sizeof(uint32_t)),
+                              nir_iadd(b, base_offset, divergent_dword_stride));
+   }
+
+   nir_pop_if(b, NULL);
+   if (builder->token_type == radv_packed_token_trace_ray)
+      builder->wave_id = nir_if_phi(b, builder->wave_id, nir_undef(b, 1, 32));
+
+   nir_pop_if(b, NULL);
+   if (builder->token_type == radv_packed_token_trace_ray)
+      builder->wave_id = nir_if_phi(b, builder->wave_id, nir_undef(b, 1, 32));
+}
+
+void
+radv_ray_history_builder_trace_ray(struct radv_ray_history_builder *builder, nir_builder *b,
+                                   const struct radv_ray_traversal_args *args, nir_def *accel_struct,
+                                   nir_def *sbt_offset, nir_def *sbt_stride, nir_def *miss_index)
+{
+   if (!radv_ray_history_builder_begin_token(builder, b, radv_packed_token_trace_ray))
+      return;
+
+   nir_def *launch_id = nir_load_ray_launch_id(b);
+   nir_def *launch_size = nir_load_ray_launch_size(b);
+
+   nir_def *launch_id_comps[3];
+   nir_def *launch_size_comps[3];
+   for (uint32_t i = 0; i < 3; i++) {
+      launch_id_comps[i] =
+         nir_udiv_imm(b, nir_channel(b, launch_id, i), builder->rra_trace->ray_history_resolution_scale);
+      launch_size_comps[i] =
+         nir_udiv_imm(b, nir_channel(b, launch_size, i), builder->rra_trace->ray_history_resolution_scale);
+   }
+
+   nir_def *global_index =
+      nir_iadd(b, launch_id_comps[0],
+               nir_iadd(b, nir_imul(b, launch_id_comps[1], launch_size_comps[0]),
+                        nir_imul(b, launch_id_comps[2], nir_imul(b, launch_size_comps[0], launch_size_comps[1]))));
+
+   radv_ray_history_builder_append(builder, global_index);
+
+   radv_ray_history_builder_append(builder, nir_unpack_64_2x32_split_x(b, accel_struct));
+
+   nir_def *dword1 = nir_iand_imm(b, nir_unpack_64_2x32_split_y(b, accel_struct), 0xffff);
+   dword1 = nir_ior(b, dword1, nir_ishl_imm(b, args->flags, 16));
+   radv_ray_history_builder_append(builder, dword1);
+
+   nir_def *shifted_cull_mask = nir_iand_imm(b, args->cull_mask, 0xFF000000);
+
+   nir_def *dword2 = sbt_offset;
+   dword2 = nir_ior(b, dword2, nir_ishl_imm(b, sbt_stride, 4));
+   if (miss_index)
+      dword2 = nir_ior(b, dword2, nir_ishl_imm(b, miss_index, 8));
+   dword2 = nir_ior(b, dword2, shifted_cull_mask);
+   radv_ray_history_builder_append(builder, dword2);
+
+   radv_ray_history_builder_append(builder, nir_channel(b, args->origin, 0));
+   radv_ray_history_builder_append(builder, nir_channel(b, args->origin, 1));
+   radv_ray_history_builder_append(builder, nir_channel(b, args->origin, 2));
+
+   radv_ray_history_builder_append(builder, args->tmin);
+
+   radv_ray_history_builder_append(builder, nir_channel(b, args->dir, 0));
+   radv_ray_history_builder_append(builder, nir_channel(b, args->dir, 1));
+   radv_ray_history_builder_append(builder, nir_channel(b, args->dir, 2));
+
+   radv_ray_history_builder_append(builder, args->tmax);
+
+   radv_ray_history_builder_end_token(builder);
 }

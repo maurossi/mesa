@@ -49,7 +49,8 @@ struct gamma_dispatch_view_settings {
 };
 
 struct gamma_invocation_data {
-   std::vector<uint32_t> offsets;
+   uint32_t *offsets = nullptr;
+   uint32_t offset_count = 0;
    uint32_t selected_ray = 0;
    uint32_t box_iteration_count = 0;
    uint32_t instance_iteration_count = 0;
@@ -89,15 +90,18 @@ struct gamma_dispatch_view {
 
 struct gamma_file_view_radv : public gamma_file_view {
    std::vector<std::shared_ptr<gamma_dispatch_view>> dispatch_views;
+   uint32_t *ray_history_offsets = nullptr;
 
    gamma_dispatch_view *selected_dispatch = nullptr;
 
    void *ray_history_data = nullptr;
-   const radv_gamma_ray_history_header *history_header = nullptr;
+   const radv_gamma_ray_history_header *gamma_history_header = nullptr;
    const radv_gamma_dispatch_info *dispatch_infos = nullptr;
+   const radv_ray_history_header *history_header;
    const uint8_t *history_data = nullptr;
    uint32_t dispatch_count = 0;
    uint64_t ray_history_data_size;
+   struct radv_ray_history_parser ray_history_parser;
 
    radv_gamma_trace_info *trace_info;
 
@@ -115,8 +119,6 @@ struct gamma_file_view_radv : public gamma_file_view {
                                     bool select) override;
 
    virtual void run() override;
-
-   gamma_invocation_data *get_selected_invocation();
 
    /* bvh4 */
    void bvh4_traverse(gamma_acceleration_structure_radv *acceleration_structure, gamma_ray ray, uint32_t id,

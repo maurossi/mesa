@@ -123,12 +123,6 @@ struct radv_rra_trace_data {
    uint32_t ray_history_token_mask;
 };
 
-struct radv_ray_history_header {
-   uint32_t offset;
-   uint32_t dispatch_index;
-   uint32_t submit_base_index;
-};
-
 VkResult radv_rra_trace_init(struct radv_device *device);
 
 void radv_rra_trace_clear_ray_history(VkDevice _device, struct radv_rra_trace_data *data);

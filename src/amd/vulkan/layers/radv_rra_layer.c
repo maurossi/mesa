@@ -68,6 +68,7 @@ rra_QueuePresentKHR(VkQueue _queue, const VkPresentInfoKHR *pPresentInfo)
 
       struct radv_ray_history_header *header = device->rra_trace.ray_history_buffer.map;
       header->offset = sizeof(struct radv_ray_history_header);
+      header->wave_id = 0;
    }
 
    if (!device->rra_trace.copy_after_build)

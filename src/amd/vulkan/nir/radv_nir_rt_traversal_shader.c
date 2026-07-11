@@ -695,142 +695,19 @@ radv_build_isec_case(nir_builder *b, nir_def *sbt_idx, struct radv_ray_tracing_g
    ralloc_free(nir_stage);
 }
 
-nir_def *
-radv_build_token_begin(nir_builder *b, const struct radv_compiler_info *compiler_info,
-                       enum radv_packed_token_type token_type, uint32_t token_size)
-{
-   struct radv_rra_trace_data *rra_trace = compiler_info->rra_trace;
-   if (!rra_trace->ray_history_addr)
-      return NULL;
-
-   if (!(rra_trace->ray_history_token_mask & BITFIELD_BIT(token_type)))
-      return NULL;
-
-   assert(rra_trace->ray_history_buffer_size >= token_size);
-
-   nir_def *ray_history_addr = nir_imm_int64(b, rra_trace->ray_history_addr);
-
-   nir_def *launch_id = nir_load_ray_launch_id(b);
-
-   nir_def *trace = nir_imm_true(b);
-   for (uint32_t i = 0; i < 3; i++) {
-      nir_def *remainder = nir_umod_imm(b, nir_channel(b, launch_id, i), rra_trace->ray_history_resolution_scale);
-      trace = nir_iand(b, trace, nir_ieq_imm(b, remainder, 0));
-   }
-   nir_push_if(b, trace);
-
-   static_assert(offsetof(struct radv_ray_history_header, offset) == 0, "Unexpected offset");
-   nir_def *base_offset =
-      nir_global_atomic(b, 32, ray_history_addr, nir_imm_int(b, token_size), .atomic_op = nir_atomic_op_iadd);
-
-   /* Abuse the dword alignment of token_size to add an invalid bit to offset. */
-   trace = nir_ieq_imm(b, nir_iand_imm(b, base_offset, 1), 0);
-
-   nir_def *in_bounds = nir_ule_imm(b, base_offset, rra_trace->ray_history_buffer_size - token_size);
-   /* Make sure we don't overwrite the header in case of an overflow. */
-   in_bounds = nir_iand(b, in_bounds, nir_uge_imm(b, base_offset, sizeof(struct radv_ray_history_header)));
-
-   nir_push_if(b, nir_iand(b, trace, in_bounds));
-
-   nir_def *dst_addr = nir_iadd(b, ray_history_addr, nir_u2u64(b, base_offset));
-
-   nir_def *launch_size = nir_load_ray_launch_size(b);
-
-   nir_def *launch_id_comps[3];
-   nir_def *launch_size_comps[3];
-   for (uint32_t i = 0; i < 3; i++) {
-      launch_id_comps[i] = nir_udiv_imm(b, nir_channel(b, launch_id, i), rra_trace->ray_history_resolution_scale);
-      launch_size_comps[i] = nir_udiv_imm(b, nir_channel(b, launch_size, i), rra_trace->ray_history_resolution_scale);
-   }
-
-   nir_def *global_index =
-      nir_iadd(b, launch_id_comps[0],
-               nir_iadd(b, nir_imul(b, launch_id_comps[1], launch_size_comps[0]),
-                        nir_imul(b, launch_id_comps[2], nir_imul(b, launch_size_comps[0], launch_size_comps[1]))));
-   nir_store_global(b, nir_ior_imm(b, global_index, token_type << 29), dst_addr, .align_mul = 4);
-
-   return nir_iadd_imm(b, dst_addr, 4);
-}
-
-void
-radv_build_token_end(nir_builder *b)
-{
-   nir_pop_if(b, NULL);
-   nir_pop_if(b, NULL);
-}
-
 static void
-radv_build_trace_ray_token(nir_builder *b, struct traversal_data *data)
+radv_build_trace_ray_hit_token(struct radv_ray_history_builder *builder, nir_builder *b, struct traversal_data *data,
+                               nir_def *iteration_instance_count)
 {
-   nir_def *dst_addr = radv_build_token_begin(b, data->compiler_info, radv_packed_token_trace_ray,
-                                              sizeof(struct radv_packed_trace_ray_token));
-   if (!dst_addr)
+   if (!radv_ray_history_builder_begin_token(builder, b, radv_packed_token_trace_ray_hit))
       return;
 
-   nir_store_global(b, data->params->accel_struct, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 8);
-
-   nir_def *dispatch_indices =
-      ac_nir_load_smem(b, 2, nir_imm_int64(b, data->compiler_info->rra_trace->ray_history_addr),
-                       nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
-   nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
-   nir_def *dispatch_and_flags = nir_iand_imm(b, data->params->cull_mask_and_flags, 0xFFFF);
-   dispatch_and_flags = nir_ior(b, dispatch_and_flags, nir_ishl_imm(b, dispatch_index, 16));
-   nir_store_global(b, dispatch_and_flags, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_def *shifted_cull_mask = nir_iand_imm(b, data->params->cull_mask_and_flags, 0xFF000000);
-
-   nir_def *packed_args = data->params->sbt_offset;
-   packed_args = nir_ior(b, packed_args, nir_ishl_imm(b, data->params->sbt_stride, 4));
-   if (data->params->miss_index)
-      packed_args = nir_ior(b, packed_args, nir_ishl_imm(b, data->params->miss_index, 8));
-   packed_args = nir_ior(b, packed_args, shifted_cull_mask);
-   nir_store_global(b, packed_args, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_store_global(b, data->params->origin, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 12);
-
-   nir_store_global(b, data->params->tmin, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_store_global(b, data->params->direction, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 12);
-
-   nir_store_global(b, data->params->tmax, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   radv_build_token_end(b);
-}
-
-static void
-radv_build_trace_ray_hit_token(nir_builder *b, struct traversal_data *data, nir_def *iteration_instance_count)
-{
-   nir_def *dst_addr = radv_build_token_begin(b, data->compiler_info, radv_packed_token_trace_ray_hit,
-                                              sizeof(struct radv_packed_trace_ray_end_token));
-   if (!dst_addr)
-      return;
-
-   nir_def *dispatch_indices =
-      ac_nir_load_smem(b, 2, nir_imm_int64(b, data->compiler_info->rra_trace->ray_history_addr),
-                       nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
-   nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
-   nir_store_global(b, dispatch_index, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_store_global(b, iteration_instance_count, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_store_global(b, nir_load_var(b, data->trav_vars.ahit_isec_count), dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-   nir_store_global(b, nir_load_var(b, data->trav_vars.result.primitive_id), dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   radv_ray_history_builder_append(builder, iteration_instance_count);
+   radv_ray_history_builder_append(builder, nir_load_var(b, data->trav_vars.ahit_isec_count));
+   radv_ray_history_builder_append(builder, nir_load_var(b, data->trav_vars.result.primitive_id));
 
    nir_def *geometry_id = nir_iand_imm(b, nir_load_var(b, data->trav_vars.result.geometry_id_and_flags), 0xFFFFFFF);
-   nir_store_global(b, geometry_id, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   radv_ray_history_builder_append(builder, geometry_id);
 
    nir_def *instance_id_and_hit_kind =
       nir_load_global(b, 1, 32,
@@ -838,36 +715,24 @@ radv_build_trace_ray_hit_token(nir_builder *b, struct traversal_data *data, nir_
                                    offsetof(struct radv_bvh_instance_node, instance_id)));
    instance_id_and_hit_kind =
       nir_ior(b, instance_id_and_hit_kind, nir_ishl_imm(b, nir_load_var(b, data->trav_vars.result.hit_kind), 24));
-   nir_store_global(b, instance_id_and_hit_kind, dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   radv_ray_history_builder_append(builder, instance_id_and_hit_kind);
 
-   nir_store_global(b, nir_load_var(b, data->trav_vars.result.tmax), dst_addr, .align_mul = 4);
-   dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   radv_ray_history_builder_append(builder, nir_load_var(b, data->trav_vars.result.tmax));
 
-   radv_build_token_end(b);
+   radv_ray_history_builder_end_token(builder);
 }
 
 static void
-radv_build_trace_ray_miss_token(nir_builder *b, struct traversal_data *data, nir_def *iteration_instance_count)
+radv_build_trace_ray_miss_token(struct radv_ray_history_builder *builder, nir_builder *b, struct traversal_data *data,
+                                nir_def *iteration_instance_count)
 {
-   nir_def *dst_addr = radv_build_token_begin(b, data->compiler_info, radv_packed_token_trace_ray_miss,
-                                              offsetof(struct radv_packed_trace_ray_end_token, primitive_id));
-   if (dst_addr) {
-      nir_def *dispatch_indices =
-         ac_nir_load_smem(b, 2, nir_imm_int64(b, data->compiler_info->rra_trace->ray_history_addr),
-                          nir_imm_int(b, offsetof(struct radv_ray_history_header, dispatch_index)), 4, 0);
-      nir_def *dispatch_index = nir_iadd(b, nir_channel(b, dispatch_indices, 0), nir_channel(b, dispatch_indices, 1));
-      nir_store_global(b, dispatch_index, dst_addr, .align_mul = 4);
-      dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   if (!radv_ray_history_builder_begin_token(builder, b, radv_packed_token_trace_ray_miss))
+      return;
 
-      nir_store_global(b, iteration_instance_count, dst_addr, .align_mul = 4);
-      dst_addr = nir_iadd_imm(b, dst_addr, 4);
+   radv_ray_history_builder_append(builder, iteration_instance_count);
+   radv_ray_history_builder_append(builder, nir_load_var(b, data->trav_vars.ahit_isec_count));
 
-      nir_store_global(b, nir_load_var(b, data->trav_vars.ahit_isec_count), dst_addr, .align_mul = 4);
-      dst_addr = nir_iadd_imm(b, dst_addr, 4);
-
-      radv_build_token_end(b);
-   }
+   radv_ray_history_builder_end_token(builder);
 }
 
 static void
@@ -1310,6 +1175,9 @@ radv_build_traversal(const struct radv_compiler_info *compiler_info, struct radv
       nir_store_var(b, data.trav_vars.ahit_isec_count, nir_imm_int(b, 0), 0x1);
    }
 
+   struct radv_ray_history_builder ray_history_builder;
+   radv_ray_history_builder_init(&ray_history_builder, compiler_info->rra_trace);
+
    struct radv_ray_traversal_args args = {
       .root_bvh_base = root_bvh_base,
       .flags = params->cull_mask_and_flags,
@@ -1323,7 +1191,6 @@ radv_build_traversal(const struct radv_compiler_info *compiler_info, struct radv
       .stack_entries = MAX_STACK_ENTRY_COUNT,
       .ignore_cull_mask = params->ignore_cull_mask,
       .tmin_zero = params->tmin_zero,
-      .write_ray_history = !!compiler_info->rra_trace->ray_history_addr,
       .set_flags = info ? info->set_flags : 0,
       .unset_flags = info ? info->unset_flags : 0,
       .stack_store_cb = store_stack_entry,
@@ -1336,10 +1203,11 @@ radv_build_traversal(const struct radv_compiler_info *compiler_info, struct radv
                         : handle_candidate_triangle,
       .use_bvh_stack_rtn = radv_use_bvh_stack_rtn(compiler_info),
       .data = &data,
+      .ray_history_builder = &ray_history_builder,
    };
 
-   if (compiler_info->rra_trace->ray_history_addr)
-      radv_build_trace_ray_token(b, &data);
+   radv_ray_history_builder_trace_ray(&ray_history_builder, b, &args, params->accel_struct, params->sbt_offset,
+                                      params->sbt_stride, params->miss_index);
 
    if (compiler_info->key.bvh8)
       radv_build_ray_traversal_gfx12(compiler_info, b, &args);
@@ -1349,9 +1217,9 @@ radv_build_traversal(const struct radv_compiler_info *compiler_info, struct radv
    if (compiler_info->rra_trace->ray_history_addr) {
       nir_def *hit = nir_load_var(b, data.trav_vars.result.hit);
       nir_push_if(b, hit);
-      radv_build_trace_ray_hit_token(b, &data, nir_load_var(b, iteration_instance_count));
+      radv_build_trace_ray_hit_token(&ray_history_builder, b, &data, nir_load_var(b, iteration_instance_count));
       nir_push_else(b, NULL);
-      radv_build_trace_ray_miss_token(b, &data, nir_load_var(b, iteration_instance_count));
+      radv_build_trace_ray_miss_token(&ray_history_builder, b, &data, nir_load_var(b, iteration_instance_count));
       nir_pop_if(b, NULL);
    }
 
