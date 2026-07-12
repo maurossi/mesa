@@ -597,7 +597,8 @@ gamma_file_view_radv::run()
 
       char tmp[32];
       sprintf(tmp, "dispatch[%u]", i);
-      bool opened = ImGui::Begin(tmp, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+      bool opened =
+         ImGui::Begin(tmp, &dispatch_view->ui.open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
       if (dispatch_view->ui.request_focus) {
          ImGui::SetWindowFocus();

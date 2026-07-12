@@ -492,7 +492,7 @@ gamma_file_view::begin_viewport(gamma_acceleration_structure *acceleration_struc
    if (!acceleration_structure->ui.opened)
       return false;
 
-   rendering_state.render = ImGui::Begin(acceleration_structure->name);
+   rendering_state.render = ImGui::Begin(acceleration_structure->name, &acceleration_structure->ui.opened);
 
    if (acceleration_structure->ui.request_focus) {
       ImGui::SetWindowFocus();
