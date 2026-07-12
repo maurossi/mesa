@@ -597,14 +597,17 @@ gamma_file_view_radv::run()
 
       char tmp[32];
       sprintf(tmp, "dispatch[%u]", i);
-      if (!ImGui::Begin(tmp, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-         ImGui::End();
-         continue;
-      }
+      bool opened = ImGui::Begin(tmp, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
       if (dispatch_view->ui.request_focus) {
          ImGui::SetWindowFocus();
+         opened = true;
          dispatch_view->ui.request_focus = false;
+      }
+
+      if (!opened) {
+         ImGui::End();
+         continue;
       }
 
       if (ImGui::IsWindowFocused())
