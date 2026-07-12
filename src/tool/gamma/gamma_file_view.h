@@ -61,6 +61,8 @@ struct gamma_render_list {
 
    ~gamma_render_list();
 
+   void add(const gamma_render_task &task);
+
    void build();
 };
 

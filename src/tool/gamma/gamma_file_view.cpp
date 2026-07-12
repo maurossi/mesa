@@ -37,6 +37,15 @@ gamma_render_list::~gamma_render_list()
 }
 
 void
+gamma_render_list::add(const gamma_render_task &task)
+{
+   if (task.type != gamma_render_task_type_render_list && !task.vertex_count)
+      return;
+
+   tasks.push_back(task);
+}
+
+void
 gamma_render_list::build()
 {
    if (tasks.empty())
@@ -876,7 +885,7 @@ gamma_file_view::render(const gamma_render_task &task)
 {
    gamma_render_task task_copy = task;
    task_copy.params.transform = gamma_mat4::mul(rendering_state.view_projection_matrix, task_copy.params.transform);
-   rendering_state.acceleration_structure->ui.viewport.render_list->tasks.push_back(task_copy);
+   rendering_state.acceleration_structure->ui.viewport.render_list->add(task_copy);
 }
 
 void

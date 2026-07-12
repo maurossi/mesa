@@ -378,7 +378,7 @@ gamma_file_view_radv::bvh8_get_instances(gamma_acceleration_structure_radv *tlas
       solid_task.params.transform = radv_bvh8_instance_node_get_transform(node);
       solid_task.params.color = gamma_index_to_color(user_data->instance_index);
       solid_task.flags = GAMMA_RENDERER_COLOR_PUSH_CONSTANT;
-      tlas->ui.instance_render_list->tasks.push_back(solid_task);
+      tlas->ui.instance_render_list->add(solid_task);
    }
 }
 
