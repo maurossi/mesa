@@ -1911,7 +1911,18 @@ d3d12_init_screen(struct d3d12_screen *screen, IUnknown *adapter)
    screen->dev->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS14, &screen->opts14, sizeof(screen->opts14));
 #ifndef _GAMING_XBOX
    screen->dev->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS19, &screen->opts19, sizeof(screen->opts19));
-#endif
+   for (unsigned type = D3D12_COMMAND_LIST_TYPE_DIRECT; type <= D3D12_COMMAND_LIST_TYPE_VIDEO_ENCODE; ++type)
+   {
+      auto &caps = screen->fence_barriers[type];
+      caps = {};
+      caps.CommandListType = static_cast<D3D12_COMMAND_LIST_TYPE>(type);
+      if (FAILED(screen->dev->CheckFeatureSupport(D3D12_FEATURE_FENCE_BARRIERS, &caps, sizeof(caps))))
+      {
+         caps.FenceBarriersTier = D3D12_FENCE_BARRIERS_TIER_NOT_SUPPORTED;
+         caps.SupportFlags = D3D12_FENCE_BARRIERS_SUPPORT_FLAG_NONE;
+      }
+   }
+#endif // !_GAMING_XBOX
 
    screen->architecture.NodeIndex = 0;
    if (FAILED(screen->dev->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE,

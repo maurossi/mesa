@@ -139,7 +139,8 @@ struct d3d12_screen {
    D3D12_FEATURE_DATA_D3D12_OPTIONS14 opts14;
 #ifndef _GAMING_XBOX
    D3D12_FEATURE_DATA_D3D12_OPTIONS19 opts19;
-#endif
+   D3D12_FEATURE_DATA_FENCE_BARRIERS fence_barriers[D3D12_COMMAND_LIST_TYPE_VIDEO_ENCODE + 1];
+#endif // !_GAMING_XBOX
 
    /* description */
    uint32_t vendor_id;
@@ -164,6 +165,16 @@ static inline struct d3d12_screen *
 d3d12_screen(struct pipe_screen *pipe)
 {
    return (struct d3d12_screen *)pipe;
+}
+
+static inline bool
+d3d12_screen_has_fence_barriers(const struct d3d12_screen *screen, D3D12_COMMAND_LIST_TYPE type)
+{
+#ifndef _GAMING_XBOX
+   return screen->fence_barriers[type].FenceBarriersTier >= D3D12_FENCE_BARRIERS_TIER_1;
+#else
+   return false;
+#endif // !_GAMING_XBOX
 }
 
 struct d3d12_dxgi_screen {
