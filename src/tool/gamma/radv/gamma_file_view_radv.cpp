@@ -638,6 +638,10 @@ gamma_file_view_radv::run()
                   fmin((float)iteration_count / (float)dispatch_view->ui.settings.max_iteration_count, 1.0);
                ImVec4 color = {brightness, brightness, brightness, 1};
 
+               /* Mark the invocations with the hightest iteration count red. */
+               if (iteration_count >= dispatch_view->ui.settings.max_iteration_count * 0.95)
+                  color = {1, 0.2, 0.2, 1};
+
                ImU32 *pixel = (ImU32 *)texture_data->GetPixelsAt(x, y);
                *pixel = ImGui::ColorConvertFloat4ToU32(color);
             }
