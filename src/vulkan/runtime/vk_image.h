@@ -110,6 +110,9 @@ struct vk_image {
     */
    VkImageCreateInfo *android_deferred_create_info;
 #endif
+
+   /* VK_EXT_image_tiling_control */
+   VkImageTilingControlEXT tiling_control;
 };
 VK_DEFINE_NONDISP_HANDLE_CASTS(vk_image, base, VkImage,
                                VK_OBJECT_TYPE_IMAGE);

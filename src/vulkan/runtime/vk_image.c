@@ -156,6 +156,12 @@ vk_image_init(struct vk_device *device,
       vk_find_struct_const(pCreateInfo->pNext, IMAGE_ALIGNMENT_CONTROL_CREATE_INFO_MESA);
    if (align_info)
       image->maximum_requested_alignment = align_info->maximumRequestedAlignment;
+
+   const VkImageTilingControlCreateInfoEXT *tiling_info =
+      vk_find_struct_const(pCreateInfo->pNext,
+                           IMAGE_TILING_CONTROL_CREATE_INFO_EXT);
+   if (tiling_info)
+      image->tiling_control = tiling_info->tilingControl;
 }
 
 void *
