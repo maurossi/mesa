@@ -44,6 +44,12 @@ enum radeon_micro_mode
    RADEON_MICRO_MODE_RENDER = 3, /* gfx9 and older: rotated */
 };
 
+enum radeon_tiling_opt_mode {
+   RADEON_TILING_OPT_MODE_DEFAULT = 0,
+   RADEON_TILING_OPT_MODE_MIN_SPACE = 1,
+   RADEON_TILING_OPT_MODE_MAX_PERF = 2,
+};
+
 /* the first 16 bits are reserved for libdrm_radeon, don't use them */
 #define RADEON_SURF_SCANOUT      (1 << 16)
 #define RADEON_SURF_ZBUFFER      (1 << 17)
@@ -474,6 +480,7 @@ struct ac_surf_config {
    uint8_t blk_w : 4;   /* block width for block-compressed formats */
    uint8_t blk_h : 4;   /* block height for block-compressed formats */
    uint8_t bpe : 5;     /* bytes per element, max 16 */
+   uint8_t tiling_opt_mode : 2;
    uint64_t surf_flags; /* bitmask of RADEON_SURF_* */
    uint64_t modifier;   /* DRM format modifier */
 

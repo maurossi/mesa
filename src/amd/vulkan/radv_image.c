@@ -1118,6 +1118,7 @@ radv_surface_init(struct radv_physical_device *pdev, const struct ac_surf_info *
    config.bpe = surf->bpe;
    config.surf_flags = surf->flags;
    config.modifier = surf->modifier;
+   config.tiling_opt_mode = RADEON_TILING_OPT_MODE_DEFAULT;
 
    if (pdev->info.gfx_level >= GFX9) {
       config.gfx9.swizzle_mode = surf->u.gfx9.swizzle_mode;

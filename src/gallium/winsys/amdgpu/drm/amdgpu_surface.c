@@ -76,6 +76,7 @@ static int amdgpu_surface_init(struct radeon_winsys *rws,
    config.bpe = bpe;
    config.surf_flags = flags;
    config.modifier = surf->modifier;
+   config.tiling_opt_mode = RADEON_TILING_OPT_MODE_DEFAULT;
 
    if (info->gfx_level >= GFX9) {
       config.gfx9.swizzle_mode = surf->u.gfx9.swizzle_mode;
