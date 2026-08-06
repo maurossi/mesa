@@ -744,6 +744,27 @@ radv_get_surface_flags(struct radv_device *device, struct radv_image *image, uns
    return flags;
 }
 
+static enum radeon_tiling_opt_mode
+radv_get_tiling_opt_mode(const struct radv_image *image)
+{
+   enum radeon_tiling_opt_mode mode;
+
+   switch (image->vk.tiling_control) {
+   case VK_IMAGE_TILING_CONTROL_MIN_SIZE_EXT:
+      mode = RADEON_TILING_OPT_MODE_MIN_SPACE;
+      break;
+   case VK_IMAGE_TILING_CONTROL_MAX_PERFORMANCE_EXT:
+      mode = RADEON_TILING_OPT_MODE_MAX_PERF;
+      break;
+   case VK_IMAGE_TILING_CONTROL_DEFAULT_EXT:
+   default:
+      mode = RADEON_TILING_OPT_MODE_DEFAULT;
+      break;
+   }
+
+   return mode;
+}
+
 void
 radv_compose_swizzle(const struct util_format_description *desc, const VkComponentMapping *mapping,
                      enum pipe_swizzle swizzle[4])
@@ -1101,7 +1122,8 @@ radv_get_ac_surf_info(struct radv_device *device, const struct radv_image *image
 }
 
 static void
-radv_surface_init(struct radv_physical_device *pdev, const struct ac_surf_info *surf_info, struct radeon_surf *surf)
+radv_surface_init(struct radv_physical_device *pdev, const struct ac_surf_info *surf_info,
+                  enum radeon_tiling_opt_mode tiling_opt_mode, struct radeon_surf *surf)
 {
    uint32_t type = RADEON_SURF_GET(surf->flags, TYPE);
    uint32_t mode = RADEON_SURF_GET(surf->flags, MODE);
@@ -1118,7 +1140,7 @@ radv_surface_init(struct radv_physical_device *pdev, const struct ac_surf_info *
    config.bpe = surf->bpe;
    config.surf_flags = surf->flags;
    config.modifier = surf->modifier;
-   config.tiling_opt_mode = RADEON_TILING_OPT_MODE_DEFAULT;
+   config.tiling_opt_mode = tiling_opt_mode;
 
    if (pdev->info.gfx_level >= GFX9) {
       config.gfx9.swizzle_mode = surf->u.gfx9.swizzle_mode;
@@ -1278,7 +1300,7 @@ radv_image_create_layout(struct radv_device *device, struct radv_image_create_in
          image->planes[plane].surface.u.gfx9.swizzle_mode = image->planes[0].surface.u.gfx9.swizzle_mode;
       }
 
-      radv_surface_init(pdev, &info, &image->planes[plane].surface);
+      radv_surface_init(pdev, &info, radv_get_tiling_opt_mode(image), &image->planes[plane].surface);
 
       if (plane == 0) {
          if (!radv_use_dcc_for_image_late(device, image))
