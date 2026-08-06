@@ -664,6 +664,7 @@ Khronos extensions that are not part of any Vulkan version:
   VK_EXT_image_compression_control_swapchain            DONE (radv, tu)
   VK_EXT_image_drm_format_modifier                      DONE (anv, hasvk, hk, lvp, nvk, panvk, pvr, radv, tu, v3dv, vn)
   VK_EXT_image_sliced_view_of_3d                        DONE (anv, hk, lvp, nvk, panvk, pvr, radv/gfx10+, vn)
+  VK_EXT_image_tiling_control                           DONE (radv)
   VK_EXT_image_view_min_lod                             DONE (anv, hasvk, hk, lvp, nvk, panvk, radv, tu, vn)
   VK_EXT_index_type_uint8                               DONE (anv, hasvk, hk, kk, nvk, lvp, panvk, pvr, radv/gfx8+, tu, v3dv, vn)
   VK_EXT_legacy_dithering                               DONE (anv, panvk, tu, vn)

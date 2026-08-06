@@ -897,6 +897,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device 
       .EXT_image_drm_format_modifier = true,
       .EXT_image_robustness = true,
       .EXT_image_sliced_view_of_3d = pdev->info.gfx_level >= GFX10,
+      .EXT_image_tiling_control = true,
       .EXT_image_view_min_lod = true,
       .EXT_index_type_uint8 = pdev->info.gfx_level >= GFX8,
       .EXT_inline_uniform_block = true,
@@ -1725,6 +1726,9 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
 
       /* VK_EXT_external_semaphore_drm_syncobj */
       .externalSemaphoreDrmSyncobj = true,
+
+      /* VK_EXT_image_tiling_control */
+      .imageTilingControl = true,
    };
 }
 
