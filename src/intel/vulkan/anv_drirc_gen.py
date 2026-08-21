@@ -266,7 +266,7 @@ def declare_options(android_version):
         B("anv_dynamic_stack_id_control", False,
           "Enable Xe3 dynamic StackID control for ray tracing dispatches",
           c_name="dynamic_stack_id_control"),
-        E("anv_rt_dispatch_timeout", 512, 64, 4096,
+        E("anv_rt_dispatch_timeout", 128, 64, 4096,
           [EV(64,    "64 clocks"),
            EV(128,   "128 clocks"),
            EV(192,   "192 clocks"),
