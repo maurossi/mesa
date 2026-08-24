@@ -114,6 +114,7 @@ struct d3d12_video_processor
    std::vector<ComPtr<ID3D12CommandAllocator>>        m_spCommandAllocators;
    std::vector<d3d12_unique_fence>                    m_PendingFences;
    ComPtr<ID3D12VideoProcessCommandList1>             m_spCommandList;
+   ComPtr<ID3D12VideoProcessCommandList4>             m_spCommandList4;
 
    // Current state between begin and end frame
    d3d12_video_processor_output_context m_OutputArguments;

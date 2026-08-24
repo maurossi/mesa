@@ -381,6 +381,26 @@ d3d12_video_processor_flush(struct pipe_video_codec * codec)
         // Close and execute command list and wait for idle on CPU blocking
         // this method before resetting list and allocator for next submission.
 
+        // Use GPU-side SignalBarrier when fence barriers tier 1+ is supported
+        bool bUsesFenceBarrierSignal = (d3d12_screen_has_fence_barriers(pD3D12Proc->m_pD3D12Screen, D3D12_COMMAND_LIST_TYPE_VIDEO_PROCESS) &&
+                                        pD3D12Proc->m_spCommandList4);
+
+        if (bUsesFenceBarrierSignal) {
+            D3D12_GLOBAL_BARRIER signalGlobalBarrier = {
+                D3D12_BARRIER_SYNC_VIDEO_PROCESS,
+                D3D12_BARRIER_SYNC_NONE,
+                D3D12_BARRIER_ACCESS_VIDEO_PROCESS_WRITE,
+                D3D12_BARRIER_ACCESS_GLOBAL,
+            };
+            D3D12_BARRIER_GROUP signalBarrierGroup = { D3D12_BARRIER_TYPE_GLOBAL, 1 };
+            signalBarrierGroup.pGlobalBarriers = &signalGlobalBarrier;
+
+            pD3D12Proc->m_spCommandList4->SignalBarrier(1,
+                                                        &signalBarrierGroup,
+                                                        pD3D12Proc->m_spFence.Get(),
+                                                        pD3D12Proc->m_fenceValue);
+        }
+
         hr = pD3D12Proc->m_spCommandList->Close();
         if (FAILED(hr)) {
             debug_printf("[d3d12_video_processor] d3d12_video_processor_flush - Can't close command list with HR %x\n", (unsigned)hr);
@@ -403,7 +423,12 @@ d3d12_video_processor_flush(struct pipe_video_codec * codec)
 
         ID3D12CommandList *ppCommandLists[1] = { pD3D12Proc->m_spCommandList.Get() };
         pD3D12Proc->m_spCommandQueue->ExecuteCommandLists(1, ppCommandLists);
-        pD3D12Proc->m_spCommandQueue->Signal(pD3D12Proc->m_spFence.Get(), pD3D12Proc->m_fenceValue);
+
+        if (!bUsesFenceBarrierSignal)
+        {
+            // Fallback: queue-level Signal when fence barriers not supported
+            pD3D12Proc->m_spCommandQueue->Signal(pD3D12Proc->m_spFence.Get(), pD3D12Proc->m_fenceValue);
+        }
 
 #if MESA_DEBUG
         // Validate device was not removed
@@ -712,8 +737,14 @@ d3d12_video_processor_create_command_objects(struct d3d12_video_processor *pD3D1
         return false;
     }
 
+    D3D12_FENCE_FLAGS fenceFlags = D3D12_FENCE_FLAG_NONE;
+    if (d3d12_screen_has_fence_barriers(pD3D12Proc->m_pD3D12Screen, D3D12_COMMAND_LIST_TYPE_VIDEO_PROCESS))
+    {
+        fenceFlags = (D3D12_FENCE_FLAG_ALLOW_COMMAND_LIST_BARRIERS | D3D12_FENCE_FLAG_ALLOW_QUEUE_AND_CPU_SYNC);
+    }
+
     hr = pD3D12Proc->m_pD3D12Screen->dev->CreateFence(0,
-         D3D12_FENCE_FLAG_SHARED,
+         fenceFlags,
          IID_PPV_ARGS(&pD3D12Proc->m_spFence));
 
     if (FAILED(hr)) {
@@ -724,7 +755,7 @@ d3d12_video_processor_create_command_objects(struct d3d12_video_processor *pD3D1
     }
 
     hr = pD3D12Proc->m_pD3D12Screen->dev->CreateFence(0,
-         D3D12_FENCE_FLAG_SHARED,
+         D3D12_FENCE_FLAG_NONE,
          IID_PPV_ARGS(&pD3D12Proc->m_spResidencyFence));
 
     if (FAILED(hr)) {
@@ -766,6 +797,13 @@ d3d12_video_processor_create_command_objects(struct d3d12_video_processor *pD3D1
                         "failed with HR %x\n",
                         (unsigned)hr);
         return false;
+    }
+
+    if (d3d12_screen_has_fence_barriers(pD3D12Proc->m_pD3D12Screen, D3D12_COMMAND_LIST_TYPE_VIDEO_PROCESS))
+    {
+        // Cache ID3D12VideoProcessCommandList4 interface for SignalBarrier
+        pD3D12Proc->m_spCommandList->QueryInterface(IID_PPV_ARGS(pD3D12Proc->m_spCommandList4.GetAddressOf()));
+        assert(pD3D12Proc->m_spCommandList4);
     }
 
     return true;
