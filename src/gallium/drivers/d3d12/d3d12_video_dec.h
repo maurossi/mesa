@@ -116,6 +116,7 @@ struct d3d12_video_decoder
    ComPtr<ID3D12VideoDecoderHeap>        m_spVideoDecoderHeap;
    ComPtr<ID3D12CommandQueue>            m_spDecodeCommandQueue;
    ComPtr<ID3D12VideoDecodeCommandList1> m_spDecodeCommandList;
+   ComPtr<ID3D12VideoDecodeCommandList4> m_spDecodeCommandList4;
 
    std::vector<D3D12_RESOURCE_BARRIER> m_transitionsBeforeCloseCmdList;
    std::vector<D3D12_RESOURCE_BARRIER> m_transitionsStorage;
