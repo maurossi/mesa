@@ -2623,8 +2623,25 @@ static uint16_t get_task_num_entries(enum radeon_family fam)
    }
 }
 
-void ac_get_task_info(const struct radeon_info *info,
-                      struct ac_task_info *task_info)
+void
+ac_get_task_info_layout(uint16_t num_entries, uint32_t payload_entry_size,
+                        struct ac_task_info *task_info)
+{
+   assert(util_is_power_of_two_nonzero(num_entries));
+
+   const uint32_t draw_ring_bytes = num_entries * AC_TASK_DRAW_ENTRY_BYTES;
+   const uint32_t payload_ring_bytes = num_entries * payload_entry_size;
+
+   /* Ensure that the addresses of each ring are 256 byte aligned. */
+   task_info->payload_entry_size = payload_entry_size;
+   task_info->num_entries = num_entries;
+   task_info->draw_ring_offset = align(AC_TASK_CTRLBUF_BYTES, 256);
+   task_info->payload_ring_offset = align(task_info->draw_ring_offset + draw_ring_bytes, 256);
+   task_info->bo_size_bytes = task_info->payload_ring_offset + payload_ring_bytes;
+}
+
+void
+ac_get_task_info(const struct radeon_info *info, struct ac_task_info *task_info)
 {
    /* Size of each payload entry in the task payload ring.
     * Spec requires minimum 16K bytes.
@@ -2661,15 +2678,8 @@ void ac_get_task_info(const struct radeon_info *info,
     */
    const uint32_t payload_entry_size = 16384 + AMD_MEMCHANNEL_INTERLEAVE_BYTES;
    const uint16_t num_entries = get_task_num_entries(info->family);
-   const uint32_t draw_ring_bytes = num_entries * AC_TASK_DRAW_ENTRY_BYTES;
-   const uint32_t payload_ring_bytes = num_entries * payload_entry_size;
 
-   /* Ensure that the addresses of each ring are 256 byte aligned. */
-   task_info->payload_entry_size = payload_entry_size;
-   task_info->num_entries = num_entries;
-   task_info->draw_ring_offset = align(AC_TASK_CTRLBUF_BYTES, 256);
-   task_info->payload_ring_offset = align(task_info->draw_ring_offset + draw_ring_bytes, 256);
-   task_info->bo_size_bytes = task_info->payload_ring_offset + payload_ring_bytes;
+   ac_get_task_info_layout(num_entries, payload_entry_size, task_info);
 }
 
 uint32_t ac_memory_ops_per_clock(uint32_t vram_type)

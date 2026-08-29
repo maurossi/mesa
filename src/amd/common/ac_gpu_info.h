@@ -542,9 +542,9 @@ unsigned ac_get_compute_resource_limits(const struct radeon_info *info,
  * firmware can cooperate on task->mesh dispatches and is also used to
  * store the task payload which is passed to mesh shaders.
  *
- * The driver only needs to create this BO once,
- * and it will always be able to accommodate the maximum needed
- * task payload size.
+ * The default layout returned by ac_get_task_info() accommodates the
+ * maximum task payload size. Drivers can use ac_get_task_info_layout()
+ * when the task ring configuration is selected dynamically.
  *
  * The following memory layout is used:
  * 1. Control buffer: 9 DWORDs, 256 byte aligned
@@ -553,7 +553,7 @@ unsigned ac_get_compute_resource_limits(const struct radeon_info *info,
  * 2. Draw ring: 4 DWORDs per entry, 256 byte aligned
  *    Task shaders store the mesh dispatch size here.
  * (padding)
- * 3. Payload ring: 16K bytes per entry, 256 byte aligned.
+ * 3. Payload ring: payload_entry_size bytes per entry, 256 byte aligned.
  *    This is where task payload is stored by task shaders and
  *    read by mesh shaders.
  *
@@ -574,6 +574,9 @@ struct ac_task_info {
 /* Size of the task control buffer. 9 DWORDs. */
 #define AC_TASK_CTRLBUF_BYTES 36
 
+/* num_entries must be a power of two. */
+void ac_get_task_info_layout(uint16_t num_entries, uint32_t payload_entry_size,
+                             struct ac_task_info *task_info);
 void ac_get_task_info(const struct radeon_info *info,
                       struct ac_task_info *task_info);
 
