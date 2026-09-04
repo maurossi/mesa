@@ -1311,6 +1311,31 @@ d3d12_create_fence_win32(struct pipe_screen *pscreen, struct pipe_fence_handle *
       *pfence = (struct pipe_fence_handle*) d3d12_open_fence(d3d12_screen(pscreen), handle, name, type);
 }
 
+static void
+d3d12_interop_fence_get_win32_object(struct pipe_fence_handle *fence_handle,
+                                    ID3D12Fence **fence_object,
+                                    uint64_t *fence_value)
+{
+   struct d3d12_fence *fence = d3d12_fence(fence_handle);
+   if (fence_object)
+   {
+      *fence_object = NULL;
+   }
+   *fence_value = 0;
+
+   if (!fence || !fence->cmdqueue_fence)
+   {
+      return;
+   }
+
+   if (fence_object)
+   {
+      fence->cmdqueue_fence->AddRef();
+      *fence_object = fence->cmdqueue_fence;
+   }
+   *fence_value = fence->value;
+}
+
 static uint32_t
 d3d12_interop_query_device_info(struct pipe_screen *pscreen, uint32_t data_size, void *data)
 {
@@ -1324,6 +1349,7 @@ d3d12_interop_query_device_info(struct pipe_screen *pscreen, uint32_t data_size,
    memcpy(&info->adapter_luid, &screen->adapter_luid, sizeof(screen->adapter_luid));
    info->device = screen->dev;
    info->queue = screen->cmdqueue;
+   uint32_t filled_size = sizeof(*info);
 
    if (data_size >= sizeof(d3d12_interop_device_info1)) {
       d3d12_interop_device_info1 *info1 = (d3d12_interop_device_info1 *)data;
@@ -1336,10 +1362,17 @@ d3d12_interop_query_device_info(struct pipe_screen *pscreen, uint32_t data_size,
       info1->get_video_enc_last_slice_completion_fence = NULL;
 #endif // HAVE_GALLIUM_D3D12_VIDEO
 
-      return sizeof(*info1);
+      filled_size = sizeof(*info1);
    }
 
-   return sizeof(*info);
+   if (data_size >= sizeof(d3d12_interop_device_info2))
+   {
+      d3d12_interop_device_info2 *info2 = (d3d12_interop_device_info2 *)data;
+      info2->fence_get_win32_object = d3d12_interop_fence_get_win32_object;
+      filled_size = sizeof(*info2);
+   }
+
+   return filled_size;
 }
 
 static uint32_t
@@ -1375,13 +1408,18 @@ static void* d3d12_fence_get_win32_handle(struct pipe_screen *pscreen,
    struct d3d12_screen *screen = d3d12_screen(pscreen);
    struct d3d12_fence* fence = (struct d3d12_fence*) fence_handle;
    HANDLE shared_handle = nullptr;
-   screen->dev->CreateSharedHandle(fence->cmdqueue_fence,
-                                   NULL,
-                                   GENERIC_ALL,
-                                   NULL,
-                                   &shared_handle);
-   if(shared_handle)
-      *fence_value = fence->value;
+   *fence_value = 0;
+   HRESULT hr = screen->dev->CreateSharedHandle(fence->cmdqueue_fence,
+                                                NULL,
+                                                GENERIC_ALL,
+                                                NULL,
+                                                &shared_handle);
+   if (FAILED(hr))
+   {
+      debug_printf("D3D12: failed to export shared fence handle with HR %x\n", (unsigned)hr);
+      return NULL;
+   }
+   *fence_value = fence->value;
 
    return (void*) shared_handle;
 }

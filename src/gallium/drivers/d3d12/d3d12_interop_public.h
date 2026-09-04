@@ -33,6 +33,8 @@ extern "C" {
 struct ID3D12Device;
 struct ID3D12CommandQueue;
 struct ID3D12Resource;
+struct ID3D12Fence;
+struct pipe_fence_handle;
 struct pipe_video_buffer;
 struct pipe_context;
 struct pipe_resource;
@@ -223,6 +225,27 @@ struct d3d12_interop_device_info1 {
    int (*get_video_enc_last_slice_completion_fence)(struct pipe_video_codec *codec,
                                                     void *feedback,
                                                     struct pipe_fence_handle **fence);
+};
+
+struct d3d12_interop_device_info2 {
+   /* Keep the d3d12_interop_device_info1 prefix unchanged. */
+   uint64_t adapter_luid;
+   ID3D12Device *device;
+   ID3D12CommandQueue *queue;
+   int (*set_context_queue_priority_manager)(struct pipe_context *context, struct d3d12_context_queue_priority_manager *manager);
+   int (*set_video_encoder_max_async_queue_depth)(struct pipe_context *context, uint32_t max_async_queue_depth);
+   int (*get_video_enc_last_slice_completion_fence)(struct pipe_video_codec *codec,
+                                                    void *feedback,
+                                                    struct pipe_fence_handle **fence);
+
+   /*
+    * Retrieves a fence object and value. fence_object may be NULL for value only
+    * queries. fence_value must not be NULL. A returned object is AddRef'd and
+    * must be released by the caller. On failure, outputs are set to NULL and 0.
+    */
+   void (*fence_get_win32_object)(struct pipe_fence_handle *fence,
+                                  ID3D12Fence **fence_object,
+                                  uint64_t *fence_value);
 };
 
 #ifdef __cplusplus
