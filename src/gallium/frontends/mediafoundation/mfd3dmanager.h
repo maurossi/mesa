@@ -165,7 +165,7 @@ class CMFD3DManager
    struct vl_screen *m_pVlScreen = nullptr;
    struct sw_winsys *m_pWinsys = nullptr;
    struct pipe_context *m_pPipeContext = nullptr;
-   struct d3d12_interop_device_info1 m_ScreenInteropInfo = {};
+   struct d3d12_interop_device_info2 m_ScreenInteropInfo = {};
 
    struct mft_context_queue_priority_manager m_ContextPriorityMgr = {};
 
