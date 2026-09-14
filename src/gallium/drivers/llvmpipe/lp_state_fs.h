@@ -141,11 +141,6 @@ struct lp_fragment_shader_variant
 {
    struct util_shader_variant base;
 
-   /*
-    * Whether some primitives can be opaque.
-    */
-   unsigned potentially_opaque:1;
-
    unsigned opaque:1;
    unsigned blit:1;
    unsigned linear_input_mask:16;

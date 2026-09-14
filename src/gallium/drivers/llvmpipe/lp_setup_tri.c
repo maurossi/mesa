@@ -243,27 +243,7 @@ check_opaque(const struct lp_setup_context *setup,
    const struct lp_fragment_shader_variant *variant =
       setup->fs.current.variant;
 
-   if (variant->opaque)
-      return true;
-
-   if (!variant->potentially_opaque)
-      return false;
-
-   const struct lp_tgsi_channel_info *alpha_info = &variant->shader->info.cbuf[0][3];
-   if (alpha_info->file == TGSI_FILE_CONSTANT) {
-      const float *constants = setup->fs.current.jit_resources.constants[0].f;
-      float alpha = constants[alpha_info->u.index*4 +
-                              alpha_info->swizzle];
-      return alpha == 1.0f;
-   }
-
-   if (alpha_info->file == TGSI_FILE_INPUT) {
-      return (v1[1 + alpha_info->u.index][alpha_info->swizzle] == 1.0f &&
-              v2[1 + alpha_info->u.index][alpha_info->swizzle] == 1.0f &&
-              v3[1 + alpha_info->u.index][alpha_info->swizzle] == 1.0f);
-   }
-
-   return false;
+   return variant->opaque;
 }
 
 
