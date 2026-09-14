@@ -2,3 +2,6 @@
 # Needs to get fixed.
 dEQP-VK.wsi.*
 dEQP-VK.image.swapchain_mutable.*
+
+# OOM
+dEQP-VK.reconvergence.maximal.compute.nesting4.7.10

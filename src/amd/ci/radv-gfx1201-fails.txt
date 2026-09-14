@@ -1,11 +1,3 @@
-# test bug - https://gitlab.khronos.org/Tracker/vk-gl-cts/-/issues/6825
-dEQP-VK.compute.pipeline.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.buffer.rowmajor.decode,Fail
-dEQP-VK.compute.pipeline.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.physical_buffer.rowmajor.decode,Fail
-dEQP-VK.compute.shader_object_binary.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.buffer.rowmajor.decode,Fail
-dEQP-VK.compute.shader_object_binary.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.physical_buffer.rowmajor.decode,Fail
-dEQP-VK.compute.shader_object_spirv.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.buffer.rowmajor.decode,Fail
-dEQP-VK.compute.shader_object_spirv.cooperative_matrix.khr_r.subgroupscope.matrixmuladd_dequant.bfloat16_bfloat16.physical_buffer.rowmajor.decode,Fail
-
 # Fluster
 GStreamer-AV1-Vulkan@48delayed.ivf,Crash
 GStreamer-AV1-Vulkan@av1-1-b10-23-film_grain-50,Fail

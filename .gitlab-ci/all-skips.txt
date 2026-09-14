@@ -57,3 +57,8 @@ dEQP-VK.spirv_assembly.constant_data.*.*_262128*
 dEQP-VK.spirv_assembly.constant_data.*.*_131064*
 dEQP-VK.spirv_assembly.constant_data.*.*_65532*
 dEQP-VK.spirv_assembly.constant_data.*.*_32766*
+
+# These postmortem and shader abort tests are expected to hang but they are in
+# the mustpass list now (because they are KHR extensions). Skip them for now.
+dEQP-VK.postmortem.*
+dEQP-VK.shader_abort.*

@@ -23,7 +23,7 @@ set -x
 # - the GL release produces `glcts`, and
 # - the GLES release produces `deqp-gles*` and `deqp-egl`
 
-DEQP_MAIN_COMMIT=634a3fc62d82c34de68c3b1add25e6b7f5777524
+DEQP_MAIN_COMMIT=c9056165c920332b4a208142a567b50b7fe3ed51
 DEQP_VK_VERSION=1.4.7.1
 DEQP_GL_VERSION=4.6.8.1
 DEQP_GLES_VERSION=3.2.14.1
@@ -38,8 +38,6 @@ DEQP_GLES_VERSION=3.2.14.1
 main_cts_commits_to_backport=(
   # If you find yourself wanting to add something in here, consider whether
   # bumping DEQP_MAIN_COMMIT is not a better solution :)
-  # Use -frounding-math by default with GCC
-  ded32883bf36e5bdf7ac6b0512d5314adc0849d4
 )
 
 # shellcheck disable=SC2034
