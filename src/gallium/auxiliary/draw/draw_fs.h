@@ -34,7 +34,6 @@
 
 struct draw_fragment_shader
 {
-   struct pipe_shader_state base;
    struct tgsi_shader_info info;
 };
 

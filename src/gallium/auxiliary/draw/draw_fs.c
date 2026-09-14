@@ -46,7 +46,6 @@ draw_create_fragment_shader(struct draw_context *draw,
 
    dfs = CALLOC_STRUCT(draw_fragment_shader);
    if (dfs) {
-      dfs->base = *shader;
       if (shader->type == PIPE_SHADER_IR_TGSI)
          tgsi_scan_shader(shader->tokens, &dfs->info);
       else

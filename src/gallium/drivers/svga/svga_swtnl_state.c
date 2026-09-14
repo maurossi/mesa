@@ -181,8 +181,8 @@ update_swtnl_draw(struct svga_context *svga, uint64_t dirty)
       if (fs->draw_shader == NULL) {
          struct pipe_shader_state templ = {0};
 
-         /* Draw only reads the fragment shader's inputs, and keeps the
-          * NIR without freeing it, so it gets fs->base.nir itself.
+         /* Draw only scans the fragment shader, so it can borrow
+          * fs->base.nir.
           */
          if (draw_takes_nir(&fs->base)) {
             templ.type = PIPE_SHADER_IR_NIR;
