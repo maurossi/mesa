@@ -273,10 +273,10 @@ struct draw_tes_llvm_variant_key
 
 
 static inline size_t
-draw_llvm_variant_key_size(unsigned nr_vertex_elements,
-                           unsigned nr_samplers,
-                           unsigned nr_sampler_views,
-                           unsigned nr_images)
+draw_vs_llvm_variant_key_size(unsigned nr_vertex_elements,
+                              unsigned nr_samplers,
+                              unsigned nr_sampler_views,
+                              unsigned nr_images)
 {
    return (sizeof(struct draw_llvm_variant_key) +
            (nr_vertex_elements - 1) * sizeof(struct pipe_vertex_element) +
