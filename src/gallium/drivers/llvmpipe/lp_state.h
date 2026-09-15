@@ -93,14 +93,10 @@ struct lp_geometry_shader {
 };
 
 struct lp_tess_ctrl_shader {
-   bool no_tokens;
-   struct pipe_stream_output_info stream_output;
    struct draw_tess_ctrl_shader *dtcs;
 };
 
 struct lp_tess_eval_shader {
-   bool no_tokens;
-   struct pipe_stream_output_info stream_output;
    struct draw_tess_eval_shader *dtes;
 };
 

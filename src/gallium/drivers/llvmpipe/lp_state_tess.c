@@ -55,10 +55,6 @@ llvmpipe_create_tcs_state(struct pipe_context *pipe,
       tgsi_dump(templ->tokens, 0);
    }
 
-   /* copy stream output info */
-   state->no_tokens = !templ->tokens;
-   memcpy(&state->stream_output, &templ->stream_output, sizeof state->stream_output);
-
    if (templ->tokens || templ->type == PIPE_SHADER_IR_NIR) {
       state->dtcs = draw_create_tess_ctrl_shader(llvmpipe->draw, templ);
       if (state->dtcs == NULL) {
@@ -124,10 +120,6 @@ llvmpipe_create_tes_state(struct pipe_context *pipe,
       debug_printf("llvmpipe: Create tess eval shader %p:\n", (void *)state);
       tgsi_dump(templ->tokens, 0);
    }
-
-   /* copy stream output info */
-   state->no_tokens = !templ->tokens;
-   memcpy(&state->stream_output, &templ->stream_output, sizeof state->stream_output);
 
    if (templ->tokens || templ->type == PIPE_SHADER_IR_NIR) {
       state->dtes = draw_create_tess_eval_shader(llvmpipe->draw, templ);
