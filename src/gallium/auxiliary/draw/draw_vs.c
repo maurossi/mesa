@@ -56,7 +56,6 @@ draw_create_vertex_shader(struct draw_context *draw,
                           const struct pipe_shader_state *shader)
 {
    struct draw_vertex_shader *vs = NULL;
-   struct pipe_shader_state state = *shader;
 
    if (draw->dump_vs) {
       tgsi_dump(shader->tokens, 0);
@@ -64,12 +63,12 @@ draw_create_vertex_shader(struct draw_context *draw,
 
 #if DRAW_LLVM_AVAILABLE
    if (draw->pt.middle.llvm) {
-      vs = draw_create_vs_llvm(draw, &state);
+      vs = draw_create_vs_llvm(draw, shader);
    }
 #endif
 
    if (!vs) {
-      vs = draw_create_vs_exec(draw, &state);
+      vs = draw_create_vs_exec(draw, shader);
    }
 
    if (vs) {
