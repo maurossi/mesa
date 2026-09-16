@@ -601,11 +601,25 @@ VkResult pvr_BindBufferMemory2(VkDevice _device,
       if (result != VK_SUCCESS) {
          while (i--) {
             VK_FROM_HANDLE(pvr_buffer, buffer, pBindInfos[i].buffer);
+
+            pvr_address_binding_report(
+               device,
+               &buffer->vk.base,
+               buffer->vma->dev_addr.addr,
+               buffer->vma->size,
+               VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
+
             pvr_unbind_memory(device, buffer->vma);
          }
 
          return result;
       }
+
+      pvr_address_binding_report(device,
+                                 &buffer->vk.base,
+                                 buffer->vma->dev_addr.addr,
+                                 buffer->vma->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_BIND_EXT);
    }
 
    return VK_SUCCESS;
@@ -790,8 +804,15 @@ void pvr_DestroyBuffer(VkDevice _device,
    if (!buffer)
       return;
 
-   if (buffer->vma)
+   if (buffer->vma) {
+      pvr_address_binding_report(device,
+                                 &buffer->vk.base,
+                                 buffer->vma->dev_addr.addr,
+                                 buffer->vma->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
+
       pvr_unbind_memory(device, buffer->vma);
+   }
 
    vk_buffer_destroy(&device->vk, pAllocator, &buffer->vk);
 }

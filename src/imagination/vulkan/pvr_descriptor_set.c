@@ -291,6 +291,12 @@ VkResult pvr_CreateDescriptorPool(VkDevice _device,
 
    util_vma_heap_init(&pool->heap, pool->pvr_bo->dev_addr.addr, bo_size);
 
+   pvr_address_binding_report(device,
+                              &pool->base,
+                              pool->pvr_bo->dev_addr.addr,
+                              pool->pvr_bo->size,
+                              VK_DEVICE_ADDRESS_BINDING_TYPE_BIND_EXT);
+
    *pDescriptorPool = pvr_descriptor_pool_to_handle(pool);
 
    return VK_SUCCESS;
@@ -331,8 +337,14 @@ static void pvr_free_descriptor_set(struct pvr_device *device,
 {
    list_del(&set->link);
    vk_descriptor_set_layout_unref(&device->vk, &set->layout->vk);
-   if (set->size > 0)
+   if (set->size > 0) {
+      pvr_address_binding_report(device,
+                                 &set->base,
+                                 set->dev_addr.addr,
+                                 set->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
       pvr_pool_free(pool, &set->dev_addr, set->size);
+   }
    vk_object_free(&device->vk, &pool->alloc, set);
 }
 
@@ -352,6 +364,12 @@ void pvr_DestroyDescriptorPool(VkDevice _device,
                              link) {
       pvr_free_descriptor_set(device, pool, set);
    }
+
+   pvr_address_binding_report(device,
+                              &pool->base,
+                              pool->pvr_bo->dev_addr.addr,
+                              pool->pvr_bo->size,
+                              VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
 
    util_vma_heap_finish(&pool->heap);
    pvr_bo_suballoc_free(pool->pvr_bo);
@@ -422,6 +440,14 @@ pvr_descriptor_set_create(struct pvr_device *device,
    /* Setup immutable samplers. */
    enum pvr_device_arch arch = device->pdevice->dev_info.ident.arch;
    PVR_ARCH_DISPATCH(descriptor_set_write_immutable_samplers, arch, layout, set);
+
+   if (set->size > 0) {
+      pvr_address_binding_report(device,
+                                 &set->base,
+                                 set->dev_addr.addr,
+                                 set->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_BIND_EXT);
+   }
 
    *descriptor_set_out = set;
 

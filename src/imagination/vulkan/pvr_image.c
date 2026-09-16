@@ -324,8 +324,15 @@ void pvr_image_init(struct pvr_device *device,
 
 void pvr_image_fini(struct pvr_device *device, struct pvr_image *image)
 {
-   if (image->vma)
+   if (image->vma) {
+      pvr_address_binding_report(device,
+                                 &image->vk.base,
+                                 image->vma->dev_addr.addr,
+                                 image->vma->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
+
       pvr_unbind_memory(device, image->vma);
+   }
 }
 
 /* clang-format off */
@@ -400,11 +407,23 @@ VkResult pvr_BindImageMemory2(VkDevice _device,
          while (i--) {
             VK_FROM_HANDLE(pvr_image, image, pBindInfos[i].image);
 
+            pvr_address_binding_report(
+               device,
+               &image->vk.base,
+               image->vma->dev_addr.addr,
+               image->vma->size,
+               VK_DEVICE_ADDRESS_BINDING_TYPE_UNBIND_EXT);
+
             pvr_unbind_memory(device, image->vma);
          }
 
          return result;
       }
+      pvr_address_binding_report(device,
+                                 &image->vk.base,
+                                 image->vma->dev_addr.addr,
+                                 image->vma->size,
+                                 VK_DEVICE_ADDRESS_BINDING_TYPE_BIND_EXT);
    }
 
    return VK_SUCCESS;

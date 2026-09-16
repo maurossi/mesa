@@ -203,6 +203,7 @@ static void pvr_physical_device_get_supported_extensions(
       .EXT_debug_marker = true,
       .EXT_depth_clamp_zero_one = true,
       .EXT_depth_clip_enable = true,
+      .EXT_device_address_binding_report = true,
       .EXT_device_memory_report = true,
       .EXT_display_control = PVR_USE_WSI_PLATFORM_DISPLAY,
       .EXT_extended_dynamic_state = true,
@@ -580,6 +581,9 @@ static void pvr_physical_device_get_supported_features(
 
       /* VK_EXT_device_memory_report */
       .deviceMemoryReport = true,
+
+      /* VK_EXT_device_address_binding_report */
+      .reportAddressBinding = true,
 
       /* VK_KHR_line_rasterization */
       .bresenhamLines = true,

@@ -16,6 +16,7 @@
 
 #include <xf86drm.h>
 
+#include "vk_debug_utils.h"
 #include "vk_device.h"
 #include "vk_device_memory.h"
 #include "vk_physical_device.h"
@@ -272,6 +273,20 @@ void pvr_rstate_entry_remove(struct pvr_device *device,
 
 void pvr_render_targets_fini(struct pvr_render_target *render_targets,
                              uint32_t render_targets_count);
+
+static inline void
+pvr_address_binding_report(struct pvr_device *device,
+                           struct vk_object_base *object,
+                           uint64_t base,
+                           uint64_t size,
+                           VkDeviceAddressBindingTypeEXT type)
+{
+   vk_address_binding_report(device->vk.physical->instance,
+                             object ? object : &device->vk.base,
+                             base,
+                             size,
+                             type);
+}
 
 #ifdef PVR_PER_ARCH
 
