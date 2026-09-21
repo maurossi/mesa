@@ -1269,13 +1269,17 @@ ttn_tex(struct ttn_compile *c, nir_def **src)
    }
 
    if (tgsi_inst->Instruction.Opcode == TGSI_OPCODE_TXD) {
-      instr->src[src_number] =
-         nir_tex_src_for_ssa(nir_tex_src_ddx,
-               nir_trim_vector(b, src[1], nir_tex_instr_src_size(instr, src_number)));
+      instr->src[src_number].src_type = nir_tex_src_ddx;
+      instr->src[src_number].src =
+         nir_src_for_ssa(nir_trim_vector(b, src[1],
+                                         nir_tex_instr_src_size(instr,
+                                                                src_number)));
       src_number++;
-      instr->src[src_number] =
-         nir_tex_src_for_ssa(nir_tex_src_ddy,
-               nir_trim_vector(b, src[2], nir_tex_instr_src_size(instr, src_number)));
+      instr->src[src_number].src_type = nir_tex_src_ddy;
+      instr->src[src_number].src =
+         nir_src_for_ssa(nir_trim_vector(b, src[2],
+                                         nir_tex_instr_src_size(instr,
+                                                                src_number)));
       src_number++;
    }
 
@@ -1318,8 +1322,9 @@ ttn_tex(struct ttn_compile *c, nir_def **src)
       src.swizzle[2] = tex_offset->SwizzleZ;
       src.swizzle[3] = TGSI_SWIZZLE_W;
 
-      instr->src[src_number] = nir_tex_src_for_ssa(nir_tex_src_offset,
-                                                   nir_mov_alu(b, src, nir_tex_instr_src_size(instr, src_number)));
+      instr->src[src_number].src_type = nir_tex_src_offset;
+      instr->src[src_number].src = nir_src_for_ssa(
+         nir_mov_alu(b, src, nir_tex_instr_src_size(instr, src_number)));
       src_number++;
    }
 
