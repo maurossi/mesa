@@ -427,8 +427,6 @@ struct svga_geometry_shader
 {
    struct svga_shader base;
 
-   struct draw_geometry_shader *draw_shader;
-
    /** Table mapping original TGSI generic indexes to low integers */
    int8_t generic_remap_table[MAX_GENERIC_VARYING];
    uint64_t generic_outputs;

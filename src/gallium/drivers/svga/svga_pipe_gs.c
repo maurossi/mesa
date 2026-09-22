@@ -5,7 +5,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-#include "draw/draw_context.h"
 #include "util/u_inlines.h"
 #include "util/u_memory.h"
 #include "util/u_bitmask.h"
@@ -20,9 +19,8 @@ static void *
 svga_create_gs_state(struct pipe_context *pipe,
                      const struct pipe_shader_state *templ)
 {
-   struct svga_context *svga = svga_context(pipe);
+   UNUSED struct svga_context *svga = svga_context(pipe);
    struct svga_geometry_shader *gs;
-   (void) svga;
 
    SVGA_STATS_TIME_PUSH(svga_sws(svga), SVGA_STATS_TIME_CREATEGS);
 
@@ -30,10 +28,6 @@ svga_create_gs_state(struct pipe_context *pipe,
             svga_create_shader(pipe, templ, MESA_SHADER_GEOMETRY,
                                sizeof(struct svga_geometry_shader));
 
-   if (!gs)
-      goto done;
-
-done:
    SVGA_STATS_TIME_POP(svga_sws(svga));
    return gs;
 }
@@ -77,9 +71,6 @@ svga_delete_gs_state(struct pipe_context *pipe, void *shader)
 
       if (gs->base.stream_output != NULL)
          svga_delete_stream_output(svga, gs->base.stream_output);
-
-      if (gs->draw_shader)
-         draw_delete_geometry_shader(svga->swtnl.draw, gs->draw_shader);
 
       for (variant = gs->base.variants; variant; variant = tmp) {
          tmp = variant->next;
