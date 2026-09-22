@@ -659,11 +659,6 @@ svga_get_compiled_dummy_fragment_shader(struct svga_context *svga,
                                         struct svga_shader *shader,
                                         const struct svga_compile_key *key);
 
-struct svga_shader_variant *
-svga_get_compiled_dummy_geometry_shader(struct svga_context *svga,
-                                        struct svga_shader *shader,
-                                        const struct svga_compile_key *key);
-
 void
 svga_get_extra_const_offsets(struct svga_context *svga,
                              mesa_shader_stage unit,

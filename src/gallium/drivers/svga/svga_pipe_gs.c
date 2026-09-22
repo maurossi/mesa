@@ -33,8 +33,6 @@ svga_create_gs_state(struct pipe_context *pipe,
    if (!gs)
       goto done;
 
-   gs->base.get_dummy_shader = svga_get_compiled_dummy_geometry_shader;
-
 done:
    SVGA_STATS_TIME_POP(svga_sws(svga));
    return gs;
