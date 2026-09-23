@@ -48,7 +48,7 @@ print_indentation(unsigned levels, FILE *fp)
 
 typedef struct {
    FILE *fp;
-   nir_shader *shader;
+   const nir_shader *shader;
 
    const char *def_prefix;
 
@@ -2799,7 +2799,7 @@ print_function(nir_function *function, print_state *state)
 }
 
 static void
-init_print_state(print_state *state, nir_shader *shader, FILE *fp)
+init_print_state(print_state *state, const nir_shader *shader, FILE *fp)
 {
    state->fp = fp;
    state->shader = shader;
@@ -3177,7 +3177,7 @@ nir_print_function_body(nir_function_impl *impl, FILE *fp)
 }
 
 static void
-_nir_print_shader_annotated(nir_shader *shader, FILE *fp,
+_nir_print_shader_annotated(const nir_shader *shader, FILE *fp,
                             struct hash_table *annotations,
                             bool gather_debug_info)
 {
@@ -3246,14 +3246,14 @@ _nir_print_shader_annotated(nir_shader *shader, FILE *fp,
 }
 
 void
-nir_print_shader_annotated(nir_shader *shader, FILE *fp,
+nir_print_shader_annotated(const nir_shader *shader, FILE *fp,
                            struct hash_table *annotations)
 {
    _nir_print_shader_annotated(shader, fp, annotations, false);
 }
 
 void
-nir_print_shader_dbg(nir_shader *shader, FILE *fp)
+nir_print_shader_dbg(const nir_shader *shader, FILE *fp)
 {
    nir_print_shader_annotated(shader, fp, NULL);
    fflush(fp);
