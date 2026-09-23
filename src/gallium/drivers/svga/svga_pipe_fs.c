@@ -5,7 +5,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-#include "nir/nir_to_tgsi.h"
 #include "util/u_inlines.h"
 #include "util/u_math.h"
 #include "util/u_memory.h"
