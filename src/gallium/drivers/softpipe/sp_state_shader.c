@@ -300,12 +300,6 @@ softpipe_create_gs_state(struct pipe_context *pipe,
    if (!state)
       goto fail;
 
-   if (templ->type == PIPE_SHADER_IR_TGSI && !templ->tokens) {
-      state->shader.type = PIPE_SHADER_IR_TGSI;
-      state->shader.stream_output = templ->stream_output;
-      return state;
-   }
-
    softpipe_create_shader_state(pipe, &state->shader, templ,
                                 sp_debug & SP_DBG_GS);
 
