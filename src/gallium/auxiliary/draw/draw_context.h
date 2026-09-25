@@ -254,9 +254,6 @@ void draw_bind_vertex_shader(struct draw_context *draw,
                              struct draw_vertex_shader *dvs);
 void draw_delete_vertex_shader(struct draw_context *draw,
                                struct draw_vertex_shader *dvs);
-void draw_vs_attach_so(struct draw_vertex_shader *dvs,
-                       const struct pipe_stream_output_info *info);
-void draw_vs_reset_so(struct draw_vertex_shader *dvs);
 
 
 /*
