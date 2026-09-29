@@ -266,6 +266,8 @@ if with_gfx_compute
     'nir/tgsi_to_nir.h',
     'nir/nir_to_tgsi.c',
     'nir/nir_to_tgsi.h',
+    'nir/nir_blit_helpers.c',
+    'nir/nir_blit_helpers.h',
     'nir/nir_draw_helpers.c',
     'nir/nir_draw_helpers.h',
     'util/u_simple_shaders.c',
