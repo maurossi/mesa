@@ -58,6 +58,7 @@
 #include "util/format/u_format.h"
 #include "util/u_inlines.h"
 #include "util/u_simple_shaders.h"
+#include "nir/nir_blit_helpers.h"
 
 #include "cso_cache/cso_context.h"
 
@@ -175,7 +176,7 @@ set_vertex_shader_layered(struct st_context *st)
          st->clear.vs_layered = make_nir_clear_vertex_shader(st, true);
       } else {
          st->clear.vs_layered = util_make_layered_clear_helper_vertex_shader(pipe);
-         st->clear.gs_layered = util_make_layered_clear_geometry_shader(pipe);
+         st->clear.gs_layered = nir_create_layered_clear_shader(pipe);
       }
    }
 
