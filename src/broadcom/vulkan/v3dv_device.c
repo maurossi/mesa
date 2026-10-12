@@ -366,12 +366,12 @@ get_features(const struct v3dv_physical_device *physical_device,
       .shaderStorageImageWriteWithoutFormat = false,
       .shaderUniformBufferArrayDynamicIndexing = true,
       .shaderStorageBufferArrayDynamicIndexing = true,
-      /* Next two features are not actually implemented yet; advertise them
-       * only under V3D_WEBGPU_OVERRIDE=1 so Dawn/WebGPU setups can claim they
-       * are available. Debug build will assert if feature is really used.
+      .shaderStorageImageArrayDynamicIndexing = true,
+      /* Next feature is not actually implemented yet; advertise it only under
+       * V3D_WEBGPU_OVERRIDE=1 so Dawn/WebGPU setups can claim it is
+       * available. Debug build will assert if feature is really used.
        */
       .shaderSampledImageArrayDynamicIndexing = webgpu,
-      .shaderStorageImageArrayDynamicIndexing = webgpu,
       .shaderClipDistance = true,
       .shaderCullDistance = false,
       .shaderFloat16 = physical_device->devinfo.ver >= 71,
@@ -454,6 +454,8 @@ get_features(const struct v3dv_physical_device *physical_device,
       .vulkanMemoryModel = true,
       .vulkanMemoryModelDeviceScope = true,
       .vulkanMemoryModelAvailabilityVisibilityChains = true,
+
+      .shaderStorageTexelBufferArrayDynamicIndexing = true,
 
       .bufferDeviceAddress = true,
       .bufferDeviceAddressCaptureReplay = false,

@@ -955,7 +955,6 @@ lower_image_deref(nir_builder *b,
                   struct lower_pipeline_layout_state *state)
 {
    nir_deref_instr *deref = nir_src_as_deref(instr->src[0]);
-   nir_def *index = NULL;
    unsigned array_elements = 1;
    unsigned base_index = 0;
 
@@ -964,29 +963,14 @@ lower_image_deref(nir_builder *b,
          nir_def_as_deref(deref->parent.ssa);
 
       assert(deref->deref_type == nir_deref_type_array);
-
-      if (nir_src_is_const(deref->arr.index) && index == NULL) {
-         /* We're still building a direct index */
-         base_index += nir_src_as_uint(deref->arr.index) * array_elements;
-      } else {
-         if (index == NULL) {
-            /* We used to be direct but not anymore */
-            index = nir_imm_int(b, base_index);
-            base_index = 0;
-         }
-
-         index = nir_iadd(b, index,
-                          nir_imul_imm(b, deref->arr.index.ssa,
-                                       array_elements));
-      }
+      /* lower_dyn_deref_accesses() made the index constant */
+      assert(nir_src_is_const(deref->arr.index));
+      base_index += nir_src_as_uint(deref->arr.index) * array_elements;
 
       array_elements *= glsl_get_length(parent->type);
 
       deref = parent;
    }
-
-   if (index)
-      nir_umin(b, index, nir_imm_int(b, array_elements - 1));
 
    uint32_t set = deref->var->data.descriptor_set;
    uint32_t binding = deref->var->data.binding;
@@ -1017,9 +1001,8 @@ lower_image_deref(nir_builder *b,
     * NIR_INTRINSIC_FORMAT). That is done by the v3d compiler.
     */
 
-   index = nir_imm_int(b, desc_index);
-
-   nir_rewrite_image_intrinsic(instr, index, nir_image_intrinsic_type_default);
+   nir_rewrite_image_intrinsic(instr, nir_imm_int(b, desc_index),
+                               nir_image_intrinsic_type_default);
 }
 
 static bool
@@ -2302,6 +2285,118 @@ gather_buffer_pointer_vars_instr(nir_builder *b, nir_intrinsic_instr *intr,
    return false;
 }
 
+/* Returns the innermost array deref with a non-constant index in a deref
+ * chain.
+ */
+static nir_deref_instr *
+find_dyn_array_deref(nir_deref_instr *deref)
+{
+   while (deref->deref_type != nir_deref_type_var) {
+      if (deref->deref_type == nir_deref_type_array &&
+          !nir_src_is_const(deref->arr.index))
+         return deref;
+      deref = nir_deref_instr_parent(deref);
+   }
+   return NULL;
+}
+
+/* Returns the number of elements of the array level indexed by deref. The
+ * binding layout bounds the outermost level and sizes runtime arrays.
+ */
+static unsigned
+dyn_array_deref_length(nir_deref_instr *deref,
+                       const struct v3dv_pipeline_layout *layout)
+{
+   nir_deref_instr *parent = nir_deref_instr_parent(deref);
+   unsigned length = glsl_get_length(parent->type);
+   if (parent->deref_type != nir_deref_type_var)
+      return length;
+
+   const nir_variable *var = parent->var;
+   const struct v3dv_descriptor_set_binding_layout *binding_layout =
+      &layout->set[var->data.descriptor_set].layout->
+         binding[var->data.binding];
+   unsigned inner = MAX2(glsl_get_aoa_size(deref->type), 1);
+   unsigned max = binding_layout->array_size / inner;
+
+   length = length ? MIN2(length, max) : max;
+   assert(length > 0);
+   return MAX2(length, 1);
+}
+
+/* Rebuilds the deref chain with a constant index in the target array level */
+static nir_deref_instr *
+rebuild_deref_with_const_index(nir_builder *b, nir_deref_instr *deref,
+                               nir_deref_instr *target, unsigned elem)
+{
+   /* The chain ends in the variable */
+   if (deref->deref_type == nir_deref_type_var)
+      return nir_build_deref_var(b, deref->var);
+
+   assert(deref->deref_type == nir_deref_type_array);
+   nir_deref_instr *parent =
+      rebuild_deref_with_const_index(b, nir_deref_instr_parent(deref),
+                                     target, elem);
+   if (deref == target)
+      return nir_build_deref_array_imm(b, parent, elem);
+
+   return nir_build_deref_array(b, parent, deref->arr.index.ssa);
+}
+
+struct dyn_deref_leaf_data {
+   nir_instr *instr;
+   nir_deref_instr *deref;
+   nir_deref_instr *target;
+};
+
+static nir_def *
+emit_dyn_image_leaf(nir_builder *b, unsigned elem, void *_data)
+{
+   struct dyn_deref_leaf_data *data = _data;
+
+   nir_deref_instr *deref =
+      rebuild_deref_with_const_index(b, data->deref, data->target, elem);
+
+   nir_intrinsic_instr *intr =
+      nir_instr_as_intrinsic(nir_instr_clone(b->shader, data->instr));
+   intr->src[0] = nir_src_for_ssa(&deref->def);
+   nir_builder_instr_insert(b, &intr->instr);
+
+   return nir_intrinsic_infos[intr->intrinsic].has_dest ? &intr->def : NULL;
+}
+
+static bool
+lower_dyn_image_access(nir_builder *b, nir_intrinsic_instr *intr,
+                       const struct v3dv_pipeline_layout *layout)
+{
+   switch (intr->intrinsic) {
+   case nir_intrinsic_image_deref_load:
+   case nir_intrinsic_image_deref_store:
+   case nir_intrinsic_image_deref_atomic:
+   case nir_intrinsic_image_deref_atomic_swap:
+   case nir_intrinsic_image_deref_size:
+   case nir_intrinsic_image_deref_samples:
+      break;
+   default:
+      return false;
+   }
+
+   nir_deref_instr *deref = nir_src_as_deref(intr->src[0]);
+   nir_deref_instr *target = find_dyn_array_deref(deref);
+   if (!target)
+      return false;
+
+   struct dyn_deref_leaf_data data = {
+      .instr = &intr->instr,
+      .deref = deref,
+      .target = target,
+   };
+   v3d_nir_replace_with_index_ladder(b, &intr->instr, target->arr.index.ssa,
+                                     dyn_array_deref_length(target, layout),
+                                     emit_dyn_image_leaf, &data);
+   return true;
+}
+
 /* With variable pointers a shader can keep pointers to buffers in a local
  * array and load one of them with an index that is not constant. The buffer
  * index of the accesses through it is then a value loaded from the array,
@@ -2398,6 +2493,43 @@ fold_res_reindex(nir_builder *b, nir_intrinsic_instr *intr, void *data)
    return true;
 }
 
+static bool
+lower_dyn_deref_access(nir_builder *b, nir_instr *instr, void *data)
+{
+   const struct v3dv_pipeline_layout *layout = data;
+
+   switch (instr->type) {
+   case nir_instr_type_intrinsic:
+      return lower_dyn_image_access(b, nir_instr_as_intrinsic(instr), layout);
+   default:
+      return false;
+   }
+}
+
+/* Lowers the accesses to image arrays with an index that is not constant.
+ * It runs before the pipeline layout is applied because it works on the
+ * derefs. Buffers don't need it: see lower_buffer_index_to_address().
+ */
+static bool
+lower_dyn_deref_accesses(nir_shader *shader,
+                           const struct v3dv_pipeline_layout *layout)
+{
+   bool progress = false;
+   bool round_progress;
+
+   /* The instructions that a round adds are visited in the next one. A leaf
+    * may still have a dynamic index, so iterate until nothing changes.
+    */
+   do {
+      round_progress =
+         nir_shader_instructions_pass(shader, lower_dyn_deref_access,
+                                      nir_metadata_none, (void *)layout);
+      progress |= round_progress;
+   } while (round_progress);
+
+   return progress;
+}
+
 /* Returns false if the shader uses something that we can't lower. */
 static bool
 pipeline_lower_nir(struct v3dv_pipeline *pipeline,
@@ -2417,6 +2549,7 @@ pipeline_lower_nir(struct v3dv_pipeline *pipeline,
    bool progress = false;
    NIR_PASS(progress, p_stage->nir, nir_shader_intrinsics_pass,
             fold_res_reindex, nir_metadata_control_flow, NULL);
+   NIR_PASS(progress, p_stage->nir, lower_dyn_deref_accesses, layout);
    if (progress)
       NIR_PASS(_, p_stage->nir, nir_opt_dce);
 
