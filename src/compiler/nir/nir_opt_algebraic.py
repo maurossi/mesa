@@ -516,9 +516,24 @@ optimizations.extend([
    (('sdot_2x16_iadd_sat', a, b, c), ('iadd_sat', sdot_2x16_a_b, c), '!options->has_dot_2x16'),
 ])
 
-# Canonicalize shift counts.
+# Canonicalize shift counts (and the other sources that get masked by the bit
+# size, see nir_opcodes.py).  Shift counts make a lot more sense as (e.g.) a
+# positive 9 than a -23, and drivers can fold those immediates better.  We can
+# also drop additions of constant multiples of the bit size to them (such as
+# subtracting a variable from the bit size, common in some lowerings).  We only
+# handle constants in that case rather than using nir_def_num_lsb_zero() to find
+# variable multiples, since that's expensive and the constant case is the one
+# that comes up in practice.
+#
+# Note that bitz/bitnz are not included, since they get created by
+# algebraic_late, and their counts should be canonical already.
 for op in ['ishr', 'ushr', 'ishl', 'urol', 'uror']:
-    optimizations.append(((op, a, '#b(uint)'), (op, a, ('iand', b, ('iadd', get_bit_size(a), -1))), when('b >= a->bit_size')))
+    optimizations.extend([
+        ((op, a, '#b(uint)'), (op, a, ('iand', b, ('iadd', get_bit_size(a), -1))),
+         when('b >= a->bit_size')),
+        ((op, a, ('iadd', '#b(uint)', c)), (op, a, c),
+         when('(b & (a->bit_size - 1)) == 0')),
+    ])
 
 optimizations.extend([
     (('bfm', '#a(uint)', b), ('bfm', ('iand', a, 31), b), when('a >= 32')),
@@ -527,6 +542,19 @@ optimizations.extend([
     (('ibfe', a, b, '#c(uint)'), ('ibfe', a, b, ('iand', c, 31)), when('c >= 32')),
     (('ubfe', a, '#b(uint)', c), ('ubfe', a, ('iand', b, 31), c), when('b >= 32')),
     (('ubfe', a, b, '#c(uint)'), ('ubfe', a, b, ('iand', c, 31)), when('c >= 32')),
+    (('shfr', a, b, '#c(uint)'), ('shfr', a, b, ('iand', c, 31)), when('c >= 32')),
+    (('bfm', ('iadd', '#a(uint)', b), c), ('bfm', b, c), when('(a & 31) == 0')),
+    (('bfm', a, ('iadd', '#b(uint)', c)), ('bfm', a, c), when('(b & 31) == 0')),
+    (('ibfe', a, ('iadd', '#b(uint)', c), d),
+     ('ibfe', a, c, d), when('(b & 31) == 0')),
+    (('ibfe', a, b, ('iadd', '#c(uint)', d)),
+     ('ibfe', a, b, d), when('(c & 31) == 0')),
+    (('ubfe', a, ('iadd', '#b(uint)', c), d),
+     ('ubfe', a, c, d), when('(b & 31) == 0')),
+    (('ubfe', a, b, ('iadd', '#c(uint)', d)),
+     ('ubfe', a, b, d), when('(c & 31) == 0')),
+    (('shfr', a, b, ('iadd', '#c(uint)', d)),
+     ('shfr', a, b, d), when('(c & 31) == 0')),
 ])
 
 # Float sizes
@@ -1918,18 +1946,18 @@ optimizations.extend([
    (('bcsel', ('ine', b, 0), ('ushr', a, b), a), ('ushr', a, b)),
    (('bcsel', ('ine', b, 0), ('ishr', a, b), a), ('ishr', a, b)),
    (('bcsel', ('ine', b, 0), ('ishl', a, b), a), ('ishl', a, b)),
-   (('ior', ('ishl@16', a, b), ('ushr@16', a, ('iadd', 16, ('ineg', b)))), ('urol', a, b), 'options->has_rotate16'),
-   (('ior', ('ishl@32', a, b), ('ushr@32', a, ('iadd', 32, ('ineg', b)))), ('urol', a, b), 'options->has_rotate32'),
-   (('ior', ('ushr@16', a, b), ('ishl@16', a, ('iadd', 16, ('ineg', b)))), ('uror', a, b), 'options->has_rotate16'),
-   (('ior', ('ushr@32', a, b), ('ishl@32', a, ('iadd', 32, ('ineg', b)))), ('uror', a, b), 'options->has_rotate32'),
-   (('urol@8',  a, b), ('ior', ('ishl', a, b), ('ushr', a, ('isub',  8, b))), '!options->has_rotate8'),
-   (('urol@16', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('isub', 16, b))), '!options->has_rotate16'),
-   (('urol@32', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('isub', 32, b))), '!options->has_rotate32'),
-   (('urol@64', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('isub', 64, b)))),
-   (('uror@8',  a, b), ('ior', ('ushr', a, b), ('ishl', a, ('isub',  8, b))), '!options->has_rotate8'),
-   (('uror@16', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('isub', 16, b))), '!options->has_rotate16'),
-   (('uror@32', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('isub', 32, b))), '!options->has_rotate32'),
-   (('uror@64', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('isub', 64, b)))),
+   (('ior', ('ishl@16', a, b), ('ushr@16', a, ('ineg', b))), ('urol', a, b), 'options->has_rotate16'),
+   (('ior', ('ishl@32', a, b), ('ushr@32', a, ('ineg', b))), ('urol', a, b), 'options->has_rotate32'),
+   (('ior', ('ushr@16', a, b), ('ishl@16', a, ('ineg', b))), ('uror', a, b), 'options->has_rotate16'),
+   (('ior', ('ushr@32', a, b), ('ishl@32', a, ('ineg', b))), ('uror', a, b), 'options->has_rotate32'),
+   (('urol@8',  a, b), ('ior', ('ishl', a, b), ('ushr', a, ('ineg', b))), '!options->has_rotate8'),
+   (('urol@16', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('ineg', b))), '!options->has_rotate16'),
+   (('urol@32', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('ineg', b))), '!options->has_rotate32'),
+   (('urol@64', a, b), ('ior', ('ishl', a, b), ('ushr', a, ('ineg', b)))),
+   (('uror@8',  a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b))), '!options->has_rotate8'),
+   (('uror@16', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b))), '!options->has_rotate16'),
+   (('uror@32', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b))), '!options->has_rotate32'),
+   (('uror@64', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b)))),
 
    (('bitfield_select', 0xff000000, ('ishl', 'b@32', 24), ('ushr', a, 8)), ('shfr', b, a, 8), 'options->has_shfr32'),
    (('bitfield_select', 0xffff0000, ('ishl', 'b@32', 16), ('extract_u16', a, 1)), ('shfr', b, a, 16), 'options->has_shfr32'),
@@ -1940,9 +1968,9 @@ optimizations.extend([
    (('ior', ('ishl', 'b@32', 24), ('ushr', a, 8)), ('shfr', b, a, 8), 'options->has_shfr32'),
    (('ior', ('ishl', 'b@32', 16), ('extract_u16', a, 1)), ('shfr', b, a, 16), 'options->has_shfr32'),
    (('ior', ('ishl', 'b@32', 8), ('extract_u8', a, 3)), ('shfr', b, a, 24), 'options->has_shfr32'),
-   (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('iadd', 32, ('ineg', c))), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
-   (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('iadd', 32, ('ineg', c))), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
-   (('ior', ('ishl', 'a@32', ('iadd', 32, ('ineg', b))), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
+   (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
+   (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
+   (('ior', ('ishl', 'a@32', ('ineg', b)), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
 
    # bfi(X, a, b) = (b & ~X) | (a & X)
    # If X = ~0: (b & 0) | (a & 0xffffffff) = a
