@@ -304,10 +304,10 @@ get_device_extensions(const struct v3dv_physical_device *device,
 #endif
 }
 
-/* V3D_WEBGPU_OVERRIDE=1 advertises higher limits and features required by
- * Dawn/WebGPU implementation that is over what V3D actually supports. Turn
- * on for WebGPU usage with the understanding that the over-advertised paths
- * may fail or assert.
+/* V3D_WEBGPU_OVERRIDE=1 advertises higher limits required by Dawn/WebGPU
+ * implementation that are over what V3D actually supports. Turn on for WebGPU
+ * usage with the understanding that the over-advertised paths may fail or
+ * assert.
  */
 bool
 v3dv_webgpu_override_enabled(void)
@@ -322,8 +322,6 @@ static void
 get_features(const struct v3dv_physical_device *physical_device,
              struct vk_features *features)
 {
-   const bool webgpu = v3dv_webgpu_override_enabled();
-
    *features = (struct vk_features) {
       /* Vulkan 1.0 */
       .robustBufferAccess = true, /* This feature is mandatory */
@@ -365,13 +363,9 @@ get_features(const struct v3dv_physical_device *physical_device,
       .shaderStorageImageReadWithoutFormat = true,
       .shaderStorageImageWriteWithoutFormat = false,
       .shaderUniformBufferArrayDynamicIndexing = true,
+      .shaderSampledImageArrayDynamicIndexing = true,
       .shaderStorageBufferArrayDynamicIndexing = true,
       .shaderStorageImageArrayDynamicIndexing = true,
-      /* Next feature is not actually implemented yet; advertise it only under
-       * V3D_WEBGPU_OVERRIDE=1 so Dawn/WebGPU setups can claim it is
-       * available. Debug build will assert if feature is really used.
-       */
-      .shaderSampledImageArrayDynamicIndexing = webgpu,
       .shaderClipDistance = true,
       .shaderCullDistance = false,
       .shaderFloat16 = physical_device->devinfo.ver >= 71,
@@ -455,6 +449,7 @@ get_features(const struct v3dv_physical_device *physical_device,
       .vulkanMemoryModelDeviceScope = true,
       .vulkanMemoryModelAvailabilityVisibilityChains = true,
 
+      .shaderUniformTexelBufferArrayDynamicIndexing = true,
       .shaderStorageTexelBufferArrayDynamicIndexing = true,
 
       .bufferDeviceAddress = true,

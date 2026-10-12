@@ -818,7 +818,6 @@ lower_tex_src(nir_builder *b,
               unsigned src_idx,
               struct lower_pipeline_layout_state *state)
 {
-   nir_def *index = NULL;
    unsigned base_index = 0;
    unsigned array_elements = 1;
    nir_tex_src *src = &instr->src[src_idx];
@@ -833,42 +832,16 @@ lower_tex_src(nir_builder *b,
          nir_def_as_deref(deref->parent.ssa);
 
       assert(deref->deref_type == nir_deref_type_array);
-
-      if (nir_src_is_const(deref->arr.index) && index == NULL) {
-         /* We're still building a direct index */
-         base_index += nir_src_as_uint(deref->arr.index) * array_elements;
-      } else {
-         if (index == NULL) {
-            /* We used to be direct but not anymore */
-            index = nir_imm_int(b, base_index);
-            base_index = 0;
-         }
-
-         index = nir_iadd(b, index,
-                          nir_imul_imm(b, deref->arr.index.ssa,
-                                       array_elements));
-      }
+      /* lower_dyn_deref_accesses() made the index constant */
+      assert(nir_src_is_const(deref->arr.index));
+      base_index += nir_src_as_uint(deref->arr.index) * array_elements;
 
       array_elements *= glsl_get_length(parent->type);
 
       deref = parent;
    }
 
-   if (index)
-      index = nir_umin(b, index, nir_imm_int(b, array_elements - 1));
-
-   /* We have the offsets, we apply them, rewriting the source or removing
-    * instr if needed
-    */
-   if (index) {
-      nir_src_rewrite(&src->src, index);
-
-      src->src_type = is_sampler ?
-         nir_tex_src_sampler_offset :
-         nir_tex_src_texture_offset;
-   } else {
-      nir_tex_instr_remove_src(instr, src_idx);
-   }
+   nir_tex_instr_remove_src(instr, src_idx);
 
    uint32_t set = deref->var->data.descriptor_set;
    uint32_t binding = deref->var->data.binding;
@@ -2397,6 +2370,90 @@ lower_dyn_image_access(nir_builder *b, nir_intrinsic_instr *intr,
    return true;
 }
 
+/* The texture and sampler derefs of a tex instruction that share one dynamic
+ * index are rebuilt in the same leaf. A combined image sampler uses the same
+ * deref for both sources.
+ */
+struct dyn_tex_deref {
+   nir_deref_instr *deref;
+   nir_deref_instr *target;
+   unsigned length;
+};
+
+struct dyn_tex_leaf_data {
+   nir_tex_instr *tex;
+   unsigned num_derefs;
+   struct dyn_tex_deref derefs[2];
+};
+
+static nir_def *
+emit_dyn_tex_leaf(nir_builder *b, unsigned elem, void *_data)
+{
+   struct dyn_tex_leaf_data *data = _data;
+   nir_tex_instr *orig = data->tex;
+   nir_tex_instr *tex =
+      nir_instr_as_tex(nir_instr_clone(b->shader, &orig->instr));
+
+   for (unsigned d = 0; d < data->num_derefs; d++) {
+      const struct dyn_tex_deref *dd = &data->derefs[d];
+      nir_deref_instr *deref =
+         rebuild_deref_with_const_index(b, dd->deref, dd->target,
+                                        MIN2(elem, dd->length - 1));
+
+      for (unsigned i = 0; i < tex->num_srcs; i++) {
+         if ((tex->src[i].src_type == nir_tex_src_texture_deref ||
+              tex->src[i].src_type == nir_tex_src_sampler_deref) &&
+             orig->src[i].src.ssa == &dd->deref->def)
+            tex->src[i].src = nir_src_for_ssa(&deref->def);
+      }
+   }
+   nir_builder_instr_insert(b, &tex->instr);
+
+   return &tex->def;
+}
+
+static bool
+lower_dyn_tex(nir_builder *b, nir_tex_instr *tex,
+              const struct v3dv_pipeline_layout *layout)
+{
+   struct dyn_tex_leaf_data data = { .tex = tex };
+   nir_def *index = NULL;
+   unsigned length = 0;
+
+   for (unsigned i = 0; i < tex->num_srcs; i++) {
+      if (tex->src[i].src_type != nir_tex_src_texture_deref &&
+          tex->src[i].src_type != nir_tex_src_sampler_deref)
+         continue;
+
+      nir_deref_instr *deref = nir_src_as_deref(tex->src[i].src);
+      if (data.num_derefs > 0 && data.derefs[0].deref == deref)
+         continue;
+
+      nir_deref_instr *target = find_dyn_array_deref(deref);
+      if (!target)
+         continue;
+
+      /* A different dynamic index gets its own ladder in the next round */
+      if (index && target->arr.index.ssa != index)
+         continue;
+
+      index = target->arr.index.ssa;
+      assert(data.num_derefs < ARRAY_SIZE(data.derefs));
+      struct dyn_tex_deref *dd = &data.derefs[data.num_derefs++];
+      dd->deref = deref;
+      dd->target = target;
+      dd->length = dyn_array_deref_length(target, layout);
+      length = MAX2(length, dd->length);
+   }
+
+   if (!index)
+      return false;
+
+   v3d_nir_replace_with_index_ladder(b, &tex->instr, index, length,
+                                     emit_dyn_tex_leaf, &data);
+   return true;
+}
+
 /* With variable pointers a shader can keep pointers to buffers in a local
  * array and load one of them with an index that is not constant. The buffer
  * index of the accesses through it is then a value loaded from the array,
@@ -2499,6 +2556,8 @@ lower_dyn_deref_access(nir_builder *b, nir_instr *instr, void *data)
    const struct v3dv_pipeline_layout *layout = data;
 
    switch (instr->type) {
+   case nir_instr_type_tex:
+      return lower_dyn_tex(b, nir_instr_as_tex(instr), layout);
    case nir_instr_type_intrinsic:
       return lower_dyn_image_access(b, nir_instr_as_intrinsic(instr), layout);
    default:
@@ -2506,9 +2565,10 @@ lower_dyn_deref_access(nir_builder *b, nir_instr *instr, void *data)
    }
 }
 
-/* Lowers the accesses to image arrays with an index that is not constant.
- * It runs before the pipeline layout is applied because it works on the
- * derefs. Buffers don't need it: see lower_buffer_index_to_address().
+/* Lowers the accesses to texture, sampler and image arrays with an index
+ * that is not constant. It runs before the pipeline layout is applied
+ * because it works on the derefs. Buffers don't need it: see
+ * lower_buffer_index_to_address().
  */
 static bool
 lower_dyn_deref_accesses(nir_shader *shader,
@@ -2518,7 +2578,8 @@ lower_dyn_deref_accesses(nir_shader *shader,
    bool round_progress;
 
    /* The instructions that a round adds are visited in the next one. A leaf
-    * may still have a dynamic index, so iterate until nothing changes.
+    * may still have a dynamic index, like a sampler array that has its own
+    * index, so iterate until nothing changes.
     */
    do {
       round_progress =
