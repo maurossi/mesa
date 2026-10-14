@@ -6,3 +6,7 @@ teflon/yolox_nano.0027
 teflon/yolox_nano.0042
 teflon/yolox_nano.0077
 teflon/yolox_nano.0086
+
+# The Conformer encoder is sized for the U85
+conformer\.[0-9]+
+model\.conformer
