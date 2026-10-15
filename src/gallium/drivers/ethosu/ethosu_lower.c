@@ -458,6 +458,7 @@ ethosu_consumer_is_lut(const struct pipe_ml_operation *poperation)
    case PIPE_ML_OPERATION_TYPE_LOGISTIC:
    case PIPE_ML_OPERATION_TYPE_TANH:
    case PIPE_ML_OPERATION_TYPE_RSQRT:
+   case PIPE_ML_OPERATION_TYPE_EXP:
    case PIPE_ML_OPERATION_TYPE_HSWISH:
    case PIPE_ML_OPERATION_TYPE_LEAKY_RELU:
       return true;
@@ -1701,6 +1702,13 @@ clamp_sigmoid8(double x)
       return (1.0 / (1.0 + exp(-x)));
 }
 
+/* Use single-precision to match Regor */
+static double
+exp_f32(double x)
+{
+   return expf(x);
+}
+
 static void
 ethos_create_lut(struct ethosu_operation *operation, uint8_t *lut, double (*func)(double))
 {
@@ -2132,6 +2140,9 @@ ethosu_create_simple_lut(const struct pipe_ml_operation *poperation,
       break;
    case PIPE_ML_OPERATION_TYPE_RSQRT:
       ethos_create_rsqrt_lut(operation, lut);
+      break;
+   case PIPE_ML_OPERATION_TYPE_EXP:
+      ethos_create_lut(operation, lut, exp_f32);
       break;
    case PIPE_ML_OPERATION_TYPE_HSWISH:
       ethos_create_hswish_lut(operation, lut);
@@ -4161,6 +4172,18 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
          }
 
          ethosu_lower_rsqrt(subgraph, &poperations[i], &operation);
+         ethosu_append_operation(subgraph, &operation);
+         break;
+      }
+
+      case PIPE_ML_OPERATION_TYPE_EXP: {
+         if (ethosu_lut_is_fused(poperations, count, &poperations[i])) {
+            ethosu_lower_reshape(subgraph, &poperations[i], &operation);
+            util_dynarray_append(&subgraph->operations, operation);
+            break;
+         }
+
+         ethosu_lower_lut(subgraph, &poperations[i], &operation, exp_f32);
          ethosu_append_operation(subgraph, &operation);
          break;
       }
