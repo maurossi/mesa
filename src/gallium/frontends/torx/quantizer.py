@@ -29,6 +29,7 @@ from .exir_to_gallium import (
     FUSABLE_ACTIVATION_OPS_ATEN,
     activation_is_absorbable,
     broadcasts_in_storage_order,
+    fits_four_dims,
     is_2x_resize,
     keeps_last_axis_innermost,
 )
@@ -273,6 +274,14 @@ class TorxQuantizer(Quantizer):
                         node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
                             input_qspec_map={node.args[0]: self.io_spec},
                             output_qspec=self._sigmoid_output_spec(node),
+                            _annotated=True,
+                        )
+
+                elif node.target == torch.ops.aten.rsqrt.default:
+                    if fits_four_dims(node):
+                        node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+                            input_qspec_map={node.args[0]: self.io_spec},
+                            output_qspec=self.io_spec,
                             _annotated=True,
                         )
 
