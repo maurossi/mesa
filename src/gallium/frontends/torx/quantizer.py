@@ -28,6 +28,7 @@ from .dim_order_pass import merges_spatial_dims
 from .exir_to_gallium import (
     FUSABLE_ACTIVATION_OPS_ATEN,
     activation_is_absorbable,
+    broadcasts_in_storage_order,
     is_2x_resize,
     keeps_last_axis_innermost,
 )
@@ -246,6 +247,15 @@ class TorxQuantizer(Quantizer):
                     input_qspec_map[node.args[1]] = self.io_spec
 
                     self._annotate_with_optional_fused_act(node, input_qspec_map)
+
+                elif node.target == torch.ops.aten.mul.Tensor:
+                    if broadcasts_in_storage_order(node):
+                        node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+                            input_qspec_map={node.args[0]: self.io_spec,
+                                             node.args[1]: self.io_spec},
+                            output_qspec=self.io_spec,
+                            _annotated=True,
+                        )
 
                 elif node.target == torch.ops.aten.cat.default:
                     if _shares_input_quantization(node):

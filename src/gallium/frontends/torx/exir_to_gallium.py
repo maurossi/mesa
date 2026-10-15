@@ -16,6 +16,7 @@ from .fold_qdq_with_annotated_qparams_pass import QuantArgs
 supported_ops = {
     exir_ops.edge.aten.convolution.default: gallium.PIPE_ML_OPERATION_TYPE_CONVOLUTION,
     exir_ops.edge.aten.add.Tensor: gallium.PIPE_ML_OPERATION_TYPE_ADD,
+    exir_ops.edge.aten.mul.Tensor: gallium.PIPE_ML_OPERATION_TYPE_MUL,
     exir_ops.edge.aten.cat.default: gallium.PIPE_ML_OPERATION_TYPE_CONCATENATION,
     exir_ops.edge.aten.sigmoid.default: gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
     exir_ops.edge.aten.linear.default: gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED,
@@ -387,6 +388,24 @@ def set_conv_activation_range(node: torch.fx.Node,
                                              zp + int(high / scale + 0.5))
 
 
+def fits_four_dims(node: torch.fx.Node) -> bool:
+    output = node.meta.get('val')
+    return isinstance(output, torch.Tensor) and output.dim() <= 4
+
+
+def broadcasts_in_storage_order(node: torch.fx.Node) -> bool:
+    if not fits_four_dims(node):
+        return False
+    output = node.meta['val']
+    for arg in node.args:
+        val = arg.meta.get('val') if isinstance(arg, torch.fx.Node) else None
+        if not isinstance(val, torch.Tensor) or val.dim() > 4:
+            return False
+        if val.dim() != output.dim() and val.numel() != 1:
+            return False
+    return True
+
+
 def keeps_last_axis_innermost(node: torch.fx.Node) -> bool:
     output = node.meta.get('val')
     return isinstance(output, torch.Tensor) and 0 < output.dim() < 4
@@ -396,11 +415,20 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
     if is_data_layout_op(node):
         return (3, 4) if delegates_layout_op(node) else None
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_MUL:
+        return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
     if rank != 4 or operation_type == gallium.PIPE_ML_OPERATION_TYPE_RESHAPE:
         return None
     return (4,)
+
+
+def lines_up_with_output(input_node: torch.fx.Node,
+                         output_node: torch.fx.Node) -> bool:
+    if input_node.meta['val'].dim() != output_node.meta['val'].dim():
+        return True
+    return dim_order(input_node) == dim_order(output_node)
 
 
 def is_2x_resize(node: torch.fx.Node) -> bool:
@@ -549,7 +577,8 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         list_arg_qparams = input_qparams.get(0, IDENTITY_QPARAMS)
         input_qps = [list_arg_qparams] * len(input_nodes)
     else:
-        if operation.type == gallium.PIPE_ML_OPERATION_TYPE_ADD:
+        if operation.type in (gallium.PIPE_ML_OPERATION_TYPE_ADD,
+                              gallium.PIPE_ML_OPERATION_TYPE_MUL):
             input_nodes = list(node.args[:2])
         else:
             input_nodes = [node.args[0]]
@@ -559,17 +588,24 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     operation.input_count = len(input_nodes)
     operation.input_tensors = (ctypes.POINTER(gallium.pipe_tensor) * operation.input_count)()
 
+    layout_op = is_data_layout_op(node)
     for inp_idx, input_node in enumerate(input_nodes):
         if not isinstance(input_node, torch.fx.Node):
             return None
         input_tensor = input_node.meta['val']
         if input_tensor.dim() not in input_ranks:
             return None
+        if not layout_op and not lines_up_with_output(input_node, output_node):
+            return None
         input_qp = input_qps[inp_idx]
         _require_quant_args_dtype_in(input_qp, f"input{inp_idx}", (torch.qint8, torch.int8))
         operation.input_tensors[inp_idx] = ctypes.pointer(gallium.pipe_tensor())
         existing_idx = graph.node_to_tensor_idx.get(input_node)
-        fill_tensor(input_tensor, operation.input_tensors[inp_idx].contents, graph, input_qp, index=existing_idx, dim_order=dim_order(input_node))
+        is_constant = 'torx_data' in input_node.meta
+        fill_tensor(input_tensor, operation.input_tensors[inp_idx].contents, graph, input_qp, index=existing_idx, is_constant=is_constant, dim_order=dim_order(input_node))
+        if is_constant:
+            contents = input_node.meta['torx_data'].permute(dim_order(input_node)).contiguous()
+            _set_tensor_data(graph, operation.input_tensors[inp_idx].contents, contents)
         if input_node not in graph.node_to_tensor_idx:
             graph.node_to_tensor_idx[input_node] = operation.input_tensors[inp_idx].contents.index
 
@@ -670,14 +706,14 @@ def exir_to_gallium(nodes: list[torch.fx.Node]) -> GalliumGraph:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no weight data")
                 if operation.fcon.bias_tensor and not operation.fcon.bias_tensor.contents.data:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no bias data")
-            else:
+            elif operation.type != gallium.PIPE_ML_OPERATION_TYPE_MUL:
                 args = [a for arg in n.args
                         for a in (arg if isinstance(arg, (list, tuple)) else [arg])]
                 for arg in args:
                     if isinstance(arg, torch.fx.Node) and 'torx_data' in arg.meta:
                         raise RuntimeError(
                             f"Torx: '{n.name}' reads constant tensor '{arg.name}', "
-                            f"which only convolutions support")
+                            f"which its operation does not take")
             graph.operations.append(operation)
             # Alias a fused activation to the operation's output index so
             # subsequent consumers reuse the same tensor.
