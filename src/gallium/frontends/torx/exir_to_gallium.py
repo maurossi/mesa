@@ -21,6 +21,7 @@ supported_ops = {
     exir_ops.edge.aten.cat.default: gallium.PIPE_ML_OPERATION_TYPE_CONCATENATION,
     exir_ops.edge.aten.sigmoid.default: gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
     exir_ops.edge.aten.rsqrt.default: gallium.PIPE_ML_OPERATION_TYPE_RSQRT,
+    exir_ops.edge.aten.exp.default: gallium.PIPE_ML_OPERATION_TYPE_EXP,
     exir_ops.edge.aten.linear.default: gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED,
     exir_ops.edge.aten.upsample_nearest2d.vec: gallium.PIPE_ML_OPERATION_TYPE_RESIZE,
     exir_ops.edge.aten.view_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
@@ -421,7 +422,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                           gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
         return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
     if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
-                          gallium.PIPE_ML_OPERATION_TYPE_RSQRT):
+                          gallium.PIPE_ML_OPERATION_TYPE_RSQRT,
+                          gallium.PIPE_ML_OPERATION_TYPE_EXP):
         return (rank,) if fits_four_dims(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
