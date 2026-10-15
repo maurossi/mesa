@@ -17,6 +17,7 @@ supported_ops = {
     exir_ops.edge.aten.convolution.default: gallium.PIPE_ML_OPERATION_TYPE_CONVOLUTION,
     exir_ops.edge.aten.add.Tensor: gallium.PIPE_ML_OPERATION_TYPE_ADD,
     exir_ops.edge.aten.mul.Tensor: gallium.PIPE_ML_OPERATION_TYPE_MUL,
+    exir_ops.edge.aten.sub.Tensor: gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT,
     exir_ops.edge.aten.cat.default: gallium.PIPE_ML_OPERATION_TYPE_CONCATENATION,
     exir_ops.edge.aten.sigmoid.default: gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
     exir_ops.edge.aten.linear.default: gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED,
@@ -415,7 +416,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
     if is_data_layout_op(node):
         return (3, 4) if delegates_layout_op(node) else None
-    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_MUL:
+    if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_MUL,
+                          gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
         return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
@@ -563,6 +565,10 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     if input_ranks is None:
         return None
 
+    if (operation.type == gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT and
+            node.kwargs.get("alpha", 1) != 1):
+        return None
+
     if (operation.type == gallium.PIPE_ML_OPERATION_TYPE_RESIZE and
             not is_2x_resize(node)):
         return None
@@ -578,7 +584,8 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         input_qps = [list_arg_qparams] * len(input_nodes)
     else:
         if operation.type in (gallium.PIPE_ML_OPERATION_TYPE_ADD,
-                              gallium.PIPE_ML_OPERATION_TYPE_MUL):
+                              gallium.PIPE_ML_OPERATION_TYPE_MUL,
+                              gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
             input_nodes = list(node.args[:2])
         else:
             input_nodes = [node.args[0]]
@@ -706,7 +713,8 @@ def exir_to_gallium(nodes: list[torch.fx.Node]) -> GalliumGraph:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no weight data")
                 if operation.fcon.bias_tensor and not operation.fcon.bias_tensor.contents.data:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no bias data")
-            elif operation.type != gallium.PIPE_ML_OPERATION_TYPE_MUL:
+            elif operation.type not in (gallium.PIPE_ML_OPERATION_TYPE_MUL,
+                                        gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
                 args = [a for arg in n.args
                         for a in (arg if isinstance(arg, (list, tuple)) else [arg])]
                 for arg in args:

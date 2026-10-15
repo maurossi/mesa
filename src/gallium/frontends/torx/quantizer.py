@@ -248,7 +248,8 @@ class TorxQuantizer(Quantizer):
 
                     self._annotate_with_optional_fused_act(node, input_qspec_map)
 
-                elif node.target == torch.ops.aten.mul.Tensor:
+                elif node.target in (torch.ops.aten.mul.Tensor,
+                                     torch.ops.aten.sub.Tensor):
                     if broadcasts_in_storage_order(node):
                         node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
                             input_qspec_map={node.args[0]: self.io_spec,
