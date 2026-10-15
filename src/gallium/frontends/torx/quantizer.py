@@ -269,8 +269,7 @@ class TorxQuantizer(Quantizer):
 
                 elif node.target in (torch.ops.aten.sigmoid.default,
                                      torch.ops.aten.sigmoid_.default):
-                    output = node.meta.get("val")
-                    if isinstance(output, torch.Tensor) and output.dim() == 4:
+                    if fits_four_dims(node):
                         node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
                             input_qspec_map={node.args[0]: self.io_spec},
                             output_qspec=self._sigmoid_output_spec(node),

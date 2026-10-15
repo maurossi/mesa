@@ -420,7 +420,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
     if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_MUL,
                           gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
         return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
-    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_RSQRT:
+    if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
+                          gallium.PIPE_ML_OPERATION_TYPE_RSQRT):
         return (rank,) if fits_four_dims(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
