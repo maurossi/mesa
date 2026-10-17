@@ -717,7 +717,6 @@ glXQueryDrawable(Display * dpy, GLXDrawable drawable,
    any_screen(dpy)->drawable_vtable->query_drawable(dpy, drawable, attribute, value);
 }
 
-#ifndef GLX_USE_APPLEGL
 /**
  * Query an attribute of a pbuffer.
  */
@@ -727,7 +726,6 @@ glXQueryGLXPbufferSGIX(Display * dpy, GLXPbufferSGIX drawable,
 {
    __glXQueryDrawable(dpy, drawable, attribute, value);
 }
-#endif
 
 /**
  * Select the event mask for a drawable.

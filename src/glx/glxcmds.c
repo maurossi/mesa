@@ -1257,7 +1257,6 @@ _GLX_PUBLIC
 GLX_ALIAS(Display *, glXGetCurrentDisplayEXT, (void), (),
           glXGetCurrentDisplay)
 
-#ifndef GLX_USE_APPLEGL
 _GLX_PUBLIC GLXContext
 glXImportContextEXT(Display *dpy, GLXContextID contextID)
 {
@@ -1363,8 +1362,6 @@ glXImportContextEXT(Display *dpy, GLXContextID contextID)
 
    return (GLXContext) ctx;
 }
-
-#endif
 
 _GLX_PUBLIC int
 glXQueryContext(Display * dpy, GLXContext ctx_user, int attribute, int *value)
