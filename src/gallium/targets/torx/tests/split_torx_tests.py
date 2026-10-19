@@ -51,6 +51,10 @@ _EXCLUDED_OPS = {
     "aten.flatten.using_ints",
 }
 
+_POSITIVE_DOMAIN_OPS = {
+    "aten.rsqrt.default",
+}
+
 _CONVOLUTION_OPS = {
     "aten.conv1d.default",
     "aten.conv2d.default",
@@ -172,6 +176,9 @@ def split_model(pt2_path):
         except Exception as e:
             print(f"  SKIP op {idx:03d} ({node.target}): {e}", file=sys.stderr)
         else:
+            if str(node.target) in _POSITIVE_DOMAIN_OPS:
+                example_inputs = [torch.rand(t.shape, dtype=t.dtype) + 0.5
+                                  for t in example_inputs]
             if example_inputs:
                 ops.append((f"{idx:03d}", mod, tuple(example_inputs)))
         idx += 1
