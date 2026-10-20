@@ -84,6 +84,12 @@ ACTIVATION_ABSORBING_OPS = {
     gallium.PIPE_ML_OPERATION_TYPE_ADD,
 }
 
+BINARY_ELEMENTWISE_OPS = {
+    gallium.PIPE_ML_OPERATION_TYPE_ADD,
+    gallium.PIPE_ML_OPERATION_TYPE_MUL,
+    gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT,
+}
+
 
 def fused_activation(node: torch.fx.Node) -> torch.fx.Node | None:
     """Return the activation user absorbed by node's operation, if any."""
@@ -418,8 +424,7 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
     if is_data_layout_op(node):
         return (3, 4) if delegates_layout_op(node) else None
-    if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_MUL,
-                          gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
+    if operation_type in BINARY_ELEMENTWISE_OPS:
         return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
     if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
                           gallium.PIPE_ML_OPERATION_TYPE_RSQRT,
@@ -589,9 +594,7 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         list_arg_qparams = input_qparams.get(0, IDENTITY_QPARAMS)
         input_qps = [list_arg_qparams] * len(input_nodes)
     else:
-        if operation.type in (gallium.PIPE_ML_OPERATION_TYPE_ADD,
-                              gallium.PIPE_ML_OPERATION_TYPE_MUL,
-                              gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
+        if operation.type in BINARY_ELEMENTWISE_OPS:
             input_nodes = list(node.args[:2])
         else:
             input_nodes = [node.args[0]]
@@ -719,8 +722,7 @@ def exir_to_gallium(nodes: list[torch.fx.Node]) -> GalliumGraph:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no weight data")
                 if operation.fcon.bias_tensor and not operation.fcon.bias_tensor.contents.data:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no bias data")
-            elif operation.type not in (gallium.PIPE_ML_OPERATION_TYPE_MUL,
-                                        gallium.PIPE_ML_OPERATION_TYPE_SUBTRACT):
+            elif operation.type not in BINARY_ELEMENTWISE_OPS:
                 args = [a for arg in n.args
                         for a in (arg if isinstance(arg, (list, tuple)) else [arg])]
                 for arg in args:
