@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-use std::ffi::CString;
+use std::ffi::{c_char, CStr, CString};
 use std::fs;
 use std::os::unix::io::FromRawFd;
 use std::process::Command;
@@ -65,7 +65,19 @@ pub fn link_to_so(objs: &[&str], shared: &str) -> Result<(), JitError> {
     Ok(())
 }
 
-unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
+unsafe fn llvm_error_message(error: *mut c_char, fallback: &str) -> String {
+    if error.is_null() {
+        return fallback.to_string();
+    }
+
+    let message = unsafe { CStr::from_ptr(error) }
+        .to_string_lossy()
+        .into_owned();
+    unsafe { LLVMDisposeMessage(error) };
+    message
+}
+
+unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) -> Result<(), JitError> {
     LLVMInitializeHexagonTarget();
     LLVMInitializeHexagonTargetInfo();
     LLVMInitializeHexagonTargetMC();
@@ -73,17 +85,22 @@ unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
 
     let mut error = std::ptr::null_mut();
 
-    let triple = CString::new("hexagon").unwrap();
+    let triple = CString::new("hexagon")
+        .map_err(|e| JitError::CompileError(format!("Invalid LLVM target triple: {e}")))?;
     LLVMSetTarget(module, triple.as_ptr());
 
     // Create target machine
     let mut target = ptr::null_mut();
     if LLVMGetTargetFromTriple(triple.as_ptr(), &mut target, &mut error) != 0 {
-        panic!("Failed to get hexagon target");
+        return Err(JitError::CompileError(unsafe {
+            llvm_error_message(error, "Failed to get Hexagon LLVM target")
+        }));
     }
 
-    let isa = CString::new("hexagonv68").unwrap();
-    let features = CString::new("+hvxv68,+hvx-ieee-fp").unwrap();
+    let isa = CString::new("hexagonv68")
+        .map_err(|e| JitError::CompileError(format!("Invalid LLVM ISA: {e}")))?;
+    let features = CString::new("+hvxv68,+hvx-ieee-fp")
+        .map_err(|e| JitError::CompileError(format!("Invalid LLVM feature set: {e}")))?;
     let target_machine = LLVMCreateTargetMachine(
         target,
         triple.as_ptr(),
@@ -93,9 +110,15 @@ unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
         LLVMRelocMode::LLVMRelocPIC,
         LLVMCodeModel::LLVMCodeModelDefault,
     );
+    if target_machine.is_null() {
+        return Err(JitError::CompileError(
+            "Failed to create Hexagon LLVM target machine".to_string(),
+        ));
+    }
 
     // Emit assembly
-    let output_file = CString::new(obj_file).unwrap();
+    let output_file = CString::new(obj_file)
+        .map_err(|e| JitError::CompileError(format!("Invalid object path: {e}")))?;
     if LLVMTargetMachineEmitToFile(
         target_machine,
         module,
@@ -104,10 +127,13 @@ unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
         &mut error,
     ) != 0
     {
-        panic!("Failed to emit earthqaic.o");
+        let message = llvm_error_message(error, "Failed to emit EarthQAIC object");
+        LLVMDisposeTargetMachine(target_machine);
+        return Err(JitError::CompileError(message));
     }
 
     LLVMDisposeTargetMachine(target_machine);
+    Ok(())
 }
 
 struct TempFile {
@@ -188,10 +214,11 @@ unsafe fn build_and_link(
     }
 
     let o_file = make_temp_file(".o")?;
-    build_llvm_for_hexagon(module, &o_file.path);
+    let emit_result = build_llvm_for_hexagon(module, &o_file.path);
 
     LLVMDisposeModule(module);
     LLVMContextDispose(context);
+    emit_result?;
 
     let so_file = make_temp_file(".so")?;
     let exe_name = std::path::Path::new(&so_file.path)
