@@ -56,7 +56,13 @@ pub extern "C" fn earthqaic_create_compute_state(
         ..Default::default()
     });
 
-    let (operator, elf_data, exe_name) = jitdev.compile_nir(&estate).unwrap();
+    let (operator, elf_data, exe_name) = match jitdev.compile_nir(&estate) {
+        Ok(result) => result,
+        Err(e) => {
+            eqaic_eprintln!("create_compute_state: failed to compile NIR: {}", e);
+            return std::ptr::null_mut();
+        }
+    };
     estate.operator = operator;
     estate.elf_data = elf_data;
     estate.exe_name = exe_name;
