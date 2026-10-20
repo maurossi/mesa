@@ -21,9 +21,7 @@ use crate::driver_dir;
 use crate::earthqaic_compute::EarthqaicComputeShader;
 use crate::earthqaic_ml::EarthqaicMLSubgraph;
 use crate::jit::error::JitError;
-use crate::jit::llvm::LlvmContext;
-use crate::jit::nir::*;
-use crate::jit::subgraph_llvm::*;
+use crate::jit::llvm::{LlvmContext, LlvmModule};
 
 pub fn link_to_so(objs: &[&str], shared: &str) -> Result<(), JitError> {
     let mut cmd = Command::new("clang");
@@ -202,70 +200,60 @@ fn make_temp_file(suffix: &str) -> Result<TempFile, JitError> {
  * (mkstemps guarantees that) and short enough to fit the qshim's
  * fixed-size exeName buffer, unlike the full temp path.
  */
-unsafe fn build_and_link(
-    module: LLVMModuleRef,
-    extra_objs: &[String],
-) -> Result<(Vec<u8>, String), JitError> {
-    let mut verify_error = ptr::null_mut();
-    let verify = LLVMVerifyModule(
-        module,
-        LLVMVerifierFailureAction::LLVMReturnStatusAction,
-        &mut verify_error,
-    );
-    if verify != 0 {
-        let message = llvm_error_message(verify_error, "LLVM verification failed");
-        LLVMDisposeModule(module);
-        return Err(JitError::CompileError(message));
-    }
-
-    let o_file = match make_temp_file(".o") {
-        Ok(file) => file,
-        Err(e) => {
-            LLVMDisposeModule(module);
-            return Err(e);
+impl LlvmModule<'_> {
+    fn build_and_link(self, extra_objs: &[String]) -> Result<(Vec<u8>, String), JitError> {
+        let module_ref = self.raw();
+        let mut verify_error = ptr::null_mut();
+        let verify = unsafe {
+            LLVMVerifyModule(
+                module_ref,
+                LLVMVerifierFailureAction::LLVMReturnStatusAction,
+                &mut verify_error,
+            )
+        };
+        if verify != 0 {
+            let message = unsafe { llvm_error_message(verify_error, "LLVM verification failed") };
+            return Err(JitError::CompileError(message));
         }
-    };
-    let emit_result = build_llvm_for_hexagon(module, &o_file.path);
 
-    LLVMDisposeModule(module);
-    emit_result?;
+        let o_file = match make_temp_file(".o") {
+            Ok(file) => file,
+            Err(e) => return Err(e),
+        };
+        unsafe { build_llvm_for_hexagon(module_ref, &o_file.path) }?;
 
-    let so_file = make_temp_file(".so")?;
-    let exe_name = std::path::Path::new(&so_file.path)
-        .file_name()
-        .ok_or_else(|| JitError::CompileError("Missing temporary output filename".to_string()))?
-        .to_string_lossy()
-        .into_owned();
+        let so_file = make_temp_file(".so")?;
+        let exe_name = std::path::Path::new(&so_file.path)
+            .file_name()
+            .ok_or_else(|| JitError::CompileError("Missing temporary output filename".to_string()))?
+            .to_string_lossy()
+            .into_owned();
 
-    let mut objs: Vec<&str> = vec![&o_file.path];
-    objs.extend(extra_objs.iter().map(|s| s.as_str()));
-    link_to_so(&objs, &so_file.path)?;
+        let mut objs: Vec<&str> = vec![&o_file.path];
+        objs.extend(extra_objs.iter().map(|s| s.as_str()));
+        link_to_so(&objs, &so_file.path)?;
 
-    let so_bytes = std::fs::read(&so_file.path).map_err(|e| {
-        JitError::CompileError(format!(
-            "Failed to read linked operator {}: {e}",
-            so_file.path
-        ))
-    })?;
+        let so_bytes = std::fs::read(&so_file.path).map_err(|e| {
+            JitError::CompileError(format!(
+                "Failed to read linked operator {}: {e}",
+                so_file.path
+            ))
+        })?;
 
-    Ok((so_bytes, exe_name))
+        Ok((so_bytes, exe_name))
+    }
 }
 
 pub fn compile_subgraph(subgraph: &EarthqaicMLSubgraph) -> Result<(Vec<u8>, String), JitError> {
     let tfl_ops_file = format!("{}/tensor_ops.o", driver_dir());
     let hexagon_lib_file = format!("{}/libhexagon.a", driver_dir());
-    unsafe {
-        let context = LlvmContext::new();
-        let module = lower_subgraph(context.raw(), subgraph);
-        build_and_link(module, &[tfl_ops_file, hexagon_lib_file])
-    }
+    let context = LlvmContext::new();
+    let module = context.create_subgraph_module(subgraph);
+    module.build_and_link(&[tfl_ops_file, hexagon_lib_file])
 }
 
 pub fn compile_nir(shader: &EarthqaicComputeShader) -> Result<(Vec<u8>, String), JitError> {
-    let nir = unsafe { (*shader).base.ir.nir };
-    unsafe {
-        let context = LlvmContext::new();
-        let module = lower_nir(context.raw(), nir);
-        build_and_link(module, &[])
-    }
+    let context = LlvmContext::new();
+    let module = context.create_nir_module(shader);
+    module.build_and_link(&[])
 }
