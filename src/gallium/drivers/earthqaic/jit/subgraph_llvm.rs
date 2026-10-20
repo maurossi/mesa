@@ -6,24 +6,27 @@
 use std::ffi::CString;
 
 use crate::earthqaic_ml::EarthqaicMLSubgraph;
+use crate::jit::llvm::{LlvmBuilder, LlvmContext};
 use earthqaic_rs_bindings::*;
 
 use llvm_sys::core::*;
 use llvm_sys::prelude::*;
 
 pub unsafe fn lower_subgraph(
-    context: LLVMContextRef,
+    context: &LlvmContext,
     subgraph: &EarthqaicMLSubgraph,
 ) -> LLVMModuleRef {
     let module_name = CString::new("teflon_subgraph").unwrap();
-    let module = LLVMModuleCreateWithNameInContext(module_name.as_ptr(), context);
-    let builder = LLVMCreateBuilderInContext(context);
+    let context_ref = context.raw();
+    let module = LLVMModuleCreateWithNameInContext(module_name.as_ptr(), context_ref);
+    let llvm_builder = LlvmBuilder::new(context);
+    let builder = llvm_builder.raw();
 
-    let i32_ty = LLVMInt32TypeInContext(context);
-    let i8_ty = LLVMInt8TypeInContext(context);
-    let f64_ty = LLVMDoubleTypeInContext(context);
+    let i32_ty = LLVMInt32TypeInContext(context_ref);
+    let i8_ty = LLVMInt8TypeInContext(context_ref);
+    let f64_ty = LLVMDoubleTypeInContext(context_ref);
     let ptr_ty = LLVMPointerType(i8_ty, 0);
-    let void_ty = LLVMVoidTypeInContext(context);
+    let void_ty = LLVMVoidTypeInContext(context_ref);
 
     let i32_ptr = LLVMPointerType(i32_ty, 0);
     let f64_ptr = LLVMPointerType(f64_ty, 0);
@@ -34,14 +37,14 @@ pub unsafe fn lower_subgraph(
     let arr0_ty = LLVMArrayType2(ptr_ty, 0);
 
     let struct_name = CString::new("struct.AicJitPointerArray").unwrap();
-    let struct_ty = LLVMStructCreateNamed(context, struct_name.as_ptr());
+    let struct_ty = LLVMStructCreateNamed(context_ref, struct_name.as_ptr());
 
     let mut struct_fields = [i32_ty, arr0_ty];
     LLVMStructSetBody(struct_ty, struct_fields.as_mut_ptr(), 2, 0);
 
     // Define struct tensor_list and struct tensor
     let tensor_list_name = CString::new("struct.tensor_list").unwrap();
-    let tensor_list_ty = LLVMStructCreateNamed(context, tensor_list_name.as_ptr());
+    let tensor_list_ty = LLVMStructCreateNamed(context_ref, tensor_list_name.as_ptr());
     let tensor_list_ptr_ty = LLVMPointerType(tensor_list_ty, 0);
 
     let mut tensor_list_fields = [
@@ -61,7 +64,7 @@ pub unsafe fn lower_subgraph(
     );
 
     let tensor_name = CString::new("struct.tensor").unwrap();
-    let tensor_ty = LLVMStructCreateNamed(context, tensor_name.as_ptr());
+    let tensor_ty = LLVMStructCreateNamed(context_ref, tensor_name.as_ptr());
 
     let mut tensor_fields = [
         i32_ty, // size (uint32_t)
@@ -87,7 +90,7 @@ pub unsafe fn lower_subgraph(
 
     // Harness only needs one basic block to interpret pointers and call the kernel.
     let subgraph_entry = LLVMAppendBasicBlockInContext(
-        context,
+        context_ref,
         subgraph_fn,
         CString::new("entry").unwrap().as_ptr(),
     );

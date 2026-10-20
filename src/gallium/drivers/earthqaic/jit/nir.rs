@@ -8,6 +8,7 @@ use std::ffi::{CStr, CString};
 
 use earthqaic_rs_bindings::*;
 
+use crate::jit::llvm::{LlvmBuilder, LlvmContext};
 use llvm_sys::core::*;
 use llvm_sys::prelude::*;
 use llvm_sys::LLVMIntPredicate;
@@ -959,7 +960,7 @@ unsafe fn build_harness(build_context: &mut BuildContext) {
     LLVMBuildRet(builder, LLVMConstInt(i32_ty, 0, 0));
 }
 
-pub unsafe fn lower_nir(context: LLVMContextRef, nir: *mut nir_shader) -> LLVMModuleRef {
+pub unsafe fn lower_nir(context: &LlvmContext, nir: *mut nir_shader) -> LLVMModuleRef {
     // nir_print_shader_stdout(nir);
 
     let entry_name_ptr = (*(*nir_shader_get_entrypoint(nir)).function).name;
@@ -968,11 +969,13 @@ pub unsafe fn lower_nir(context: LLVMContextRef, nir: *mut nir_shader) -> LLVMMo
     } else {
         CString::new(CStr::from_ptr(entry_name_ptr).to_bytes()).unwrap()
     };
-    let module = LLVMModuleCreateWithNameInContext(module_name.as_ptr(), context);
-    let builder = LLVMCreateBuilderInContext(context);
+    let context_ref = context.raw();
+    let module = LLVMModuleCreateWithNameInContext(module_name.as_ptr(), context_ref);
+    let llvm_builder = LlvmBuilder::new(context);
+    let builder = llvm_builder.raw();
     let mut build_context = BuildContext {
         module: module,
-        context: context,
+        context: context_ref,
         builder: builder,
         kernel: std::ptr::null_mut(),
         kernel_param_types: Vec::new(),
@@ -982,7 +985,5 @@ pub unsafe fn lower_nir(context: LLVMContextRef, nir: *mut nir_shader) -> LLVMMo
 
     build_kernel(nir, &mut build_context);
     build_harness(&mut build_context);
-    LLVMDisposeBuilder(builder);
-
     return module;
 }
