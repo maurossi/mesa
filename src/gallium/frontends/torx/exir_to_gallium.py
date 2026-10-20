@@ -26,6 +26,7 @@ supported_ops = {
     exir_ops.edge.aten.upsample_nearest2d.vec: gallium.PIPE_ML_OPERATION_TYPE_RESIZE,
     exir_ops.edge.aten.view_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.permute_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
+    exir_ops.edge.aten.repeat.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.max_pool2d_with_indices.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
 }
 

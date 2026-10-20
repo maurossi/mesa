@@ -24,7 +24,7 @@ from torchao.quantization.pt2e.quantizer import (
     get_module_name_filter,
 )
 
-from .dim_order_pass import merges_spatial_dims
+from .dim_order_pass import merges_spatial_dims, repeats_once
 from .exir_to_gallium import (
     FUSABLE_ACTIVATION_OPS_ATEN,
     activation_is_absorbable,
@@ -54,6 +54,8 @@ def _shares_input_quantization(node: fx.Node) -> bool:
     if target in (torch.ops.aten.permute.default,
                   torch.ops.aten.transpose.int):
         return output.dim() in (3, 4)
+    if target == torch.ops.aten.repeat.default:
+        return output.dim() == 3 and repeats_once(node)
     return False
 
 
@@ -292,7 +294,8 @@ class TorxQuantizer(Quantizer):
                 elif node.target in (torch.ops.aten.view.default,
                                      torch.ops.aten.flatten.using_ints,
                                      torch.ops.aten.permute.default,
-                                     torch.ops.aten.transpose.int):
+                                     torch.ops.aten.transpose.int,
+                                     torch.ops.aten.repeat.default):
                     if _shares_input_quantization(node):
                         self._annotate_shared_io(node, [node.args[0]])
 

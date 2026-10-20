@@ -92,12 +92,19 @@ def _quantisation_unchanged(node: torch.fx.Node) -> bool:
     return True
 
 
+def repeats_once(node: torch.fx.Node) -> bool:
+    return all(multiple == 1 for multiple in node.args[1])
+
+
 def is_data_layout_op(node) -> bool:
-    return (isinstance(node, torch.fx.Node) and node.op == "call_function" and
-            node.target in (exir_ops.edge.aten.view_copy.default,
-                            exir_ops.edge.aten.permute_copy.default,
-                            exir_ops.edge.aten.cat.default) and
-            _rank(node) == 3)
+    if not (isinstance(node, torch.fx.Node) and node.op == "call_function" and
+            _rank(node) == 3):
+        return False
+    if node.target == exir_ops.edge.aten.repeat.default:
+        return repeats_once(node)
+    return node.target in (exir_ops.edge.aten.view_copy.default,
+                           exir_ops.edge.aten.permute_copy.default,
+                           exir_ops.edge.aten.cat.default)
 
 
 def merges_spatial_dims(node: torch.fx.Node) -> bool:
