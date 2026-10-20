@@ -51,8 +51,9 @@ def _shares_input_quantization(node: fx.Node) -> bool:
     if target in (torch.ops.aten.view.default,
                   torch.ops.aten.flatten.using_ints):
         return merges_spatial_dims(node)
-    if target == torch.ops.aten.permute.default:
-        return output.dim() == 3
+    if target in (torch.ops.aten.permute.default,
+                  torch.ops.aten.transpose.int):
+        return output.dim() in (3, 4)
     return False
 
 
@@ -290,7 +291,8 @@ class TorxQuantizer(Quantizer):
 
                 elif node.target in (torch.ops.aten.view.default,
                                      torch.ops.aten.flatten.using_ints,
-                                     torch.ops.aten.permute.default):
+                                     torch.ops.aten.permute.default,
+                                     torch.ops.aten.transpose.int):
                     if _shares_input_quantization(node):
                         self._annotate_shared_io(node, [node.args[0]])
 

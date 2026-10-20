@@ -91,11 +91,18 @@ BINARY_ELEMENTWISE_OPS = {
 }
 
 
+def gallium_operation_type(node: torch.fx.Node) -> int:
+    if (node.target == exir_ops.edge.aten.permute_copy.default and
+            not delegates_layout_op(node)):
+        return gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE
+    return supported_ops[node.target]
+
+
 def fused_activation(node: torch.fx.Node) -> torch.fx.Node | None:
     """Return the activation user absorbed by node's operation, if any."""
     if node.target not in supported_ops:
         return None
-    op_type = supported_ops[node.target]
+    op_type = gallium_operation_type(node)
     if op_type not in ACTIVATION_ABSORBING_OPS:
         return None
     users = list(node.users.keys())
@@ -422,6 +429,8 @@ def keeps_last_axis_innermost(node: torch.fx.Node) -> bool:
 
 def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE:
+        return (rank,) if rank in (3, 4) else None
     if is_data_layout_op(node):
         return (3, 4) if delegates_layout_op(node) else None
     if operation_type in BINARY_ELEMENTWISE_OPS:
@@ -442,6 +451,16 @@ def lines_up_with_output(input_node: torch.fx.Node,
     if input_node.meta['val'].dim() != output_node.meta['val'].dim():
         return True
     return dim_order(input_node) == dim_order(output_node)
+
+
+def transpose_storage_perm(node: torch.fx.Node) -> tuple[int, ...]:
+    input_order = dim_order(node.args[0])
+    output_order = dim_order(node)
+    rank = len(output_order)
+    logical_perm = node.args[1]
+    return (tuple(range(4 - rank)) +
+            tuple(4 - rank + input_order.index(logical_perm[axis])
+                  for axis in output_order))
 
 
 def is_2x_resize(node: torch.fx.Node) -> bool:
@@ -570,7 +589,7 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     rank = output_val.dim()
 
     operation = gallium.pipe_ml_operation()
-    operation.type = supported_ops[node.target]
+    operation.type = gallium_operation_type(node)
 
     input_ranks = admitted_input_ranks(node, operation.type, rank)
     if input_ranks is None:
@@ -666,6 +685,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         out = operation.output_tensors[0].contents
         for i in range(4):
             operation.reshape.shape[i] = out.dims[i]
+
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE:
+        operation.transpose.perm[:] = transpose_storage_perm(node)
 
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_POOLING:
         fill_pooling(node, output_node, operation)
