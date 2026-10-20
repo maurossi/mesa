@@ -87,15 +87,24 @@ pub extern "C" fn earthqaic_create_compute_state(
 
 pub unsafe extern "C" fn earthqaic_bind_compute_state(pctx: *mut pipe_context, data: *mut c_void) {
     let ectx = pctx as *mut EarthqaicContext;
-    let shader = data as *mut EarthqaicComputeShader;
-    (*ectx).shader = shader;
+    (*ectx).shader = std::ptr::NonNull::new(data.cast::<EarthqaicComputeShader>());
 }
 
 pub unsafe extern "C" fn earthqaic_delete_compute_state(
-    _pctx: *mut pipe_context,
+    pctx: *mut pipe_context,
     data: *mut c_void,
 ) {
+    if data.is_null() {
+        return;
+    }
+
+    let ectx = pctx as *mut EarthqaicContext;
     let shader = data as *mut EarthqaicComputeShader;
+    if let Some(bound) = (*ectx).shader {
+        if bound.as_ptr() == shader {
+            (*ectx).shader = None;
+        }
+    }
 
     // TODO: free memory once we have a proper allocator
     let _ = Box::from_raw(shader);
@@ -126,7 +135,10 @@ pub unsafe extern "C" fn earthqaic_set_global_binding(
     handles: *mut *mut u32,
 ) {
     let ectx = pctx as *mut EarthqaicContext;
-    let shader = (*ectx).shader;
+    let Some(shader) = (*ectx).shader else {
+        return;
+    };
+    let shader = shader.as_ptr();
     let jitdev = get_jitdev!(pctx);
 
     // If NIR cant be compiled, theres nothing to bind
@@ -190,7 +202,10 @@ pub unsafe extern "C" fn earthqaic_set_constant_buffer(
     cb: *const pipe_constant_buffer,
 ) {
     let ectx = pctx as *mut EarthqaicContext;
-    let shader = (*ectx).shader;
+    let Some(shader) = (*ectx).shader else {
+        return;
+    };
+    let shader = shader.as_ptr();
     let jitdev = get_jitdev!(pctx);
 
     // If NIR cant be compiled, theres nothing to bind
@@ -229,7 +244,10 @@ pub unsafe extern "C" fn earthqaic_launch_grid(
     let jitdev = get_jitdev!(pctx);
 
     let econtext = pctx as *mut EarthqaicContext;
-    let shader = (*econtext).shader as *const EarthqaicComputeShader;
+    let Some(shader) = (*econtext).shader else {
+        return;
+    };
+    let shader = shader.as_ptr() as *const EarthqaicComputeShader;
     let nsp_count = get_earthqaic_screen!((*pctx).screen)
         .network
         .metadata

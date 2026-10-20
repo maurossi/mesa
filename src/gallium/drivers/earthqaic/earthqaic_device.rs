@@ -5,6 +5,7 @@
 
 use std::ffi::{c_void, CString};
 use std::mem::offset_of;
+use std::ptr::NonNull;
 
 use crate::earthqaic_compute::*;
 use crate::earthqaic_ml::*;
@@ -27,7 +28,7 @@ pub struct EarthqaicScreen {
 #[repr(C)]
 pub struct EarthqaicContext {
     pub base: pipe_context,
-    pub shader: *mut EarthqaicComputeShader,
+    pub shader: Option<NonNull<EarthqaicComputeShader>>,
     pub global_buffers: *mut *mut pipe_resource,
 }
 
@@ -223,7 +224,7 @@ pub extern "C" fn c_earthqaic_context_create(
             texture_unmap: Some(earthqaic_texture_unmap),
             ..Default::default()
         },
-        shader: std::ptr::null_mut(),
+        shader: None,
         global_buffers: std::ptr::null_mut(),
     });
 
