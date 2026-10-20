@@ -162,7 +162,11 @@ fn make_temp_file(suffix: &str) -> Result<TempFile, JitError> {
         std::env::temp_dir().display(),
         suffix
     );
-    let mut template_bytes = CString::new(template).unwrap().into_bytes_with_nul();
+    let mut template_bytes = CString::new(template)
+        .map_err(|e| {
+            JitError::CompileError(format!("Temporary file template contains a NUL byte: {e}"))
+        })?
+        .into_bytes_with_nul();
 
     let fd = unsafe {
         libc::mkstemps(
@@ -177,7 +181,9 @@ fn make_temp_file(suffix: &str) -> Result<TempFile, JitError> {
     }
 
     template_bytes.pop(); // drop the trailing NUL
-    let path = String::from_utf8(template_bytes).unwrap();
+                          // `template_bytes` originated from a Rust `String`; removing the NUL added
+                          // by `CString` restores that valid UTF-8 string.
+    let path = unsafe { String::from_utf8_unchecked(template_bytes) };
     let file = unsafe { fs::File::from_raw_fd(fd) };
     Ok(TempFile { _file: file, path })
 }
@@ -200,20 +206,27 @@ unsafe fn build_and_link(
     module: LLVMModuleRef,
     extra_objs: &[String],
 ) -> Result<(Vec<u8>, String), JitError> {
+    let mut verify_error = ptr::null_mut();
     let verify = LLVMVerifyModule(
         module,
         LLVMVerifierFailureAction::LLVMReturnStatusAction,
-        std::ptr::null_mut(),
+        &mut verify_error,
     );
     if verify != 0 {
+        let message = llvm_error_message(verify_error, "LLVM verification failed");
         LLVMDisposeModule(module);
         LLVMContextDispose(context);
-        return Err(JitError::CompileError(
-            "LLVM verification failed.".to_string(),
-        ));
+        return Err(JitError::CompileError(message));
     }
 
-    let o_file = make_temp_file(".o")?;
+    let o_file = match make_temp_file(".o") {
+        Ok(file) => file,
+        Err(e) => {
+            LLVMDisposeModule(module);
+            LLVMContextDispose(context);
+            return Err(e);
+        }
+    };
     let emit_result = build_llvm_for_hexagon(module, &o_file.path);
 
     LLVMDisposeModule(module);
@@ -223,16 +236,20 @@ unsafe fn build_and_link(
     let so_file = make_temp_file(".so")?;
     let exe_name = std::path::Path::new(&so_file.path)
         .file_name()
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .to_string();
+        .ok_or_else(|| JitError::CompileError("Missing temporary output filename".to_string()))?
+        .to_string_lossy()
+        .into_owned();
 
     let mut objs: Vec<&str> = vec![&o_file.path];
     objs.extend(extra_objs.iter().map(|s| s.as_str()));
     link_to_so(&objs, &so_file.path)?;
 
-    let so_bytes = std::fs::read(&so_file.path).unwrap();
+    let so_bytes = std::fs::read(&so_file.path).map_err(|e| {
+        JitError::CompileError(format!(
+            "Failed to read linked operator {}: {e}",
+            so_file.path
+        ))
+    })?;
 
     Ok((so_bytes, exe_name))
 }
