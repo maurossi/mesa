@@ -24,7 +24,7 @@ use crate::jit::error::JitError;
 use crate::jit::nir::*;
 use crate::jit::subgraph_llvm::*;
 
-pub fn link_to_so(objs: &[&str], shared: &str) -> bool {
+pub fn link_to_so(objs: &[&str], shared: &str) -> Result<(), JitError> {
     let mut cmd = Command::new("clang");
 
     cmd.arg("--target=hexagon-unknown-elf")
@@ -46,14 +46,15 @@ pub fn link_to_so(objs: &[&str], shared: &str) -> bool {
     // Add all object files
     cmd.args(objs);
 
-    let output = cmd.output().expect("Failed to run linker");
+    let output = cmd
+        .output()
+        .map_err(|e| JitError::CompileError(format!("Failed to run linker for {shared}: {e}")))?;
     if !output.status.success() {
-        eqaic_eprintln!(
-            "Failed to link {}: {}",
-            shared,
-            String::from_utf8_lossy(&output.stderr)
-        );
-        return false;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        eqaic_eprintln!("Failed to link {shared}: {stderr}");
+        return Err(JitError::CompileError(format!(
+            "Failed to link {shared}: {stderr}"
+        )));
     } else {
         eqaic_debugln!(
             "{} link output:\n{}",
@@ -61,7 +62,7 @@ pub fn link_to_so(objs: &[&str], shared: &str) -> bool {
             String::from_utf8_lossy(&output.stderr)
         );
     }
-    true
+    Ok(())
 }
 
 unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
@@ -202,14 +203,7 @@ unsafe fn build_and_link(
 
     let mut objs: Vec<&str> = vec![&o_file.path];
     objs.extend(extra_objs.iter().map(|s| s.as_str()));
-    let linked = link_to_so(&objs, &so_file.path);
-
-    if !linked {
-        return Err(JitError::CompileError(format!(
-            "Failed to link {}",
-            so_file.path
-        )));
-    }
+    link_to_so(&objs, &so_file.path)?;
 
     let so_bytes = std::fs::read(&so_file.path).unwrap();
 
