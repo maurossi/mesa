@@ -21,6 +21,7 @@ use crate::driver_dir;
 use crate::earthqaic_compute::EarthqaicComputeShader;
 use crate::earthqaic_ml::EarthqaicMLSubgraph;
 use crate::jit::error::JitError;
+use crate::jit::llvm::LlvmContext;
 use crate::jit::nir::*;
 use crate::jit::subgraph_llvm::*;
 
@@ -202,7 +203,6 @@ fn make_temp_file(suffix: &str) -> Result<TempFile, JitError> {
  * fixed-size exeName buffer, unlike the full temp path.
  */
 unsafe fn build_and_link(
-    context: LLVMContextRef,
     module: LLVMModuleRef,
     extra_objs: &[String],
 ) -> Result<(Vec<u8>, String), JitError> {
@@ -215,7 +215,6 @@ unsafe fn build_and_link(
     if verify != 0 {
         let message = llvm_error_message(verify_error, "LLVM verification failed");
         LLVMDisposeModule(module);
-        LLVMContextDispose(context);
         return Err(JitError::CompileError(message));
     }
 
@@ -223,14 +222,12 @@ unsafe fn build_and_link(
         Ok(file) => file,
         Err(e) => {
             LLVMDisposeModule(module);
-            LLVMContextDispose(context);
             return Err(e);
         }
     };
     let emit_result = build_llvm_for_hexagon(module, &o_file.path);
 
     LLVMDisposeModule(module);
-    LLVMContextDispose(context);
     emit_result?;
 
     let so_file = make_temp_file(".so")?;
@@ -258,17 +255,17 @@ pub fn compile_subgraph(subgraph: &EarthqaicMLSubgraph) -> Result<(Vec<u8>, Stri
     let tfl_ops_file = format!("{}/tensor_ops.o", driver_dir());
     let hexagon_lib_file = format!("{}/libhexagon.a", driver_dir());
     unsafe {
-        let context = LLVMContextCreate();
-        let module = lower_subgraph(context, subgraph);
-        build_and_link(context, module, &[tfl_ops_file, hexagon_lib_file])
+        let context = LlvmContext::new();
+        let module = lower_subgraph(context.raw(), subgraph);
+        build_and_link(module, &[tfl_ops_file, hexagon_lib_file])
     }
 }
 
 pub fn compile_nir(shader: &EarthqaicComputeShader) -> Result<(Vec<u8>, String), JitError> {
     let nir = unsafe { (*shader).base.ir.nir };
     unsafe {
-        let context = LLVMContextCreate();
-        let module = lower_nir(context, nir);
-        build_and_link(context, module, &[])
+        let context = LlvmContext::new();
+        let module = lower_nir(context.raw(), nir);
+        build_and_link(module, &[])
     }
 }

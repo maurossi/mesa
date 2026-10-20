@@ -10,6 +10,7 @@ mod compiler;
 pub mod device;
 mod error;
 mod flatbuf;
+mod llvm;
 mod mem;
 mod nir;
 mod operators;
