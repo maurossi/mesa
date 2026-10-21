@@ -37,6 +37,24 @@ def _height_one_convolution(graph: torch.fx.Graph, node: torch.fx.Node,
     return convolution
 
 
+def height_one_form(node: torch.fx.Node) -> torch.fx.Node:
+    graph = torch.fx.Graph()
+
+    def placeholder(arg: torch.fx.Node, val: torch.Tensor) -> torch.fx.Node:
+        node = graph.placeholder(arg.name)
+        node.meta['val'] = val
+        return node
+
+    input_node, weights, bias = node.args[:3]
+    if bias is not None:
+        bias = placeholder(bias, bias.meta['val'])
+    return _height_one_convolution(
+        graph, node,
+        placeholder(input_node, input_node.meta['val'].unsqueeze(HEIGHT_DIM)),
+        placeholder(weights, weights.meta['val'].unsqueeze(HEIGHT_DIM)),
+        bias)
+
+
 def _insert_after(node: torch.fx.Node, target, args: tuple,
                   val: torch.Tensor) -> torch.fx.Node:
     with node.graph.inserting_after(node):

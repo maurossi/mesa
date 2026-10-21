@@ -163,7 +163,8 @@ class TorxQuantizer(Quantizer):
         if (len(users) == 1 and users[0].target in FUSABLE_ACTIVATION_OPS_ATEN and
                 not self._is_unquantized(users[0]) and
                 activation_is_absorbable(
-                    users[0], node.target == torch.ops.aten.conv2d.default)):
+                    users[0], node.target in (torch.ops.aten.conv1d.default,
+                                              torch.ops.aten.conv2d.default))):
             act_node = users[0]
 
         if act_node is not None:
@@ -230,7 +231,8 @@ class TorxQuantizer(Quantizer):
             if is_annotated(node) or self._is_unquantized(node):
                 continue
             if node.op == "call_function":
-                if node.target == torch.ops.aten.conv2d.default:
+                if node.target in (torch.ops.aten.conv1d.default,
+                                   torch.ops.aten.conv2d.default):
                     input_qspec_map = self._weighted_input_qspec_map(node)
 
                     # Fused conv+activation: output Q/DQ goes after the

@@ -10,6 +10,7 @@ import torch
 from executorch.exir.backend.utils import exir_ops
 
 from . import gallium
+from .conv1d_unsqueeze_pass import height_one_form, is_one_dimensional_convolution
 from .dim_order_pass import (
     channels_last_order,
     contiguous_order,
@@ -648,6 +649,9 @@ def fill_pooling(node: torch.fx.Node, output_node: torch.fx.Node,
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
     if node.target not in supported_ops:
         return None
+
+    if is_one_dimensional_convolution(node):
+        return exir_to_operation(height_one_form(node), graph)
 
     # Max pooling's tensor output is carried by a getitem, so that node — not
     # this one — holds the output shape and the quantisation parameters.
