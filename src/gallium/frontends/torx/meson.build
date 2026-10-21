@@ -1,6 +1,7 @@
 torx_py_sources = files(
   '__init__.py',
   'backend.py',
+  'conv1d_unsqueeze_pass.py',
   'debug.py',
   'decompose_quant_nodes_pass.py',
   'dim_order_pass.py',

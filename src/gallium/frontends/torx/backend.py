@@ -21,6 +21,7 @@ from executorch.backends.transforms.remove_clone_ops import RemoveCloneOpsTransf
 _libc = ctypes.CDLL(None)
 
 from . import gallium
+from .conv1d_unsqueeze_pass import Conv1dUnsqueezePass
 from .debug import dump_compiled_graph
 from .exir_to_gallium import exir_to_gallium, get_ml_device
 from .fold_qdq_with_annotated_qparams_pass import FoldAndAnnotateQParamsPass
@@ -37,7 +38,8 @@ def _attach_torx_data(graph_module: torch.fx.GraphModule, inputs_name_map: dict[
         op_name = node.target
         state_name = inputs_name_map.get(op_name)
         if state_name in state_dict:
-            node.meta['torx_data'] = state_dict[state_name]
+            node.meta['torx_data'] = state_dict[state_name].reshape(
+                node.meta['val'].shape)
 
 
 def _resolve_io_idx(gallium_graph, node, role):
@@ -128,6 +130,7 @@ class TorxBackend(BackendDetails):
 
         result = PassManager(passes=[
             RemoveCloneOpsTransform(preserve_input_output_copies=True),
+            Conv1dUnsqueezePass(),
             InsertDimOrderCopiesPass(),
             FoldAndAnnotateQParamsPass(edge_program),
             ComputeConstantOpsAOTPass(edge_program),
