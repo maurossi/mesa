@@ -17,6 +17,7 @@ from .dim_order_pass import (
     delegates_layout_op,
     dim_order,
     is_data_layout_op,
+    stored_channels_last,
 )
 from .fold_qdq_with_annotated_qparams_pass import QuantArgs
 
@@ -469,7 +470,8 @@ def broadcasts_in_storage_order(node: torch.fx.Node) -> bool:
         val = arg.meta.get('val') if isinstance(arg, torch.fx.Node) else None
         if not isinstance(val, torch.Tensor) or val.dim() > 4:
             return False
-        if val.dim() != output.dim() and val.numel() != 1:
+        if (val.dim() != output.dim() and val.numel() != 1 and
+                stored_channels_last(node, reads_channels_last)):
             return False
     return True
 

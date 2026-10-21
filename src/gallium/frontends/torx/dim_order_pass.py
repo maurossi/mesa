@@ -193,6 +193,23 @@ def _run(node: torch.fx.Node) -> set:
     return run
 
 
+def stored_channels_last(node: torch.fx.Node, reads_channels_last) -> bool:
+    pending = [node]
+    visited = set()
+    while pending:
+        n = pending.pop()
+        if n in visited:
+            continue
+        visited.add(n)
+        if reads_channels_last(n):
+            return True
+        if (n.op == "placeholder" and
+                _boundary_order(n) == channels_last_order()):
+            return True
+        pending.extend(inp for inp in n.all_input_nodes if _rank(inp) == 4)
+    return False
+
+
 class AnnotateDimOrderPass(PassBase):
 
     def __init__(self, exported_program, reads_channels_last) -> None:
