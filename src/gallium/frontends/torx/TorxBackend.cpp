@@ -11,7 +11,6 @@
 #include <executorch/runtime/backend/interface.h>
 #include <executorch/runtime/core/error.h>
 #include <executorch/runtime/core/evalue.h>
-#include <executorch/runtime/core/exec_aten/util/dim_order_util.h>
 #include <executorch/runtime/core/result.h>
 #include <executorch/runtime/executor/pte_data_map.h>
 
@@ -30,7 +29,6 @@ using executorch::runtime::ArrayRef;
 using executorch::runtime::Error;
 using executorch::runtime::EValue;
 using executorch::runtime::FreeableBuffer;
-using executorch::runtime::is_contiguous_dim_order;
 using executorch::runtime::Result;
 using executorch::runtime::Span;
 
@@ -48,10 +46,6 @@ class TorxBackend final
       unsigned num_outputs = 0;
       unsigned inputs[MAX_IO_TENSORS];
       unsigned outputs[MAX_IO_TENSORS];
-      /* Scratch for the NCHW boundary path, sized on the first execute()
-       * and freed in destroy(); unused on the pass-through path. */
-      void *in_bufs[MAX_IO_TENSORS];
-      void *out_bufs[MAX_IO_TENSORS];
    };
 
    bool ensure_backend() const
@@ -124,9 +118,6 @@ class TorxBackend final
       if (handle == nullptr) {
          return Error::MemoryAllocationFailed;
       }
-      for (unsigned i = 0; i < MAX_IO_TENSORS; i++)
-         handle->in_bufs[i] = handle->out_bufs[i] = nullptr;
-
       /* Layout defined by torx_blob_header/torx_io_map in torx_backend.h. */
       const uint8_t *blob = static_cast<const uint8_t *>(processed->data());
       const size_t blob_size = processed->size();
@@ -178,24 +169,6 @@ class TorxBackend final
       return handle;
    }
 
-   /* Transpose a 4-D tensor between NCHW and NHWC layouts (byte-wise). */
-   static void transpose_nchw_nhwc(int8_t *dst, const int8_t *src,
-                                   ssize_t N, ssize_t C, ssize_t H, ssize_t W,
-                                   bool to_nhwc)
-   {
-      for (ssize_t n = 0; n < N; n++)
-         for (ssize_t c = 0; c < C; c++)
-            for (ssize_t h = 0; h < H; h++)
-               for (ssize_t w = 0; w < W; w++) {
-                  ssize_t nchw = ((n * C + c) * H + h) * W + w;
-                  ssize_t nhwc = ((n * H + h) * W + w) * C + c;
-                  if (to_nhwc)
-                     dst[nhwc] = src[nchw];
-                  else
-                     dst[nchw] = src[nhwc];
-               }
-   }
-
    Error execute(
       BackendExecutionContext &context,
       DelegateHandle *handle,
@@ -203,7 +176,7 @@ class TorxBackend final
    {
       auto ehandle = static_cast<ExecutionHandle *>(handle);
 
-      /* --- Prepare inputs (transpose NCHW -> NHWC, else pass through) --- */
+      /* --- Prepare inputs --- */
       unsigned gallium_in_count = 0;
       unsigned input_idxs[MAX_IO_TENSORS];
       void    *input_data[MAX_IO_TENSORS];
@@ -216,31 +189,11 @@ class TorxBackend final
             continue;
 
          auto &t = args[i]->toTensor();
-         void *data = t.mutable_data_ptr();
-
-         /* Only a rank-4 contiguous (NCHW) tensor is transposed at the
-          * boundary: a channels-last one is already NHWC in memory, and a
-          * tensor of any other rank keeps its own memory order. */
-         bool needs_transpose = t.dim() == 4 &&
-            is_contiguous_dim_order(t.dim_order().data(), t.dim_order().size());
-         if (needs_transpose) {
-            ssize_t N = t.sizes()[0], C = t.sizes()[1];
-            ssize_t H = t.sizes()[2], W = t.sizes()[3];
-            if (!ehandle->in_bufs[i]) {
-               ehandle->in_bufs[i] = malloc(N * C * H * W);
-               if (!ehandle->in_bufs[i])
-                  return Error::MemoryAllocationFailed;
-            }
-            transpose_nchw_nhwc(static_cast<int8_t *>(ehandle->in_bufs[i]),
-                                static_cast<const int8_t *>(t.data_ptr()),
-                                N, C, H, W, true);
-            data = ehandle->in_bufs[i];
-         }
 
          unsigned gi = gallium_in_count++;
          input_idxs[gi] = gallium_idx;
          input_signed[gi] = true;
-         input_data[gi] = data;
+         input_data[gi] = t.mutable_data_ptr();
       }
 
       /* --- Execute on NPU (skip for Q/DQ-only delegates) --- */
@@ -250,15 +203,11 @@ class TorxBackend final
             gallium_in_count, input_idxs, input_data, input_signed);
       }
 
-      /* --- Read outputs (into the EValue on the pass-through path, into
-       * the handle's scratch on the NCHW path) --- */
+      /* --- Read outputs --- */
       unsigned gallium_out_count = 0;
       unsigned output_idxs[MAX_IO_TENSORS];
       void    *output_data[MAX_IO_TENSORS];
       bool     output_signed[MAX_IO_TENSORS];
-      bool     out_transpose[MAX_IO_TENSORS];
-      /* Track which output index maps to which args entry. */
-      unsigned out_args_idx[MAX_IO_TENSORS];
 
       for (unsigned i = 0; i < ehandle->num_outputs; i++) {
          unsigned gallium_idx = ehandle->outputs[i];
@@ -271,41 +220,15 @@ class TorxBackend final
          auto &t = args[ehandle->num_inputs + i]->toTensor();
          unsigned gi = gallium_out_count++;
 
-         out_transpose[gi] = t.dim() == 4 &&
-            is_contiguous_dim_order(t.dim_order().data(), t.dim_order().size());
-         if (out_transpose[gi]) {
-            if (!ehandle->out_bufs[i]) {
-               ehandle->out_bufs[i] = malloc(t.numel());
-               if (!ehandle->out_bufs[i])
-                  return Error::MemoryAllocationFailed;
-            }
-            output_data[gi] = ehandle->out_bufs[i];
-         } else {
-            output_data[gi] = t.mutable_data_ptr();
-         }
-
+         output_data[gi] = t.mutable_data_ptr();
          output_idxs[gi] = gallium_idx;
          output_signed[gi] = true;
-         out_args_idx[gi] = i;
       }
 
       if (ehandle->subgraph && gallium_out_count > 0) {
          torx_backend->context->ml_subgraph_read_output(
             torx_backend->context, ehandle->subgraph,
             gallium_out_count, output_idxs, output_data, output_signed);
-      }
-
-      for (unsigned gi = 0; gi < gallium_out_count; gi++) {
-         if (!out_transpose[gi])
-            continue;
-         unsigned i = out_args_idx[gi];
-         auto &t = args[ehandle->num_inputs + i]->toTensor();
-         ssize_t N = t.sizes()[0], C = t.sizes()[1];
-         ssize_t H = t.sizes()[2], W = t.sizes()[3];
-
-         transpose_nchw_nhwc(static_cast<int8_t *>(t.mutable_data_ptr()),
-                             static_cast<const int8_t *>(ehandle->out_bufs[i]),
-                             N, C, H, W, false);
       }
 
       return Error::Ok;
@@ -316,11 +239,6 @@ class TorxBackend final
       auto ehandle = static_cast<ExecutionHandle *>(handle);
       if (!ehandle)
          return;
-
-      for (unsigned i = 0; i < MAX_IO_TENSORS; i++) {
-         free(ehandle->in_bufs[i]);
-         free(ehandle->out_bufs[i]);
-      }
 
       if (ehandle->subgraph && torx_backend && torx_backend->ml_dev)
          torx_backend->ml_dev->ml_subgraph_destroy(

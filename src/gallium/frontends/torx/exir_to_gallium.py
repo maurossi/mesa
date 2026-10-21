@@ -10,7 +10,12 @@ import torch
 from executorch.exir.backend.utils import exir_ops
 
 from . import gallium
-from .dim_order_pass import delegates_layout_op, dim_order, is_data_layout_op
+from .dim_order_pass import (
+    channels_last_order,
+    delegates_layout_op,
+    dim_order,
+    is_data_layout_op,
+)
 from .fold_qdq_with_annotated_qparams_pass import QuantArgs
 
 supported_ops = {
@@ -27,12 +32,12 @@ supported_ops = {
     exir_ops.edge.aten.view_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.permute_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.repeat.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
+    exir_ops.edge.dim_order_ops._to_dim_order_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.max_pool2d_with_indices.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
 }
 
 POOLING_STRIDE_MAX = 3
 
-CHANNEL_DIM = 1
 SPATIAL_DIMS = (2, 3)
 
 # Activation ops that are fused into the preceding convolution or add.
@@ -92,9 +97,41 @@ BINARY_ELEMENTWISE_OPS = {
 }
 
 
+def reads_channels_last(node: torch.fx.Node) -> bool:
+    if node.target not in (exir_ops.edge.aten.convolution.default,
+                           exir_ops.edge.aten.max_pool2d_with_indices.default,
+                           exir_ops.edge.aten.upsample_nearest2d.vec):
+        return False
+    input_val = node.args[0].meta.get('val')
+    return isinstance(input_val, torch.Tensor) and input_val.dim() == 4
+
+
+def is_dim_order_copy(node: torch.fx.Node) -> bool:
+    return node.target == exir_ops.edge.dim_order_ops._to_dim_order_copy.default
+
+
+def logical_permutation(node: torch.fx.Node) -> tuple[int, ...]:
+    if is_dim_order_copy(node):
+        return tuple(range(node.meta['val'].dim()))
+    return tuple(node.args[1])
+
+
+def keeps_dtype(node: torch.fx.Node) -> bool:
+    return node.meta['val'].dtype == node.args[0].meta['val'].dtype
+
+
+def keeps_storage_bytes(node: torch.fx.Node) -> bool:
+    shape = node.meta['val'].shape
+    input_axes = [axis for axis in dim_order(node.args[0]) if shape[axis] != 1]
+    output_axes = [axis for axis in dim_order(node) if shape[axis] != 1]
+    return input_axes == output_axes
+
+
 def gallium_operation_type(node: torch.fx.Node) -> int:
     if (node.target == exir_ops.edge.aten.permute_copy.default and
             not delegates_layout_op(node)):
+        return gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE
+    if is_dim_order_copy(node) and not keeps_storage_bytes(node):
         return gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE
     return supported_ops[node.target]
 
@@ -430,8 +467,12 @@ def keeps_last_axis_innermost(node: torch.fx.Node) -> bool:
 
 def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
+    if is_dim_order_copy(node) and not keeps_dtype(node):
+        return None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE:
         return (rank,) if rank in (3, 4) else None
+    if is_dim_order_copy(node):
+        return (rank,)
     if is_data_layout_op(node):
         return (3, 4) if delegates_layout_op(node) else None
     if operation_type in BINARY_ELEMENTWISE_OPS:
@@ -447,18 +488,25 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
     return (4,)
 
 
-def lines_up_with_output(input_node: torch.fx.Node,
+def operand_dim_order(node: torch.fx.Node,
+                      input_node: torch.fx.Node) -> tuple[int, ...]:
+    if reads_channels_last(node):
+        return channels_last_order()
+    return dim_order(input_node)
+
+
+def lines_up_with_output(node: torch.fx.Node, input_node: torch.fx.Node,
                          output_node: torch.fx.Node) -> bool:
     if input_node.meta['val'].dim() != output_node.meta['val'].dim():
         return True
-    return dim_order(input_node) == dim_order(output_node)
+    return operand_dim_order(node, input_node) == dim_order(output_node)
 
 
 def transpose_storage_perm(node: torch.fx.Node) -> tuple[int, ...]:
     input_order = dim_order(node.args[0])
     output_order = dim_order(node)
     rank = len(output_order)
-    logical_perm = node.args[1]
+    logical_perm = logical_permutation(node)
     return (tuple(range(4 - rank)) +
             tuple(4 - rank + input_order.index(logical_perm[axis])
                   for axis in output_order))
@@ -608,8 +656,6 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         if not isinstance(node.args[0], (list, tuple)):
             return None
         dim = (node.args[1] if len(node.args) > 1 else 0) % rank
-        if rank == 4 and dim != CHANNEL_DIM:
-            return None
         input_nodes = list(node.args[0])
         list_arg_qparams = input_qparams.get(0, IDENTITY_QPARAMS)
         input_qps = [list_arg_qparams] * len(input_nodes)
@@ -624,21 +670,22 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     operation.input_count = len(input_nodes)
     operation.input_tensors = (ctypes.POINTER(gallium.pipe_tensor) * operation.input_count)()
 
-    layout_op = is_data_layout_op(node)
+    layout_op = is_data_layout_op(node) or is_dim_order_copy(node)
     for inp_idx, input_node in enumerate(input_nodes):
         if not isinstance(input_node, torch.fx.Node):
             return None
         input_tensor = input_node.meta['val']
         if input_tensor.dim() not in input_ranks:
             return None
-        if not layout_op and not lines_up_with_output(input_node, output_node):
+        if not layout_op and not lines_up_with_output(node, input_node,
+                                                       output_node):
             return None
         input_qp = input_qps[inp_idx]
         _require_quant_args_dtype_in(input_qp, f"input{inp_idx}", (torch.qint8, torch.int8))
         operation.input_tensors[inp_idx] = ctypes.pointer(gallium.pipe_tensor())
         existing_idx = graph.node_to_tensor_idx.get(input_node)
         is_constant = 'torx_data' in input_node.meta
-        fill_tensor(input_tensor, operation.input_tensors[inp_idx].contents, graph, input_qp, index=existing_idx, is_constant=is_constant, dim_order=dim_order(input_node))
+        fill_tensor(input_tensor, operation.input_tensors[inp_idx].contents, graph, input_qp, index=existing_idx, is_constant=is_constant, dim_order=operand_dim_order(node, input_node))
         if is_constant:
             contents = input_node.meta['torx_data'].permute(dim_order(input_node)).contiguous()
             _set_tensor_data(graph, operation.input_tensors[inp_idx].contents, contents)

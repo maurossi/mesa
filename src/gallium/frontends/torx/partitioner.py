@@ -25,6 +25,7 @@ from .exir_to_gallium import (
     is_torx_supported,
     keeps_last_axis_innermost,
     max_pool_values,
+    reads_channels_last,
 )
 from .fold_qdq_with_annotated_qparams_pass import (
     is_dequantize,
@@ -346,7 +347,8 @@ class TorxPartitioner(Partitioner):
         return [torch.ops.aten.linear.default], is_quantised_linear
 
     def partition(self, edge_exported_program: ExportedProgram) -> PartitionResult:
-        AnnotateDimOrderPass()(edge_exported_program.graph_module)
+        AnnotateDimOrderPass(edge_exported_program, reads_channels_last)(
+            edge_exported_program.graph_module)
         dump_graph_support(edge_exported_program.graph_module, self.op_support)
 
         partition_tags = {}

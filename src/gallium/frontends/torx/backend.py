@@ -24,6 +24,7 @@ from . import gallium
 from .debug import dump_compiled_graph
 from .exir_to_gallium import exir_to_gallium, get_ml_device
 from .fold_qdq_with_annotated_qparams_pass import FoldAndAnnotateQParamsPass
+from .insert_dim_order_copies_pass import InsertDimOrderCopiesPass
 
 
 def _build_inputs_name_map(edge_program: ExportedProgram) -> dict[str, str]:
@@ -126,6 +127,7 @@ class TorxBackend(BackendDetails):
 
         result = PassManager(passes=[
             RemoveCloneOpsTransform(preserve_input_output_copies=True),
+            InsertDimOrderCopiesPass(),
             FoldAndAnnotateQParamsPass(edge_program),
         ])(edge_program.graph_module)
         graph_module = result.graph_module

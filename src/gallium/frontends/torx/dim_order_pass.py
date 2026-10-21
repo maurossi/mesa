@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 import torch
+from executorch.backends.transforms.utils import is_param_node
 from executorch.exir.dialects._ops import ops as exir_ops
 from torch.fx.passes.infra.pass_base import PassBase, PassResult
 
@@ -13,6 +14,10 @@ LAYOUT_RUN_KEY = "torx_layout_run"
 
 def contiguous_order(rank: int) -> tuple:
     return tuple(range(rank))
+
+
+def channels_last_order() -> tuple:
+    return (0, 2, 3, 1)
 
 
 def is_contiguous(order: tuple) -> bool:
@@ -36,11 +41,11 @@ def dim_order(node: torch.fx.Node) -> tuple:
         raise RuntimeError(
             f"Torx: '{node.name}' carries no dim order; AnnotateDimOrderPass "
             f"has not run on its graph")
-    if node.op == "placeholder" and len(order) < 4 and not is_contiguous(order):
-        raise RuntimeError(
-            f"Torx: '{node.name}' enters the delegate in storage order "
-            f"{order}, but a tensor below rank 4 crossing the boundary is contiguous")
     return order
+
+
+def record_dim_order(node: torch.fx.Node, order: tuple) -> None:
+    node.meta[DIM_ORDER_KEY] = order
 
 
 def layout_run(node: torch.fx.Node) -> frozenset | None:
@@ -49,6 +54,10 @@ def layout_run(node: torch.fx.Node) -> frozenset | None:
 
 def delegates_layout_op(node: torch.fx.Node) -> bool:
     return layout_run(node) is not None
+
+
+def _boundary_order(node: torch.fx.Node) -> tuple:
+    return tuple(node.meta["val"].dim_order())
 
 
 def _rank(node) -> int | None:
@@ -174,17 +183,60 @@ def _run(node: torch.fx.Node) -> set:
 
 class AnnotateDimOrderPass(PassBase):
 
+    def __init__(self, exported_program, reads_channels_last) -> None:
+        super().__init__()
+        self.exported_program = exported_program
+        self.reads_channels_last = reads_channels_last
+
+    def _gives_channels_last(self, node: torch.fx.Node) -> bool:
+        return (self.reads_channels_last(node) or
+                node.meta.get(DIM_ORDER_KEY) == channels_last_order())
+
+    def _storage_order(self, node: torch.fx.Node, rank: int) -> tuple:
+        if node.op == "placeholder":
+            return _boundary_order(node)
+        if rank == 4 and any(self._gives_channels_last(n)
+                             for n in [node, *node.all_input_nodes]):
+            return channels_last_order()
+        return contiguous_order(rank)
+
+    def _read_order(self, reader: torch.fx.Node, node: torch.fx.Node,
+                    rank: int) -> tuple | None:
+        if self.reads_channels_last(reader):
+            if _producer(reader.args[0]) is node:
+                return channels_last_order()
+            return None
+        if _rank(reader) == rank:
+            return reader.meta[DIM_ORDER_KEY]
+        return contiguous_order(rank)
+
+    def _constant_order(self, node: torch.fx.Node, rank: int) -> tuple:
+        orders = {self._read_order(reader, node, rank)
+                  for reader in _consumers(node)}
+        orders.discard(None)
+        if len(orders) > 1:
+            raise RuntimeError(
+                f"Torx: constant '{node.name}' is read in the storage orders "
+                f"{sorted(orders)}, but it can be stored in only one")
+        return orders.pop() if orders else contiguous_order(rank)
+
     def call(self, graph_module: torch.fx.GraphModule) -> PassResult:
         for node in graph_module.graph.nodes:
             node.meta.pop(DIM_ORDER_KEY, None)
             node.meta.pop(LAYOUT_RUN_KEY, None)
 
-        # A rank-4 tensor is stored NHWC; one below rank 4 keeps its logical
-        # order and sits in the trailing entries of the four dims.
+        constants = []
         for node in graph_module.graph.nodes:
             rank = _rank(node)
-            if rank is not None:
-                node.meta[DIM_ORDER_KEY] = (0, 2, 3, 1) if rank == 4 else contiguous_order(rank)
+            if rank is None:
+                continue
+            if is_param_node(self.exported_program, node):
+                constants.append(node)
+            else:
+                node.meta[DIM_ORDER_KEY] = self._storage_order(node, rank)
+
+        for node in constants:
+            node.meta[DIM_ORDER_KEY] = self._constant_order(node, _rank(node))
 
         orders = {}
         for node in graph_module.graph.nodes:
