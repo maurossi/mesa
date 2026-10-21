@@ -119,6 +119,10 @@ def merges_spatial_dims(node: torch.fx.Node) -> bool:
             out_val.shape[2] == in_val.shape[2] * in_val.shape[3])
 
 
+def _spatial_merge_order(order: tuple) -> tuple:
+    return tuple(axis for axis in order if axis != 3)
+
+
 def _order(node: torch.fx.Node, orders: dict) -> tuple | None:
     inputs = _inputs(node)
     if not inputs:
@@ -135,7 +139,8 @@ def _order(node: torch.fx.Node, orders: dict) -> tuple | None:
         else:
             return None
     if node.target == exir_ops.edge.aten.view_copy.default:
-        return (0, 2, 1) if merges_spatial_dims(node) else None
+        return (_spatial_merge_order(input_orders[0])
+                if merges_spatial_dims(node) else None)
     if any(_rank(inp) != 3 for inp in inputs):
         return None
     if node.target == exir_ops.edge.aten.permute_copy.default:
