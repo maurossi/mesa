@@ -37,6 +37,7 @@ supported_ops = {
     exir_ops.edge.aten.repeat.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.dim_order_ops._to_dim_order_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.max_pool2d_with_indices.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
+    exir_ops.edge.aten.avg_pool2d.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -103,9 +104,11 @@ BINARY_ELEMENTWISE_OPS = {
 def reads_channels_last(node: torch.fx.Node) -> bool:
     if node.target not in (exir_ops.edge.aten.convolution.default,
                            exir_ops.edge.aten.max_pool2d_with_indices.default,
+                           exir_ops.edge.aten.avg_pool2d.default,
                            exir_ops.edge.aten.upsample_nearest2d.vec,
                            torch.ops.aten.conv2d.default,
                            torch.ops.aten.max_pool2d.default,
+                           torch.ops.aten.avg_pool2d.default,
                            torch.ops.aten.upsample_nearest2d.vec):
         return False
     input_val = node.args[0].meta.get('val')
@@ -585,8 +588,8 @@ def _spatial_pair(value, default: tuple[int, int]) -> tuple[int, int]:
     return (value, value)
 
 
-def _max_pool_geometry(node: torch.fx.Node):
-    """Return max pooling's (kernel, stride, padding) as (height, width) pairs."""
+def _pooling_geometry(node: torch.fx.Node):
+    """Return pooling's (kernel, stride, padding) as (height, width) pairs."""
     kernel = _spatial_pair(node.args[1], (1, 1))
     stride = _spatial_pair(node.args[2] if len(node.args) > 2 else None, kernel)
     padding = _spatial_pair(node.args[3] if len(node.args) > 3 else None, (0, 0))
@@ -604,7 +607,7 @@ def max_pool_values(node: torch.fx.Node) -> torch.fx.Node | None:
     if node.target != exir_ops.edge.aten.max_pool2d_with_indices.default:
         return None
 
-    _, stride, _ = _max_pool_geometry(node)
+    _, stride, _ = _pooling_geometry(node)
     if not all(1 <= s <= POOLING_STRIDE_MAX for s in stride):
         return None
     if _spatial_pair(node.args[4] if len(node.args) > 4 else None, (1, 1)) != (1, 1):
@@ -621,11 +624,23 @@ def max_pool_values(node: torch.fx.Node) -> torch.fx.Node | None:
     return values
 
 
+def averages_without_padding(node: torch.fx.Node) -> bool:
+    _, _, padding = _pooling_geometry(node)
+    ceil_mode = len(node.args) > 4 and node.args[4]
+    count_include_pad = node.args[5] if len(node.args) > 5 else True
+    divisor_override = node.args[6] if len(node.args) > 6 else None
+    return (not ceil_mode and divisor_override is None and
+            (not count_include_pad or padding == (0, 0)))
+
+
 def fill_pooling(node: torch.fx.Node, output_node: torch.fx.Node,
                  poperation: gallium.pipe_ml_operation):
-    kernel, stride, padding = _max_pool_geometry(node)
+    kernel, stride, padding = _pooling_geometry(node)
 
-    poperation.pooling.type = gallium.PIPE_ML_POOLING_TYPE_MAX
+    if node.target == exir_ops.edge.aten.avg_pool2d.default:
+        poperation.pooling.type = gallium.PIPE_ML_POOLING_TYPE_AVG
+    else:
+        poperation.pooling.type = gallium.PIPE_ML_POOLING_TYPE_MAX
     poperation.pooling.filter_height = kernel[0]
     poperation.pooling.filter_width = kernel[1]
     poperation.pooling.stride_y = stride[0]
@@ -694,6 +709,10 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
 
     if (operation.type == gallium.PIPE_ML_OPERATION_TYPE_RESIZE and
             not is_2x_resize(node)):
+        return None
+
+    if (node.target == exir_ops.edge.aten.avg_pool2d.default and
+            not averages_without_padding(node)):
         return None
 
     if operation.type == gallium.PIPE_ML_OPERATION_TYPE_CONCATENATION:

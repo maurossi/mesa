@@ -28,6 +28,7 @@ from .dim_order_pass import merges_spatial_dims, repeats_once
 from .exir_to_gallium import (
     FUSABLE_ACTIVATION_OPS_ATEN,
     activation_is_absorbable,
+    averages_without_padding,
     broadcasts_in_storage_order,
     fits_four_dims,
     is_2x_resize,
@@ -49,6 +50,8 @@ def _shares_input_quantization(node: fx.Node) -> bool:
         return is_2x_resize(node)
     if target == torch.ops.aten.max_pool2d.default:
         return output.dim() == 4
+    if target == torch.ops.aten.avg_pool2d.default:
+        return output.dim() == 4 and averages_without_padding(node)
     if target in (torch.ops.aten.view.default,
                   torch.ops.aten.flatten.using_ints):
         return merges_spatial_dims(node)
@@ -299,7 +302,8 @@ class TorxQuantizer(Quantizer):
                             _annotated=True,
                         )
 
-                elif node.target == torch.ops.aten.max_pool2d.default:
+                elif node.target in (torch.ops.aten.max_pool2d.default,
+                                     torch.ops.aten.avg_pool2d.default):
                     if _shares_input_quantization(node):
                         self._annotate_shared_io(node, [node.args[0]])
 
