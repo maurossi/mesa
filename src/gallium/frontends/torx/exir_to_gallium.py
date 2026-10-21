@@ -111,6 +111,11 @@ def reads_channels_last(node: torch.fx.Node) -> bool:
     return isinstance(input_val, torch.Tensor) and input_val.dim() == 4
 
 
+def reads_logical_order(node: torch.fx.Node) -> bool:
+    return (node.target == exir_ops.edge.aten.view_copy.default and
+            not delegates_layout_op(node))
+
+
 def is_dim_order_copy(node: torch.fx.Node) -> bool:
     return node.target == exir_ops.edge.dim_order_ops._to_dim_order_copy.default
 
@@ -482,8 +487,23 @@ def places_batches_on_height(node: torch.fx.Node) -> bool:
                for n in (node, *node.args[:2]))
 
 
+def stores_logical_order(node: torch.fx.Node) -> bool:
+    shape = node.meta['val'].shape
+    order = [axis for axis in dim_order(node) if shape[axis] != 1]
+    return order == sorted(order)
+
+
+def reshapes_logical_order(node: torch.fx.Node) -> bool:
+    return (fits_four_dims(node) and fits_four_dims(node.args[0]) and
+            stores_logical_order(node.args[0]) and
+            stores_logical_order(node))
+
+
 def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
+    if reads_logical_order(node):
+        return ((node.args[0].meta['val'].dim(),)
+                if reshapes_logical_order(node) else None)
     if is_dim_order_copy(node) and not keeps_dtype(node):
         return None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_TRANSPOSE:
