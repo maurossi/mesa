@@ -203,10 +203,13 @@ pub unsafe extern "C" fn earthqaic_set_global_binding(
 
 pub unsafe extern "C" fn earthqaic_set_constant_buffer(
     pctx: *mut pipe_context,
-    _shader: i32,
-    _index: u32,
+    shader_stage: i32,
+    index: u32,
     cb: *const pipe_constant_buffer,
 ) {
+    assert_eq!(shader_stage, mesa_shader_stage_MESA_SHADER_COMPUTE);
+    assert_eq!(index, 0);
+
     let ectx = pctx as *mut EarthqaicContext;
     let Some(shader) = (*ectx).shader else {
         return;
