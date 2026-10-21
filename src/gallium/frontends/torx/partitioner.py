@@ -25,6 +25,7 @@ from .exir_to_gallium import (
     is_torx_supported,
     keeps_last_axis_innermost,
     max_pool_values,
+    multiplies_rank_4_batches,
     reads_channels_last,
 )
 from .fold_qdq_with_annotated_qparams_pass import (
@@ -344,7 +345,20 @@ class TorxPartitioner(Partitioner):
                         for input_node in node.all_input_nodes) and
                     all(is_quantize(user) for user in node.users))
 
-        return [torch.ops.aten.linear.default], is_quantised_linear
+        def is_quantised_matmul(node: torch.fx.Node) -> bool:
+            return (multiplies_rank_4_batches(node) and
+                    all(is_dequantize(input_node)
+                        for input_node in node.all_input_nodes) and
+                    all(is_quantize(user) for user in node.users))
+
+        def keeps_whole(node: torch.fx.Node) -> bool:
+            if node.target in (torch.ops.aten.matmul.default,
+                               exir_ops.edge.aten.matmul.default):
+                return is_quantised_matmul(node)
+            return is_quantised_linear(node)
+
+        return ([torch.ops.aten.linear.default, torch.ops.aten.matmul.default],
+                keeps_whole)
 
     def partition(self, edge_exported_program: ExportedProgram) -> PartitionResult:
         AnnotateDimOrderPass(edge_exported_program, reads_channels_last)(

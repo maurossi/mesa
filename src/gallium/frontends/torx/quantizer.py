@@ -32,6 +32,7 @@ from .exir_to_gallium import (
     fits_four_dims,
     is_2x_resize,
     keeps_last_axis_innermost,
+    multiplies_rank_4_batches,
 )
 
 Q_ANNOTATION_KEY = "quantization_annotation"
@@ -254,6 +255,15 @@ class TorxQuantizer(Quantizer):
                 elif node.target in (torch.ops.aten.mul.Tensor,
                                      torch.ops.aten.sub.Tensor):
                     if broadcasts_in_storage_order(node):
+                        node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+                            input_qspec_map={node.args[0]: self.io_spec,
+                                             node.args[1]: self.io_spec},
+                            output_qspec=self.io_spec,
+                            _annotated=True,
+                        )
+
+                elif node.target == torch.ops.aten.matmul.default:
+                    if multiplies_rank_4_batches(node):
                         node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
                             input_qspec_map={node.args[0]: self.io_spec,
                                              node.args[1]: self.io_spec},
