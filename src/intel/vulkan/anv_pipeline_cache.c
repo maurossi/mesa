@@ -66,11 +66,6 @@ static const struct vk_pipeline_cache_object_ops anv_shader_internal_ops = {
    .destroy = anv_shader_internal_destroy,
 };
 
-const struct vk_pipeline_cache_object_ops *const anv_cache_import_ops[2] = {
-   &anv_shader_internal_ops,
-   NULL
-};
-
 static struct anv_shader_internal *
 anv_shader_internal_create(struct anv_device *device,
                            mesa_shader_stage stage,

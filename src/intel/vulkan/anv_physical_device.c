@@ -3179,8 +3179,6 @@ anv_physical_device_try_create(struct vk_instance *vk_instance,
    device->sync_types[1] = NULL;
    device->vk.supported_sync_types = device->sync_types;
 
-   device->vk.pipeline_cache_import_ops = anv_cache_import_ops;
-
    /* Check if we can read the GPU timestamp register from the CPU */
    uint64_t u64_ignore;
    device->has_reg_timestamp = intel_gem_read_render_timestamp(fd,

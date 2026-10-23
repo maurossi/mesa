@@ -1975,8 +1975,6 @@ struct anv_queue {
 struct nir_xfb_info;
 struct anv_push_descriptor_info;
 
-extern const struct vk_pipeline_cache_object_ops *const anv_cache_import_ops[2];
-
 struct anv_shader_internal *
 anv_device_search_for_kernel(struct anv_device *device,
                              struct vk_pipeline_cache *cache,
