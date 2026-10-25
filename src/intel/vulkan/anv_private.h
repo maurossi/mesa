@@ -5561,6 +5561,37 @@ anv_shader_internal_unref(struct anv_device *device, struct anv_shader_internal 
    vk_pipeline_cache_object_unref(&device->vk, &shader->base);
 }
 
+/** Allocate push constant data for a simple shader */
+static inline struct anv_state
+anv_simple_shader_alloc_push(struct anv_simple_shader *state, uint32_t size)
+{
+   struct anv_state s;
+
+   if (state->kernel->stage == MESA_SHADER_FRAGMENT) {
+      s = anv_state_stream_alloc(state->dynamic_state_stream,
+                                 size, ANV_UBO_ALIGNMENT);
+   } else {
+      s = anv_state_stream_alloc(state->dynamic_state_stream,
+                                 align(size, 64), 64);
+   }
+
+   if (s.map == NULL)
+      anv_batch_set_error(state->batch, VK_ERROR_OUT_OF_DEVICE_MEMORY);
+
+   return s;
+}
+
+/** Get the address of allocated push constant data by
+ *  anv_simple_shader_alloc_push()
+ */
+static inline struct anv_address
+anv_simple_shader_push_state_address(struct anv_simple_shader *state,
+                                     struct anv_state push_state)
+{
+   return anv_state_pool_state_address(
+      anv_device_get_dynamic_state_pool(state->device), push_state);
+}
+
 static inline uint64_t
 anv_shader_get_pointer(const struct anv_device *device,
                        const struct anv_shader_alloc *shader_alloc)

@@ -59,8 +59,8 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
    struct anv_device *device = cmd_buffer->device;
 
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(simple_state,
-                                     sizeof(struct anv_gen_indirect_params));
+      anv_simple_shader_alloc_push(simple_state,
+                                   sizeof(struct anv_gen_indirect_params));
    if (push_data_state.map == NULL)
       return ANV_STATE_NULL;
 
@@ -73,7 +73,7 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
    struct anv_address draw_count_addr;
    if (anv_address_is_null(count_addr)) {
       draw_count_addr = anv_address_add(
-         genX(simple_shader_push_state_address)(simple_state, push_data_state),
+         anv_simple_shader_push_state_address(simple_state, push_data_state),
          offsetof(struct anv_gen_indirect_params, draw_count));
    } else {
       draw_count_addr = count_addr;
@@ -650,8 +650,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
       mi_builder_init(&b, cmd_buffer->device->info, &cmd_buffer->batch);
 
       struct anv_address draw_base_addr = anv_address_add(
-         genX(simple_shader_push_state_address)(
-            &simple_state, params_state),
+         anv_simple_shader_push_state_address(&simple_state, params_state),
          offsetof(struct anv_gen_indirect_params, draw_base));
 
       const uint32_t mocs = anv_mocs_for_address(cmd_buffer->device,

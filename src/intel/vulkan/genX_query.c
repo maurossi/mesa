@@ -2424,9 +2424,8 @@ copy_query_results_with_shader(struct anv_cmd_buffer *cmd_buffer,
    };
    genX(emit_simple_shader_init)(&state);
 
-   struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&state,
-                                     sizeof(struct anv_query_copy_params));
+   struct anv_state push_data_state = anv_simple_shader_alloc_push(
+      &state, sizeof(struct anv_query_copy_params));
    if (push_data_state.map == NULL)
       return;
 

@@ -746,8 +746,7 @@ anv_cmd_buffer_dump_commands(struct anv_cmd_buffer *cmd_buffer,
 
    struct anv_dgc_dump_params *params;
    struct anv_state push_data_state =
-      anv_genX(device->info, simple_shader_alloc_push)(
-         &simple_state, sizeof(*params));
+      anv_simple_shader_alloc_push(&simple_state, sizeof(*params));
    if (push_data_state.map == NULL)
       return;
    params = push_data_state.map;

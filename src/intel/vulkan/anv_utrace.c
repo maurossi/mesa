@@ -137,9 +137,8 @@ anv_device_utrace_emit_cs_copy_buffer(struct u_trace_context *utctx,
    struct anv_address to_addr = (struct anv_address) {
       .bo = ts_to, .offset = to_offset_B };
 
-   struct anv_state push_data_state =
-      anv_genX(device->info, simple_shader_alloc_push)(
-         simple_state, sizeof(struct anv_memcpy_params));
+   struct anv_state push_data_state = anv_simple_shader_alloc_push(
+      simple_state, sizeof(struct anv_memcpy_params));
    struct anv_memcpy_params *params = push_data_state.map;
 
    *params = (struct anv_memcpy_params) {

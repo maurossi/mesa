@@ -445,37 +445,6 @@ genX(emit_simple_shader_init)(struct anv_simple_shader *state)
       genX(emit_simpler_shader_init_compute)(state);
 }
 
-/** Allocate push constant data for a simple shader */
-struct anv_state
-genX(simple_shader_alloc_push)(struct anv_simple_shader *state, uint32_t size)
-{
-   struct anv_state s;
-
-   if (state->kernel->stage == MESA_SHADER_FRAGMENT) {
-      s = anv_state_stream_alloc(state->dynamic_state_stream,
-                                 size, ANV_UBO_ALIGNMENT);
-   } else {
-      s = anv_state_stream_alloc(state->dynamic_state_stream,
-                                 align(size, 64), 64);
-   }
-
-   if (s.map == NULL)
-      anv_batch_set_error(state->batch, VK_ERROR_OUT_OF_DEVICE_MEMORY);
-
-   return s;
-}
-
-/** Get the address of allocated push constant data by
- *  genX(simple_shader_alloc_push)
- */
-struct anv_address
-genX(simple_shader_push_state_address)(struct anv_simple_shader *state,
-                                       struct anv_state push_state)
-{
-   return anv_state_pool_state_address(
-      anv_device_get_dynamic_state_pool(state->device), push_state);
-}
-
 /** Emit a simple shader dispatch */
 void
 genX(emit_simple_shader_dispatch)(struct anv_simple_shader *state,

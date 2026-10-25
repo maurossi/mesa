@@ -108,7 +108,7 @@ preprocess_gfx_sequences(struct anv_cmd_buffer *cmd_buffer,
 
    struct anv_dgc_gfx_params *params;
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&simple_state, sizeof(*params));
+      anv_simple_shader_alloc_push(&simple_state, sizeof(*params));
    if (push_data_state.map == NULL)
       return NULL;
    params = push_data_state.map;
@@ -210,7 +210,7 @@ postprocess_gfx_sequences(struct anv_cmd_buffer *cmd_buffer,
 
    struct anv_dgc_gfx_params *params;
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&simple_state, sizeof(*params));
+      anv_simple_shader_alloc_push(&simple_state, sizeof(*params));
    if (push_data_state.map == NULL)
       return NULL;
    params = push_data_state.map;
@@ -408,7 +408,7 @@ preprocess_cs_sequences(struct anv_cmd_buffer *cmd_buffer,
    genX(emit_simple_shader_init)(&state);
 
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&state, sizeof(struct anv_dgc_cs_params));
+      anv_simple_shader_alloc_push(&state, sizeof(struct anv_dgc_cs_params));
    if (push_data_state.map == NULL)
       return NULL;
 
@@ -539,7 +539,7 @@ postprocess_cs_sequences(struct anv_cmd_buffer *cmd_buffer,
    genX(emit_simple_shader_init)(&state);
 
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&state, sizeof(struct anv_dgc_cs_params));
+      anv_simple_shader_alloc_push(&state, sizeof(struct anv_dgc_cs_params));
    if (push_data_state.map == NULL)
       return NULL;
 
@@ -749,8 +749,7 @@ preprocess_rt_sequences(struct anv_cmd_buffer *cmd_buffer,
    genX(emit_simple_shader_init)(&state);
 
    struct anv_state push_data_state =
-      genX(simple_shader_alloc_push)(&state,
-                                     sizeof(struct anv_dgc_rt_params));
+      anv_simple_shader_alloc_push(&state, sizeof(struct anv_dgc_rt_params));
    if (push_data_state.map == NULL)
       return NULL;
 
