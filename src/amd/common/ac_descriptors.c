@@ -1636,6 +1636,11 @@ ac_set_mutable_cb_surface_fields(const struct radeon_info *info, const struct ac
       tile_swizzle = state->gfx10.nbc_view->tile_swizzle;
    }
 
+   if ((state->surf->flags & RADEON_SURF_PRT) && info->has_sparse_render_vmfault_bug) {
+      /* Use VA from low address space to make sure we don't access unmapped pages. */
+      va &= ~(1ull << info->address_prt_wa_control_bit);
+   }
+
    cb->cb_color_base = va >> 8;
 
    if (info->gfx_level >= GFX9) {

@@ -1146,6 +1146,13 @@ void ac_fill_feature_info(struct radeon_info *info, const struct drm_amdgpu_info
    info->has_sparse_image_standard_3d = info->gfx_level >= GFX9;
    info->has_sparse_unaligned_mip_size = info->gfx_level >= GFX7;
 
+   /* Fiji triggers VM faults when rendering to unmapped parts of a sparse image.
+    * Observed in the following test:
+    * dEQP-VK.sparse_resources.shader_intrinsics.2d_array_sparse_fetch.r16.503_137_3
+    * (and other tests in the same group)
+    */
+   info->has_sparse_render_vmfault_bug = info->family == CHIP_FIJI;
+
    info->has_tmz_support = device_info->ids_flags & AMDGPU_IDS_FLAGS_TMZ;
 
    /* On GFX8, the TBA/TMA registers can be configured from the userspace.

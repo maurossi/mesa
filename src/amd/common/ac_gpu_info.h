@@ -422,6 +422,7 @@ struct radeon_info {
    bool has_tmz_support;
    bool has_trap_handler_support;
    bool kernel_has_modifiers;
+   bool has_sparse_render_vmfault_bug;
    uint32_t userq_ip_mask; /* AMD_IP_* bits */
    uint32_t address_prt_wa_control_bit;
 

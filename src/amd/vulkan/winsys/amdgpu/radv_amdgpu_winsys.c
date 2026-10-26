@@ -165,10 +165,12 @@ radv_amdgpu_winsys_destroy(struct radeon_winsys *rws)
 {
    struct radv_amdgpu_winsys *ws = (struct radv_amdgpu_winsys *)rws;
 
-   if (ws->info.compiler_info.has_smem_with_null_prt_bug) {
+   if (ws->info.compiler_info.has_smem_with_null_prt_bug || ws->info.has_sparse_render_vmfault_bug) {
       simple_mtx_destroy(&ws->null_prt_bug.lock);
       if (ws->null_prt_bug.bo)
          ws->base.buffer_destroy(&ws->base, ws->null_prt_bug.bo);
+      if (ws->null_prt_bug.wr_bo)
+         ws->base.buffer_destroy(&ws->base, ws->null_prt_bug.wr_bo);
    }
 
    u_rwlock_destroy(&ws->global_bo_list.lock);
@@ -290,7 +292,7 @@ radv_amdgpu_winsys_create(int fd, const struct radeon_info *info, const struct r
    radv_amdgpu_bo_init_functions(ws);
    radv_amdgpu_cs_init_functions(ws);
 
-   if (ws->info.compiler_info.has_smem_with_null_prt_bug)
+   if (ws->info.compiler_info.has_smem_with_null_prt_bug || ws->info.has_sparse_render_vmfault_bug)
       simple_mtx_init(&ws->null_prt_bug.lock, mtx_plain);
 
    *winsys = &ws->base;
