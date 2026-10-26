@@ -1321,14 +1321,14 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
    const bool fail_if_slow = cmd_buffer->qf == RADV_QUEUE_GENERAL &&
                              pdev->drirc.performance.image_meta_path != RADV_IMAGE_META_PATH_COMPUTE &&
                              pdev->drirc.performance.image_meta_path != RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_COMPUTE &&
-                             radv_image_is_renderable(pdev, info->dst_image);
+                             radv_image_is_renderable(info->dst_image);
    const bool dst_needs_metadata_consistent_codepath =
       get_reduced_dst_needs_metadata_consistent_codepath(cmd_buffer, info);
 
    /* Use the fragment shader path if requested. */
    if ((pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
         pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_FRAGMENT) &&
-       cmd_buffer->qf == RADV_QUEUE_GENERAL && radv_image_is_renderable(pdev, info->dst_image))
+       cmd_buffer->qf == RADV_QUEUE_GENERAL && radv_image_is_renderable(info->dst_image))
       return false;
 
    /* Z/S: Clears should use draw-based fast or slow clears on GFX6-11.7 to get Z/S compression and
