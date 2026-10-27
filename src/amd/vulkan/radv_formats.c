@@ -1409,6 +1409,10 @@ fill_sparse_image_format_properties(struct radv_physical_device *pdev, VkImageTy
    if (pdev->info.gfx_level < GFX9)
       prop->flags |= VK_SPARSE_IMAGE_FORMAT_SINGLE_MIPTAIL_BIT;
 
+   /* Indicate that mip levels whose size is unaligned are placed in the mip tail. */
+   if (!pdev->info.has_sparse_unaligned_mip_size)
+      prop->flags |= VK_SPARSE_IMAGE_FORMAT_ALIGNED_MIP_SIZE_BIT;
+
    unsigned w, h;
    unsigned d = 1;
    if (type == VK_IMAGE_TYPE_3D) {
