@@ -1131,14 +1131,14 @@ void ac_fill_feature_info(struct radeon_info *info, const struct drm_amdgpu_info
     * - GFX6-8: sparse is supported through the PRT aperture
     * - GFX9+: sparse is supported through the PRT page table entry flag
     * Tiling support:
-    * - GFX6: no sparse-specific tiling modes (thus unaligned mip size)
-    * - GFX7+: standard block size for 2D images, non-standard for 3D images
+    * - GFX6: no sparse-specific tiling modes, aligned mip size is required
+    * - GFX7+: supports PRT tiling modes and unaligned mip size,
+    *          standard block size for 2D images, non-standard for 3D images
     * - GFX9+: standard block size for 2D and 3D images
     *
-    * TODO: figure out VK CTS test failures on GFX6 and GFX7-8 APUs.
+    * TODO: figure out VK CTS hangs on Stoney CI before enabling sparse on GFX7-8 APUs.
     */
-   info->has_sparse = info->gfx_level >= GFX7 &&
-                      info->family != CHIP_STONEY &&
+   info->has_sparse = info->family != CHIP_STONEY &&
                       info->family != CHIP_CARRIZO &&
                       info->family != CHIP_KABINI &&
                       info->family != CHIP_KAVERI;
