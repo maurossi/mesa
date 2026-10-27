@@ -2412,6 +2412,30 @@ static int gfx6_compute_surface(struct ac_addrlib *const addrlib,
                                 ((uint64_t)surf->u.legacy.zs.stencil_level[0].offset_256B << 8);
    }
 
+   /* Fixup first mip tail level for sparse images when unaligned mip size isn't supported. */
+   if ((surf->flags & RADEON_SURF_PRT) && !info->has_sparse_unaligned_mip_size) {
+      for (level = 0; level < config->info.levels; level++) {
+         const uint32_t level_width = DIV_ROUND_UP(u_minify(config->info.width, level), surf->blk_w);
+         const uint32_t level_height = DIV_ROUND_UP(u_minify(config->info.height, level), surf->blk_h);
+
+         /* GFX6 doesn't support any of the PRT tiled modes and uses
+          * the normal tiling modes instead (see SiLib::HwlOverrideTileMode),
+          * and doesn't have a macro tile mode table.
+          * Thus, it doesn't support unaligned sparse mip sizes, which means that
+          * any mip level whose size isn't aligned to the PRT tile size
+          * must be placed in the mip tail region.
+          *
+          * Find the first mip level whose size isn't aligned to the PRT tile size
+          * and mark that as the first mip tail level (unless it's already in the mip tail).
+          */
+         if (!util_is_aligned(level_width, surf->prt_tile_width) ||
+             !util_is_aligned(level_height, surf->prt_tile_height)) {
+            surf->first_mip_tail_level = MIN2(surf->first_mip_tail_level, level);
+            break;
+         }
+      }
+   }
+
    /* Compute FMASK. */
    if (config->info.samples >= 2 && AddrSurfInfoIn.flags.color && info->has_graphics &&
        !(surf->flags & RADEON_SURF_NO_FMASK)) {
