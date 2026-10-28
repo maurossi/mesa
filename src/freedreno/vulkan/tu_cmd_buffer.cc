@@ -2622,7 +2622,7 @@ void
 tu_init_hw_rp(struct tu_cs *cs)
 {
    if (CHIP >= A7XX) {
-      tu_cs_emit_regs(cs, VPC_UNKNOWN_CNTL(CHIP));
+      tu_cs_emit_regs(cs, VPC_MESH_CNTL(CHIP));
       tu_cs_emit_regs(cs, RB_A2D_DEST_BUFFER_ARRAY_PITCH(CHIP));
    }
 }
