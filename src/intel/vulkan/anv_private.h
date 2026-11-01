@@ -1459,6 +1459,7 @@ struct anv_queue_family {
    uint32_t       queueCount;
 
    enum intel_engine_class engine_class;
+   VkVideoCodecOperationFlagsKHR video_codec_ops;
    bool supports_perf;
 };
 
@@ -1531,6 +1532,9 @@ struct anv_physical_device {
 
     /** True if HuC firmware is loaded and authenticated. */
     bool                                        has_huc;
+
+    /** Video codec operations supported by at least one queue family. */
+    VkVideoCodecOperationFlagsKHR               video_codec_ops;
 
     /** Whether KMD has the ability to create VM objects */
     bool                                        has_vm_control;
@@ -7020,6 +7024,22 @@ uint32_t anv_dgc_fill_gfx_layout(struct anv_dgc_gfx_layout *layout,
 void anv_cmd_buffer_dump_commands(struct anv_cmd_buffer *cmd_buffer,
                                   uint64_t preprocess_cmd_addr,
                                   uint32_t n_dwords);
+
+#define ANV_VIDEO_DECODE_OPS (VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR | \
+                              VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR | \
+                              VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR | \
+                              VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR)
+#define ANV_VIDEO_ENCODE_OPS (VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR | \
+                              VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR | \
+                              VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR)
+
+/* Video encode codec operations that support intra refresh. */
+static inline VkVideoCodecOperationFlagsKHR
+anv_video_encode_intra_refresh_ops(const struct anv_physical_device *pdevice)
+{
+   return pdevice->info.ver >= 12 ?
+          pdevice->video_codec_ops & ANV_VIDEO_ENCODE_OPS : 0;
+}
 
 struct anv_vid_mem {
    struct anv_device_memory *mem;
