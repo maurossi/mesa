@@ -758,7 +758,7 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
 {
    const struct intel_device_info *devinfo = s.devinfo;
    const nir_shader *nir = s.nir;
-   bool allocated;
+   bool allocated = false;
 
    enum brw_instruction_scheduler_mode pre_modes[] = {
       BRW_SCHEDULE_PRE_LATENCY,
@@ -867,9 +867,17 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
          h[sched_mode][j].latency = perf.block_latency[j];
    }
 
-   restore_instruction_order(s, orders[best_perf_mode]);
-   s.shader_stats.scheduler_mode = scheduler_mode_name[best_perf_mode];
-   allocated = brw_assign_regs(s, false, spill_all);
+   const unsigned max_grf = (devinfo->ver >= 30 ? XE3_MAX_GRF :
+                             devinfo->ver >= 20 ? XE2_MAX_GRF :
+                             BRW_MAX_GRF);
+
+   const unsigned too_much_pressure = (105 * max_grf) / 100;
+
+   if (spill_all || pressure[best_perf_mode] <= too_much_pressure) {
+      restore_instruction_order(s, orders[best_perf_mode]);
+      s.shader_stats.scheduler_mode = scheduler_mode_name[best_perf_mode];
+      allocated = brw_assign_regs(s, false, spill_all);
+   }
 
    if (!allocated) {
       /* Try each remaining scheduling heuristic to see if it can
@@ -891,10 +899,10 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
       for (unsigned i = 0; i < ARRAY_SIZE(pre_modes); i++) {
          enum brw_instruction_scheduler_mode sched_mode = pre_modes[i];
 
-         /* The latency-sensitive heuristic is unlikely to be helpful
-          * if we failed to register-allocate.
+         /* If the calculated maximum register pressure is too high, don't
+          * bother trying register allocation as it is expected to fail.
           */
-         if (sched_mode == BRW_SCHEDULE_PRE_LATENCY)
+         if (pressure[sched_mode] > too_much_pressure)
             continue;
 
          /* Already tried to register-allocate this. */
