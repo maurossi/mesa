@@ -783,44 +783,50 @@ try_all_schedules(brw_shader &s, brw_instruction_scheduler *sched,
    for (unsigned i = 0; i < num_modes; i++) {
       enum brw_instruction_scheduler_mode sched_mode = pre_modes[i];
 
-      if (sched_mode < BRW_SCHEDULE_BLENDED_80) {
-         /* Reset back to the original order before trying the next mode */
-         if (i != 0)
-            restore_instruction_order(s, orig_order);
+      if (orders[sched_mode] == NULL) {
+         if (sched_mode < BRW_SCHEDULE_BLENDED_80) {
+            /* Reset back to the original order before trying the next mode */
+            if (i != 0)
+               restore_instruction_order(s, orig_order);
 
-         brw_schedule_instructions_pre_ra(s, sched, sched_mode);
-         orders[sched_mode] = save_instruction_order(s.cfg);
-      } else {
-         const unsigned scale = sched_mode == BRW_SCHEDULE_BLENDED_80 ? 80 : 95;
-         const unsigned pressure_threshold =
-            (scale * BRW_MAX_GRF * reg_unit(s.devinfo)) / 100;
+            brw_schedule_instructions_pre_ra(s, sched, sched_mode);
+            orders[sched_mode] = save_instruction_order(s.cfg);
+         } else {
+            const unsigned scale = sched_mode == BRW_SCHEDULE_BLENDED_80 ? 80 : 95;
+            const unsigned pressure_threshold =
+               (scale * BRW_MAX_GRF * reg_unit(s.devinfo)) / 100;
 
-         /* Merge the best of the modes up to, but not including, the merged
-          * modes.
-          */
-         orders[sched_mode] = merge_instruction_orders(s, pressure_threshold,
-                                                       BRW_SCHEDULE_BLENDED_80,
-                                                       h, orders);
-         restore_instruction_order(s, orders[sched_mode]);
+            /* Merge the best of the modes up to, but not including, the merged
+             * modes.
+             */
+            orders[sched_mode] = merge_instruction_orders(s, pressure_threshold,
+                                                          BRW_SCHEDULE_BLENDED_80,
+                                                          h, orders);
+            restore_instruction_order(s, orders[sched_mode]);
+         }
+
+         s.shader_stats.scheduler_mode = scheduler_mode_name[sched_mode];
+         s.debug_optimizer(s.nir, s.shader_stats.scheduler_mode, 95, i);
+
+         h[sched_mode] = new block_heuristics[s.cfg->num_blocks];
+
+         pressure[sched_mode] = brw_compute_max_register_pressure(s, h[sched_mode]);
+
+         const brw_performance &perf = s.performance_analysis.require();
+         perf_of_pre_modes[sched_mode] = perf.throughput;
+
+         for (int j = 0; j < s.cfg->num_blocks; j++)
+            h[sched_mode][j].latency = perf.block_latency[j];
       }
 
-      s.shader_stats.scheduler_mode = scheduler_mode_name[sched_mode];
-      s.debug_optimizer(s.nir, s.shader_stats.scheduler_mode, 95, i);
+      assert(h[sched_mode] != NULL);
 
-      h[sched_mode] = new block_heuristics[s.cfg->num_blocks];
-
-      pressure[sched_mode] = brw_compute_max_register_pressure(s, h[sched_mode]);
       if (pressure[sched_mode] < pressure[best_press_mode]) {
          best_press_mode = sched_mode;
       }
 
-      const brw_performance &perf = s.performance_analysis.require();
-      perf_of_pre_modes[sched_mode] = perf.throughput;
       if (perf_of_pre_modes[sched_mode] > perf_of_pre_modes[best_perf_mode])
          best_perf_mode = sched_mode;
-
-      for (int j = 0; j < s.cfg->num_blocks; j++)
-         h[sched_mode][j].latency = perf.block_latency[j];
    }
 }
 
@@ -831,7 +837,16 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
    const nir_shader *nir = s.nir;
    bool allocated = false;
 
-   enum brw_instruction_scheduler_mode pre_modes[] = {
+   static const enum brw_instruction_scheduler_mode most_pre_modes[] = {
+      BRW_SCHEDULE_PRE_LATENCY,
+      BRW_SCHEDULE_PRE,
+      BRW_SCHEDULE_PRE_NON_LIFO,
+      BRW_SCHEDULE_NONE,
+      BRW_SCHEDULE_BLENDED_80,
+      BRW_SCHEDULE_BLENDED_95,
+   };
+
+   static const enum brw_instruction_scheduler_mode all_pre_modes[] = {
       BRW_SCHEDULE_PRE_LATENCY,
       BRW_SCHEDULE_PRE,
       BRW_SCHEDULE_PRE_NON_LIFO,
@@ -877,7 +892,13 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
    brw_instruction_scheduler *sched = brw_prepare_scheduler(s, scheduler_ctx);
    struct block_heuristics *h[ARRAY_SIZE(scheduler_mode_name)] = { NULL, };
 
-   try_all_schedules(s, sched, pre_modes, ARRAY_SIZE(pre_modes),
+   enum brw_instruction_scheduler_mode pre_modes[ARRAY_SIZE(most_pre_modes)];
+   unsigned num_modes;
+
+   num_modes = ARRAY_SIZE(most_pre_modes);
+   memcpy(pre_modes, most_pre_modes, sizeof(most_pre_modes));
+
+   try_all_schedules(s, sched, pre_modes, num_modes,
                      orig_order, orders, h, pressure, perf_of_pre_modes,
                      best_press_mode, best_perf_mode);
 
@@ -893,7 +914,7 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
       allocated = brw_assign_regs(s, false, spill_all);
    }
 
-   if (!allocated) {
+   while (!allocated) {
       /* Try each remaining scheduling heuristic to see if it can
        * successfully register allocate without spilling.  But first
        * order them by decreasing performance in order to get the best
@@ -904,13 +925,13 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
        * initialized with -INFINITY, so it will end up towards the end of the
        * list after sorting, as desired for a low-performance mode.
        */
-      std::stable_sort(pre_modes, pre_modes + ARRAY_SIZE(pre_modes),
+      std::stable_sort(pre_modes, pre_modes + num_modes,
                        [&](brw_instruction_scheduler_mode m,
                            brw_instruction_scheduler_mode n) {
                           return perf_of_pre_modes[m] > perf_of_pre_modes[n];
                        });
 
-      for (unsigned i = 0; i < ARRAY_SIZE(pre_modes); i++) {
+      for (unsigned i = 0; i < num_modes; i++) {
          enum brw_instruction_scheduler_mode sched_mode = pre_modes[i];
 
          /* If the calculated maximum register pressure is too high, don't
@@ -936,6 +957,47 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
          if (allocated)
             break;
       }
+
+      if (allocated || h[BRW_SCHEDULE_PRE_LIFO] != NULL)
+         break;
+
+      /* Since a new scheduling mode (BRW_SCHEDULE_PRE_LIFO) will be added,
+       * the blended modes are invalidated. Wipe away all of their data so it
+       * can be recalculated.
+       */
+      delete[] orders[BRW_SCHEDULE_BLENDED_80];
+      delete[] orders[BRW_SCHEDULE_BLENDED_95];
+      delete[] h[BRW_SCHEDULE_BLENDED_80];
+      delete[] h[BRW_SCHEDULE_BLENDED_95];
+
+      orders[BRW_SCHEDULE_BLENDED_80] = NULL;
+      orders[BRW_SCHEDULE_BLENDED_95] = NULL;
+      h[BRW_SCHEDULE_BLENDED_80] = NULL;
+      h[BRW_SCHEDULE_BLENDED_95] = NULL;
+      perf_of_pre_modes[BRW_SCHEDULE_BLENDED_80] = -INFINITY;
+      perf_of_pre_modes[BRW_SCHEDULE_BLENDED_95] = -INFINITY;
+      pressure[BRW_SCHEDULE_BLENDED_80] = UINT32_MAX;
+      pressure[BRW_SCHEDULE_BLENDED_95] = UINT32_MAX;
+
+      best_press_mode = BRW_SCHEDULE_PRE_LATENCY;
+      best_perf_mode = BRW_SCHEDULE_PRE_LATENCY;
+
+      /* Modes that were already calculated on the previous call will not be
+       * recalculated. All modes, including the ones calculated on the
+       * previous call, will be used to re-create the blended modes.
+       */
+      try_all_schedules(s, sched, all_pre_modes, ARRAY_SIZE(all_pre_modes),
+                        orig_order, orders, h, pressure, perf_of_pre_modes,
+                        best_press_mode, best_perf_mode);
+
+      /* The only modes that need tried are the new pre-lifo mode and the
+       * recalculated blended modes. All the other modes failed on the first
+       * pass, and they would just fail again on the second.
+       */
+      num_modes = 3;
+      pre_modes[0] = BRW_SCHEDULE_PRE_LIFO;
+      pre_modes[1] = BRW_SCHEDULE_BLENDED_80;
+      pre_modes[2] = BRW_SCHEDULE_BLENDED_95;
    }
 
    ralloc_free(scheduler_ctx);
