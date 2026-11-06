@@ -88,7 +88,7 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
 
    const uint32_t wa_insts_size =
       ((wa_16011107343 ? GENX(3DSTATE_HS_length) : 0) +
-       (wa_22018402687 ? GENX(3DSTATE_HS_length) : 0)) * 4;
+       (wa_22018402687 ? GENX(3DSTATE_DS_length) : 0)) * 4;
    UNUSED const bool protected = cmd_buffer->vk.pool->flags &
                                  VK_COMMAND_POOL_CREATE_PROTECTED_BIT;
 
@@ -134,10 +134,12 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
                                 (info->vs.uses_drawid ? ANV_GENERATED_FLAG_DRAWID : 0) |
                                 (!anv_address_is_null(count_addr) ?
                                  ANV_GENERATED_FLAG_COUNT : 0) |
-                                (ring_count != 0 ? ANV_GENERATED_FLAG_RING_MODE : 0),
+                                (ring_count != 0 ? ANV_GENERATED_FLAG_RING_MODE : 0) |
+                                (wa_22018402687 ? ANV_GENERATED_FLAG_WA_22018402687 : 0) |
+                                (wa_16011107343 ? ANV_GENERATED_FLAG_WA_16011107343 : 0),
       .mocs                   = anv_mocs(device, indirect_data_addr.bo,
                                          ISL_SURF_USAGE_VERTEX_BUFFER_BIT),
-      .cmd_primitive_size     = wa_insts_size + generated_cmd_stride,
+      .cmd_primitive_size     = generated_cmd_stride,
       .draw_base              = item_base,
       .max_draw_count         = max_count,
       .ring_count             = ring_count,
@@ -220,38 +222,54 @@ genX(cmd_buffer_get_draw_id_addr)(struct anv_cmd_buffer *cmd_buffer,
 #endif
 }
 
-static uint32_t
-genX(cmd_buffer_get_generated_draw_stride)(struct anv_cmd_buffer *cmd_buffer)
+static inline uint32_t
+cmd_buffer_get_generated_draw_stride(struct anv_cmd_buffer *cmd_buffer,
+                                     bool assume_worse_case)
 {
+   uint32_t dw_len = 0;
+
+   if (intel_needs_workaround(cmd_buffer->device->info, 16011107343) &&
+       (anv_cmd_buffer_has_gfx_stage(cmd_buffer, MESA_SHADER_TESS_CTRL) ||
+        assume_worse_case))
+      dw_len += GENX(3DSTATE_HS_length);
+
+   if (intel_needs_workaround(cmd_buffer->device->info, 22018402687) &&
+       (anv_cmd_buffer_has_gfx_stage(cmd_buffer, MESA_SHADER_TESS_EVAL) ||
+        assume_worse_case))
+      dw_len += GENX(3DSTATE_DS_length);
+
    /* With the extended parameters in 3DPRIMITIVE on Gfx11+ we can emit
     * everything. Prior to this, we need to emit a couple of
     * VERTEX_BUFFER_STATE.
     */
 #if GFX_VER >= 11
-   return 4 * GENX(3DPRIMITIVE_EXTENDED_length);
+   dw_len += GENX(3DPRIMITIVE_EXTENDED_length);
 #else
    const struct anv_cmd_graphics_state *gfx = &cmd_buffer->state.gfx;
    assert(gfx->shaders[MESA_SHADER_VERTEX] != NULL);
    const struct intel_shader_info *info =
       &gfx->shaders[MESA_SHADER_VERTEX]->bin->info;
 
-   uint32_t len = 0;
-
    if (info->vs.uses_firstvertex ||
        info->vs.uses_baseinstance ||
-       info->vs.uses_drawid) {
-      len += 4; /* 3DSTATE_VERTEX_BUFFERS */
+       info->vs.uses_drawid ||
+       assume_worse_case) {
+      dw_len += 1; /* 3DSTATE_VERTEX_BUFFERS */
 
       if (info->vs.uses_firstvertex ||
-          info->vs.uses_baseinstance)
-         len += 4 * GENX(VERTEX_BUFFER_STATE_length);
+          info->vs.uses_baseinstance ||
+          assume_worse_case)
+         dw_len += GENX(VERTEX_BUFFER_STATE_length);
 
-      if (info->vs.uses_drawid)
-         len += 4 * GENX(VERTEX_BUFFER_STATE_length);
+      if (info->vs.uses_drawid ||
+         assume_worse_case)
+         dw_len += GENX(VERTEX_BUFFER_STATE_length);
    }
 
-   return len + 4 * GENX(3DPRIMITIVE_length);
+   dw_len += GENX(3DPRIMITIVE_length);
 #endif
+
+   return 4 * dw_len;
 }
 
 static void
@@ -339,7 +357,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inplace)(struct anv_cmd_buffer *cm
       genX(cmd_emit_conditional_render_predicate)(cmd_buffer);
 
    const uint32_t draw_cmd_stride =
-      genX(cmd_buffer_get_generated_draw_stride)(cmd_buffer);
+      cmd_buffer_get_generated_draw_stride(cmd_buffer, false);
 
    struct anv_gen_indirect_params *last_params = NULL;
    uint32_t item_base = 0;
@@ -406,15 +424,17 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
 
    genX(flush_pipeline_select_3d)(cmd_buffer);
 
+   const uint32_t max_draw_cmd_stride =
+      cmd_buffer_get_generated_draw_stride(cmd_buffer, true /* assume_worse_case */);
    const uint32_t draw_cmd_stride =
-      genX(cmd_buffer_get_generated_draw_stride)(cmd_buffer);
+      cmd_buffer_get_generated_draw_stride(cmd_buffer, false /* assume_worse_case */);
 
    if (cmd_buffer->generation.ring_bo == NULL) {
       const uint32_t bo_size = align(
 #if GFX_VER >= 12
          GENX(MI_ARB_CHECK_length) * 4 +
 #endif
-         draw_cmd_stride * MAX_RING_BO_ITEMS +
+         max_draw_cmd_stride * MAX_RING_BO_ITEMS +
 #if GFX_VER == 9
          4 * MAX_RING_BO_ITEMS +
 #endif
