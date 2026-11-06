@@ -161,23 +161,6 @@ genX(cmd_buffer_emit_indirect_generated_draws_init)(struct anv_cmd_buffer *cmd_b
 
    trace_intel_begin_generate_draws(&cmd_buffer->trace);
 
-   anv_batch_emit(&cmd_buffer->batch, GENX(MI_BATCH_BUFFER_START), bbs) {
-      bbs.AddressSpaceIndicator = ASI_PPGTT;
-      bbs.BatchBufferStartAddress =
-         anv_batch_current_address(&cmd_buffer->generation.batch);
-   }
-
-   cmd_buffer->generation.return_addr = anv_batch_current_address(&cmd_buffer->batch);
-
-#if GFX_VER >= 12
-   anv_batch_emit(&cmd_buffer->batch, GENX(MI_ARB_CHECK), arb) {
-      arb.PreParserDisableMask = true;
-      arb.PreParserDisable = false;
-   }
-#endif
-
-   trace_intel_end_generate_draws(&cmd_buffer->trace);
-
    struct anv_shader_internal *gen_kernel;
    VkResult ret =
       anv_device_get_internal_shader(
@@ -195,11 +178,34 @@ genX(cmd_buffer_emit_indirect_generated_draws_init)(struct anv_cmd_buffer *cmd_b
       .device               = device,
       .cmd_buffer           = cmd_buffer,
       .dynamic_state_stream = &cmd_buffer->dynamic_state_stream,
-      .batch                = &cmd_buffer->generation.batch,
+      /* Do the initial setup in the main batch, so potential BT pool reallocations
+       * happen there.
+       */
+      .batch                = &cmd_buffer->batch,
       .kernel               = gen_kernel,
    };
 
    genX(emit_simple_shader_init)(state);
+
+   anv_batch_emit(&cmd_buffer->batch, GENX(MI_BATCH_BUFFER_START), bbs) {
+      bbs.AddressSpaceIndicator = ASI_PPGTT;
+      bbs.BatchBufferStartAddress =
+         anv_batch_current_address(&cmd_buffer->generation.batch);
+   }
+
+   cmd_buffer->generation.return_addr = anv_batch_current_address(&cmd_buffer->batch);
+
+#if GFX_VER >= 12
+   anv_batch_emit(&cmd_buffer->batch, GENX(MI_ARB_CHECK), arb) {
+      arb.PreParserDisableMask = true;
+      arb.PreParserDisable = false;
+   }
+#endif
+
+   trace_intel_end_generate_draws(&cmd_buffer->trace);
+
+   /* Now update the generation batch location to the generation batch, */
+   state->batch = &cmd_buffer->generation.batch;
 }
 
 static struct anv_address
