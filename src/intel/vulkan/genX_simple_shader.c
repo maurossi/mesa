@@ -841,17 +841,18 @@ genX(emit_simple_shader_dispatch)(struct anv_simple_shader *state,
          anv_batch_emit(batch, GENX(MEDIA_STATE_FLUSH), msf);
 #endif
       }
-   }
 
-   if (state->cmd_buffer) {
-      genX(cmd_buffer_post_dispatch_wa)(state->cmd_buffer);
-   } else {
-      /* TODO: switch to use INTEL_NEEDS_WA_14025112257 */
-      if (device->info->ver >= 20 &&
-          batch->engine_class == INTEL_ENGINE_CLASS_COMPUTE) {
-         genX(batch_emit_pipe_control)(batch, devinfo, GPGPU,
-                                       ANV_PIPE_STATE_CACHE_INVALIDATE_BIT,
-                                       "Wa_14025112257");
+      if (state->cmd_buffer) {
+         genX(cmd_buffer_post_dispatch_wa)(state->cmd_buffer);
+      } else {
+#if INTEL_NEEDS_WA_14025112257
+         if (device->info->ver >= 20 &&
+             batch->engine_class == INTEL_ENGINE_CLASS_COMPUTE) {
+            genX(batch_emit_pipe_control)(batch, devinfo, GPGPU,
+                                          ANV_PIPE_STATE_CACHE_INVALIDATE_BIT,
+                                          "Wa_14025112257");
+         }
+#endif
       }
    }
 }
