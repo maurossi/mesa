@@ -24,6 +24,7 @@ from . import gallium
 from .debug import dump_compiled_graph
 from .exir_to_gallium import exir_to_gallium, get_ml_device
 from .fold_qdq_with_annotated_qparams_pass import FoldAndAnnotateQParamsPass
+from .fuse_constant_ops_pass import ComputeConstantOpsAOTPass, FuseConstantArgsPass
 from .insert_dim_order_copies_pass import InsertDimOrderCopiesPass
 
 
@@ -129,6 +130,8 @@ class TorxBackend(BackendDetails):
             RemoveCloneOpsTransform(preserve_input_output_copies=True),
             InsertDimOrderCopiesPass(),
             FoldAndAnnotateQParamsPass(edge_program),
+            ComputeConstantOpsAOTPass(edge_program),
+            FuseConstantArgsPass(edge_program),
         ])(edge_program.graph_module)
         graph_module = result.graph_module
 
@@ -136,6 +139,10 @@ class TorxBackend(BackendDetails):
         assert not any(n.op == "call_function" and n.target == exir_ops.edge.dim_order_ops._clone_dim_order.default
                        for n in graph_module.graph.nodes)
 
+        # FuseConstantArgsPass adds and removes constants in the program, so
+        # their names and data are read from it again.
+        inputs_name_map = _build_inputs_name_map(edge_program)
+        data_sources = {**edge_program.state_dict, **edge_program.constants}
         # Re-attach torx_data to the new graph_module's placeholders, because
         # ExportPass creates a fresh graph module that only migrates meta["val"].
         _attach_torx_data(graph_module, inputs_name_map, data_sources)

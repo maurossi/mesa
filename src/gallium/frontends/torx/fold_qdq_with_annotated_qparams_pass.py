@@ -67,6 +67,57 @@ class QuantArgs(NamedTuple):
     axis: int = 0
     per_channel: bool = False
 
+    def quantize_value(self, x: torch.Tensor | float) -> torch.Tensor:
+        """Quantizes the input tensor or value to a quantized tensor.
+
+        If the input is not a tensor, it is converted to a tensor first. If
+        self.per_channel is True, the quantization is done per channel,
+        otherwise it is done per tensor.
+
+        """
+        if not isinstance(x, torch.Tensor):
+            x = torch.Tensor([x])
+        x = x.to(torch.float32)
+        if self.per_channel:
+            q_op = QUANT_PER_CHANNEL_OP
+            args = (
+                x,
+                torch.tensor(self.scale),
+                torch.tensor(self.zp),
+                self.axis,
+                self.qmin,
+                self.qmax,
+                self.dtype,
+            )
+        else:
+            q_op = QUANT_PER_TENSOR_OP
+            args = (x, self.scale, self.zp, self.qmin, self.qmax, self.dtype)  # type: ignore[assignment]
+        return q_op(*args)
+
+    def dequantize_value(self, qx: torch.Tensor) -> torch.Tensor:
+        """Dequantizes the input tensor or value to a dequantized tensor  If the
+        input is not a tensor, it is converted to a tensor first.
+
+        If self.per_channel is True, the dequantization is done per channel,
+        otherwise it is done per tensor.
+
+        """
+        if self.per_channel:
+            dq_op = DEQUANT_PER_CHANNEL_OP
+            args = (
+                qx,
+                torch.tensor(self.scale),
+                torch.tensor(self.zp),
+                self.axis,
+                self.qmin,
+                self.qmax,
+                self.dtype,
+            )
+        else:
+            dq_op = DEQUANT_PER_TENSOR_OP
+            args = (qx, self.scale, self.zp, self.qmin, self.qmax, self.dtype)  # type: ignore[assignment]
+        return dq_op(*args)
+
     @classmethod
     def from_operator(cls, op, args):
         if op in PER_TENSOR_QDQ_OPS:

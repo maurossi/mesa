@@ -6,6 +6,7 @@ torx_py_sources = files(
   'dim_order_pass.py',
   'exir_to_gallium.py',
   'fold_qdq_with_annotated_qparams_pass.py',
+  'fuse_constant_ops_pass.py',
   'gallium.py',
   'insert_dim_order_copies_pass.py',
   'partitioner.py',
