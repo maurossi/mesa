@@ -982,6 +982,16 @@ cmd_buffer_flush_gfx_state(struct anv_cmd_buffer *cmd_buffer)
       cmd_buffer->state.gfx.vb_emitted |= vb_emit;
    }
 
+#if GFX_VER == 9
+   if (cmd_buffer->state.gfx.dirty & ANV_CMD_DIRTY_INDEX_BUFFER) {
+      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(
+         cmd_buffer, -1,
+         anv_address_from_u64(cmd_buffer->device->info,
+                              cmd_buffer->state.gfx.index_addr),
+         cmd_buffer->state.gfx.index_size);
+   }
+#endif
+
    /* If the current shaders are writing XFB outputs, make sure the output
     * buffers are initialized.
     */
