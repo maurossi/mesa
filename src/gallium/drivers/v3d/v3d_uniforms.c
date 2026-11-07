@@ -40,6 +40,9 @@ get_texrect_scale(struct v3d_texture_stateobj *texstate,
         struct pipe_sampler_view *texture = texstate->textures[data];
         uint32_t dim;
 
+        if (!texture)
+                return fui(1.0f);
+
         if (contents == QUNIFORM_TEXRECT_SCALE_X)
                 dim = texture->texture->width0;
         else
@@ -54,6 +57,13 @@ get_texture_size(struct v3d_texture_stateobj *texstate,
                  uint32_t data)
 {
         struct pipe_sampler_view *texture = texstate->textures[data];
+
+        /* Accesses with a dynamic index also have code for the units the
+         * index doesn't reach, which may have nothing bound.
+         */
+        if (!texture)
+                return 0;
+
         switch (contents) {
         case QUNIFORM_TEXTURE_WIDTH:
                 if (texture->target == PIPE_BUFFER) {
@@ -93,6 +103,12 @@ get_image_size(struct v3d_shaderimg_stateobj *shaderimg,
                uint32_t data)
 {
         struct v3d_image_view *image = &shaderimg->si[data];
+
+        /* Units only reached by the unused cases of a dynamically indexed
+         * access may have nothing bound.
+         */
+        if (!image->base.resource)
+                return 0;
 
         switch (contents) {
         case QUNIFORM_IMAGE_WIDTH:
@@ -173,6 +189,14 @@ write_image_tmu_p0(struct v3d_job *job,
         struct v3d_image_view *iview = &img->si[unit];
         struct v3d_resource *rsc = v3d_resource(iview->base.resource);
 
+        /* Units only reached by the unused cases of a dynamically indexed
+         * access may have nothing bound.
+         */
+        if (!rsc) {
+                cl_aligned_u32(uniforms, p0);
+                return;
+        }
+
         cl_aligned_reloc(&job->indirect, uniforms,
                          v3d_resource(iview->tex_state)->bo,
                          iview->tex_state_offset | p0);
@@ -193,14 +217,20 @@ write_tmu_p1(struct v3d_job *job,
         struct v3d_sampler_view *sview = v3d_sampler_view(psview);
         int variant = 0;
 
+        /* Units only reached by the unused cases of a dynamically indexed
+         * access may have nothing bound.
+         */
+        if (!psview || !psampler) {
+                cl_aligned_u32(uniforms, v3d_unit_data_get_offset(data));
+                return;
+        }
+
         /* If we are being asked by the compiler to write parameter 1, then we
          * need that. So if we are at this point, we should expect to have a
          * sampler and psampler. As an additional assert, we can check that we
          * are not on a texel buffer case, as these don't have a sampler.
          */
         assert(psview->target != PIPE_BUFFER);
-        assert(sampler);
-        assert(psampler);
 
         if (sampler->border_color_variants)
                 variant = sview->sampler_variant;
@@ -323,6 +353,16 @@ v3d_write_uniforms(struct v3d_context *v3d, struct v3d_job *job,
                          * in which case we want to upload a shadow copy to
                          * the GPU.
                         */
+                        if (!cb->cb[unit].buffer && unit > 0 &&
+                            !cb->cb[unit].user_buffer) {
+                                /* Buffers only reached by the unused cases
+                                 * of a dynamically indexed access may not
+                                 * be bound. Only unit > 0 is relevant, since
+                                 * unit 0 is for gallium uniforms.
+                                 */
+                                cl_aligned_u32(&uniforms, 0);
+                                break;
+                        }
                         if (!cb->cb[unit].buffer) {
                                 u_upload_data_ref(v3d->uploader, 0,
                                               cb->cb[unit].buffer_size, 16,
@@ -353,6 +393,14 @@ v3d_write_uniforms(struct v3d_context *v3d, struct v3d_job *job,
                         struct pipe_shader_buffer *sb =
                                 &v3d->ssbo[stage].sb[data];
 
+                        /* Buffers only reached by the unused cases of a
+                         * dynamically indexed access may not be bound.
+                         */
+                        if (!sb->buffer) {
+                                cl_aligned_u32(&uniforms, 0);
+                                break;
+                        }
+
                         cl_aligned_reloc(&job->indirect, &uniforms,
                                          v3d_resource(sb->buffer)->bo,
                                          sb->buffer_offset);
@@ -366,7 +414,8 @@ v3d_write_uniforms(struct v3d_context *v3d, struct v3d_job *job,
 
                 case QUNIFORM_TEXTURE_FIRST_LEVEL:
                         cl_aligned_f(&uniforms,
-                                     texstate->textures[data]->u.tex.first_level);
+                                     texstate->textures[data] ?
+                                     texstate->textures[data]->u.tex.first_level : 0);
                         break;
 
                 case QUNIFORM_SPILL_OFFSET:
