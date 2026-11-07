@@ -1358,7 +1358,9 @@ cmd_buffer_post_draw_wa(struct anv_cmd_buffer *cmd_buffer,
                       cmd_buffer->state.gfx.dyn_state.vft.PrimitiveTopologyType,
                       vertex_count);
 
+#if GFX_VER == 9
    update_dirty_vbs_for_gfx8_vb_flush(cmd_buffer, access_type);
+#endif
 
    genX(emit_breakpoint)(&cmd_buffer->batch, cmd_buffer->device, false);
 
@@ -2021,7 +2023,7 @@ emit_indirect_draws(struct anv_cmd_buffer *cmd_buffer,
    for (uint32_t i = 0; i < draw_count; i++) {
       struct anv_address draw = anv_address_add(indirect_data_addr, offset);
 
-#if GFX_VER < 11
+#if GFX_VER == 9
       /* TODO: We need to stomp base vertex to 0 somehow */
 
       /* With sequential draws, we're dealing with the VkDrawIndirectCommand
@@ -2039,12 +2041,12 @@ emit_indirect_draws(struct anv_cmd_buffer *cmd_buffer,
       }
       if (info->vs.uses_drawid)
          emit_draw_index(cmd_buffer, i);
-#endif
 
       /* Emitting draw index or vertex index BOs may result in needing
        * additional VF cache flushes.
        */
       genX(cmd_buffer_apply_pipe_flushes)(cmd_buffer);
+#endif
 
       load_indirect_parameters(cmd_buffer, draw, indexed, i);
 

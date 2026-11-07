@@ -101,11 +101,11 @@ emit_draw_index(struct anv_cmd_buffer *cmd_buffer, uint32_t draw_index)
 }
 #endif /* GFX_VER <= 11 */
 
+#if GFX_VER == 9
 static void
 update_dirty_vbs_for_gfx8_vb_flush(struct anv_cmd_buffer *cmd_buffer,
                                    uint32_t access_type)
 {
-#if GFX_VER == 9
    const struct vk_dynamic_graphics_state *dyn =
       &cmd_buffer->vk.dynamic_graphics_state;
    const struct anv_cmd_graphics_state *gfx = &cmd_buffer->state.gfx;
@@ -123,10 +123,8 @@ update_dirty_vbs_for_gfx8_vb_flush(struct anv_cmd_buffer *cmd_buffer,
    genX(cmd_buffer_update_dirty_vbs_for_gfx8_vb_flush)(cmd_buffer,
                                                        access_type,
                                                        vb_used);
-#endif
 }
 
-#if GFX_VER < 11
 ALWAYS_INLINE static void
 cmd_buffer_emit_vertex_constants_and_flush(struct anv_cmd_buffer *cmd_buffer,
                                            const struct intel_shader_info *info,
