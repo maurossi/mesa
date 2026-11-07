@@ -4478,7 +4478,7 @@ anv_gfx8_9_vb_cache_range_needs_workaround(const struct intel_device_info *devin
                                            struct anv_vb_cache_range *bound,
                                            struct anv_vb_cache_range *dirty,
                                            struct anv_address vb_address,
-                                           uint32_t vb_size)
+                                           uint64_t vb_size)
 {
    if (vb_size == 0) {
       bound->start = 0;

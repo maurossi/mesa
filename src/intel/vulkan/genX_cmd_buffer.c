@@ -6139,7 +6139,7 @@ void
 genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(struct anv_cmd_buffer *cmd_buffer,
                                                int vb_index,
                                                struct anv_address vb_address,
-                                               uint32_t vb_size)
+                                               uint64_t vb_size)
 {
    if (GFX_VER > 9)
       return;

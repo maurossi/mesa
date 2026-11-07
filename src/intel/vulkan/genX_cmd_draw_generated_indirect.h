@@ -337,7 +337,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inplace)(struct anv_cmd_buffer *cm
        */
       genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_SVGS_VB_INDEX,
                                                      indirect_data_addr,
-                                                     indirect_data_stride * max_draw_count);
+                                                     (uint64_t) indirect_data_stride * max_draw_count);
    }
 
    if (info->vs.uses_drawid) {
@@ -522,7 +522,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
        */
       genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_SVGS_VB_INDEX,
                                                      indirect_data_addr,
-                                                     indirect_data_stride * max_draw_count);
+                                                     (uint64_t) indirect_data_stride * max_draw_count);
    }
 
    if (info->vs.uses_drawid) {
