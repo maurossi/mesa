@@ -3765,6 +3765,12 @@ agx_compile_shader_nir(nir_shader *nir, struct agx_shader_key *key,
       }
    }
 
+   /* The dynarray grows geometrically, so the capacity can be nearly twice the
+    * binary. The binary is kept around for the lifetime of the shader (for
+    * linking and for the pipeline cache), do not hold on to the slack.
+    */
+   util_dynarray_trim(&binary);
+
    out->binary = binary.data;
    info->binary_size = binary.size;
 }
