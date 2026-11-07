@@ -506,9 +506,9 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
    genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(
       cmd_buffer, 0,
       (struct anv_address) {
-         .bo = cmd_buffer->generation.ring_bo,
+         .offset = anv_physical_device_get_dynamic_state_pool_va(device->physical)->addr,
       },
-      cmd_buffer->generation.ring_bo->size);
+      anv_physical_device_get_dynamic_state_pool_va(device->physical)->size);
 
    const struct anv_cmd_graphics_state *gfx = &cmd_buffer->state.gfx;
    assert(gfx->shaders[MESA_SHADER_VERTEX] != NULL);
