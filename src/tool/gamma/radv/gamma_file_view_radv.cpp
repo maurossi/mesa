@@ -194,8 +194,8 @@ gamma_file_view_radv::load(FILE *file, const gamma_header *header)
       dispatch_views.push_back(dispatch_view);
    }
 
-   uint64_t data_size =
-      ray_history_data_size - sizeof(radv_gamma_ray_history_header) - sizeof(radv_gamma_dispatch_info) * dispatch_count;
+   uint64_t data_size = ray_history_data_size - sizeof(radv_gamma_ray_history_header) -
+                        sizeof(radv_gamma_dispatch_info) * dispatch_count - sizeof(radv_ray_history_header);
 
    uint64_t offset_count = 0;
    for (uint32_t offset = 0; offset < data_size;) {
@@ -204,8 +204,10 @@ gamma_file_view_radv::load(FILE *file, const gamma_header *header)
           header->token_type != radv_packed_token_accel_struct)
          continue;
 
-      if (header->token_type == radv_packed_token_trace_ray)
+      if (header->token_type == radv_packed_token_trace_ray) {
+         assert(!ray_history_parser.wave_id_map[header->wave_identifier]);
          ray_history_parser.wave_id_map[header->wave_identifier] = header;
+      }
 
       uint64_t exec_mask = radv_ray_history_token_get_exec_mask(header);
       offset_count += util_bitcount64(exec_mask);
