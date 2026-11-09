@@ -590,6 +590,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
                              VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
 #if GFX_VER == 9
                              ANV_PIPE_VF_CACHE_INVALIDATE_BIT |
+                             ANV_PIPE_RENDER_TARGET_CACHE_FLUSH_BIT |
 #endif
                              ANV_PIPE_DATA_CACHE_FLUSH_BIT |
                              ANV_PIPE_CS_STALL_BIT,
@@ -642,6 +643,9 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
                                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
                                 ANV_PIPE_STALL_AT_SCOREBOARD_BIT |
+#if GFX_VER == 9
+                                ANV_PIPE_RENDER_TARGET_CACHE_FLUSH_BIT |
+#endif
                                 ANV_PIPE_CS_STALL_BIT,
                                 "after generated draws batch");
       genX(cmd_buffer_apply_pipe_flushes)(cmd_buffer);
