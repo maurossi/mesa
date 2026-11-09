@@ -533,14 +533,14 @@ anv_device_get_internal_shader(struct anv_device *device,
                          /* 1 load +
                           * 4 stores +
                           * 2 * (2 loads + 2 stores) +
-                          * 3 stores
+                          * 13 stores
                           */
-                         16 :
+                         26 :
                          /* 1 load +
                           * 2 * (2 loads + 3 stores) +
-                          * 3 stores
+                          * 9 stores
                           */
-                         14) +
+                         20) +
          /* 3 loads + 3 stores */
          (intel_needs_workaround(device->info, 16011107343) ? 6 : 0) +
          /* 3 loads + 3 stores */

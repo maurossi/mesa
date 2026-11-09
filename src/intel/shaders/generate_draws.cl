@@ -6,20 +6,32 @@
 #include "dev/intel_wa.h"
 
 static void end_generated_draws(global void *dst_ptr,
+                                global void *draw_id_base,
                                 uint32_t item_idx,
                                 uint32_t draw_id, uint32_t draw_count,
                                 uint32_t ring_count, uint32_t max_draw_count,
                                 uint32_t flags, uint32_t _3dprim_size_B,
-                                uint64_t gen_addr, uint64_t end_addr)
+                                uint32_t mocs, uint64_t gen_addr,
+                                uint64_t end_addr)
 {
    bool indirect_count = (flags & ANV_GENERATED_FLAG_COUNT) != 0;
    bool ring_mode = (flags & ANV_GENERATED_FLAG_RING_MODE) != 0;
+   bool is_indexed = (flags & ANV_GENERATED_FLAG_INDEXED) != 0;
+   bool is_predicated = (flags & ANV_GENERATED_FLAG_PREDICATED) != 0;
+   bool uses_tbimr = (flags & ANV_GENERATED_FLAG_TBIMR) != 0;
+   bool uses_base = (flags & ANV_GENERATED_FLAG_BASE) != 0;
+   bool uses_drawid = (flags & ANV_GENERATED_FLAG_DRAWID) != 0;
    /* We can have an indirect draw count = 0. */
    uint32_t last_draw_id = draw_count == 0 ? 0 : (min(draw_count, max_draw_count) - 1);
    global void *jump_dst = draw_count == 0 ? dst_ptr : (dst_ptr + _3dprim_size_B);
 
    if (ring_mode) {
       if (draw_id == last_draw_id) {
+         if (draw_count == 0) {
+            genX(write_empty_draw)(dst_ptr, draw_id_base, is_indexed, is_predicated,
+                                   uses_tbimr, uses_base, uses_drawid, mocs);
+            jump_dst += _3dprim_size_B;
+         }
          /* Exit the ring buffer to the next user commands */
          genX(write_MI_BATCH_BUFFER_START)(jump_dst, end_addr);
       } else if (item_idx == (ring_count - 1)) {
@@ -28,8 +40,15 @@ static void end_generated_draws(global void *dst_ptr,
       }
    } else {
       if (draw_id == last_draw_id && draw_count < max_draw_count) {
-         /* Skip forward to the end of the generated draws */
-         genX(write_MI_BATCH_BUFFER_START)(jump_dst, end_addr);
+         if (draw_count == 0 && max_draw_count > 1) {
+            genX(write_empty_draw)(dst_ptr, draw_id_base, is_indexed, is_predicated,
+                                   uses_tbimr, uses_base, uses_drawid, mocs);
+            jump_dst += _3dprim_size_B;
+         }
+         if (max_draw_count > 1) {
+            /* Skip forward to the end of the generated draws */
+            genX(write_MI_BATCH_BUFFER_START)(jump_dst, end_addr);
+         }
       }
    }
 }
@@ -92,8 +111,9 @@ genX(libanv_write_draw)(global void *dst_base,
                        mocs);
    }
 
-   end_generated_draws(dst_ptr, item_idx, draw_id, draw_count,
+   end_generated_draws(dst_ptr, draw_id_ptr,
+                       item_idx, draw_id, draw_count,
                        ring_count, max_draw_count,
-                       flags, _3dprim_size_B,
+                       flags, _3dprim_size_B, mocs,
                        gen_addr, end_addr);
 }

@@ -137,6 +137,14 @@ void genX(write_draw)(global uint32_t *dst_ptr,
                       bool uses_draw_id,
                       uint32_t mocs);
 
+void genX(write_empty_draw)(global uint32_t *dst_ptr,
+                            global uint32_t *draw_id_ptr,
+                            bool is_indexed,
+                            bool is_predicated,
+                            bool uses_tbimr,
+                            bool uses_base,
+                            bool uses_drawid,
+                            uint32_t mocs);
 
 void genX(copy_data)(global void *dst_ptr,
                      global void *src_ptr,

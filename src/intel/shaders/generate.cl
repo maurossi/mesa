@@ -247,6 +247,43 @@ void genX(write_draw)(global uint32_t *dst_ptr,
 #endif
 }
 
+void genX(write_empty_draw)(global uint32_t *dst_ptr,
+                            global uint32_t *draw_id_ptr,
+                            bool is_indexed,
+                            bool is_predicated,
+                            bool uses_tbimr,
+                            bool uses_base,
+                            bool uses_drawid,
+                            uint32_t mocs)
+{
+#if GFX_VER <= 9
+   if (uses_base || uses_drawid) {
+      uint32_t vertex_buffer_count =
+         (uses_base ? 1 : 0) + (uses_drawid ? 1 : 0);
+      genX(write_3DSTATE_VERTEX_BUFFERS)(dst_ptr, vertex_buffer_count);
+      dst_ptr += 1; /* GENX(3DSTATE_VERTEX_BUFFERS_length); */
+      if (uses_base) {
+         genX(write_VERTEX_BUFFER_STATE)(dst_ptr, mocs, 31, (uint64_t)draw_id_ptr, 8, 0);
+         dst_ptr += GENX(VERTEX_BUFFER_STATE_length);
+      }
+      if (uses_drawid) {
+         genX(write_VERTEX_BUFFER_STATE)(dst_ptr, mocs, 32,
+                                         (uint64_t)draw_id_ptr, 4, 0);
+         dst_ptr += GENX(VERTEX_BUFFER_STATE_length);
+      }
+   }
+
+   genX(write_3DPRIMITIVE)(dst_ptr, is_predicated, is_indexed, uses_tbimr,
+                           0, 0, 0, 0, 0);
+#else
+   genX(write_3DPRIMITIVE_EXTENDED)(dst_ptr,
+                                    is_predicated,
+                                    is_indexed,
+                                    uses_tbimr,
+                                    0, 0, 0, 0, 0, 0, 0, 0);
+#endif
+}
+
 #if GFX_VERx10 >= 125
 void genX(write_3DMESH_3D)(global uint32_t *dst_ptr,
                            global void *indirect_ptr,
