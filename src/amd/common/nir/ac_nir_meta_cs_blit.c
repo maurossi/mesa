@@ -599,7 +599,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
    /* Extract user data. */
    nir_def *user_data = nir_load_user_data_amd(&b);
    nir_def *start_x = NULL, *start_y = NULL, *start_z = NULL, *clear_value = NULL;
-   nir_def *log_block_x = NULL, *log_block_y = NULL, *log_block_z = NULL;
+   nir_def *log_wg_dim_x = NULL, *log_wg_dim_y = NULL, *log_wg_dim_z = NULL;
    nir_def *dst_x = NULL, *dst_y = NULL, *dst_z = NULL;
    nir_def *src_x = NULL, *src_y = NULL, *src_z = NULL;
    nir_def *dst_dword_stride = NULL, *src_dword_stride = NULL;
@@ -612,14 +612,14 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       start_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 24, 6);
       num++;
       dst_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 0, 18);
-      log_block_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
-      log_block_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
+      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
+      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
       num++;
       src_y = nir_u2u32(&b, nir_unpack_32_2x16_split_x(&b, nir_channel(&b, user_data, num)));
       dst_y = nir_u2u32(&b, nir_unpack_32_2x16_split_y(&b, nir_channel(&b, user_data, num)));
       num++;
 
-      log_block_z = zero;
+      log_wg_dim_z = zero;
       start_z = zero;
       dst_z = zero;
       src_z = zero;
@@ -637,9 +637,9 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       start_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 0, 6);
       start_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 6, 6);
       start_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 12, 6);
-      log_block_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
-      log_block_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
-      log_block_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 24, 3);
+      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
+      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
+      log_wg_dim_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 24, 3);
       num++;
       dst_x = nir_u2uN(&b, nir_unpack_32_2x16_split_x(&b, nir_channel(&b, user_data, num)),
                        coord_bit_size);
@@ -690,8 +690,8 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
    assert(num == b.shader->info.cs.user_data_components_amd);
 
    /* Let's work with 0-based src and dst coordinates (thread IDs) first. */
-   nir_def *log_workgroup_size = nir_vec3(&b, log_block_x, log_block_y, log_block_z);
-   nir_def *dispatch_xyz = nir_iadd_nuw(&b, nir_ishl(&b, nir_load_workgroup_id(&b), log_workgroup_size),
+   nir_def *log_wg_dim = nir_vec3(&b, log_wg_dim_x, log_wg_dim_y, log_wg_dim_z);
+   nir_def *dispatch_xyz = nir_iadd_nuw(&b, nir_ishl(&b, nir_load_workgroup_id(&b), log_wg_dim),
                                         nir_load_local_invocation_id(&b));
    dispatch_xyz = nir_u2uN(&b, nir_trim_vector(&b, dispatch_xyz, key->wg_dim), coord_bit_size);
    dispatch_xyz = nir_pad_vector_imm_int(&b, dispatch_xyz, 0, 3);
@@ -1925,9 +1925,9 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    start_z %= wave_dim.z;
 
    /* Set the shader key and the dispatch info. */
-   unsigned log_block_x = util_logbase2(wave_dim.x);
-   unsigned log_block_y = util_logbase2(wave_dim.y);
-   unsigned log_block_z = util_logbase2(wave_dim.z);
+   unsigned log_wg_dim_x = util_logbase2(wave_dim.x);
+   unsigned log_wg_dim_y = util_logbase2(wave_dim.y);
+   unsigned log_wg_dim_z = util_logbase2(wave_dim.z);
 
    unsigned index = out->num_dispatches++;
    assert(index < ARRAY_SIZE(out->dispatches));
@@ -2035,7 +2035,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    assert(util_is_uint16(blit->dst.box.y));
    assert(util_is_uint16(blit->dst.box.z));
    assert(start_x <= 63 && start_y <= 63 && start_z <= 63);
-   assert(log_block_x <= 7 && log_block_y <= 7 && log_block_z <= 7);
+   assert(log_wg_dim_x <= 7 && log_wg_dim_y <= 7 && log_wg_dim_z <= 7);
    assert(key.dst_has_z || !blit->dst.box.z);
    assert(key.src_has_z || !blit->src.box.z);
 
@@ -2052,14 +2052,14 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       assert(!(dst_dword_stride & ~0x3ffff));
       assert(!(src_dword_stride & ~0x3ffff));
       assert(start_z == 0);
-      assert(log_block_z == 0);
+      assert(log_wg_dim_z == 0);
       assert(blit->dst.box.z == 0);
       assert(blit->src.box.z == 0);
 
       dispatch->user_data[num++] = (dst_dword_stride & 0x3ffff) |
                                    ((start_x & 0x3f) << 18) | ((start_y & 0x3f) << 24);
       dispatch->user_data[num++] = (blit->dst.box.x & 0x3ffff) |
-                                   ((log_block_x & 0x7) << 18) | ((log_block_y & 0x7) << 21);
+                                   ((log_wg_dim_x & 0x7) << 18) | ((log_wg_dim_y & 0x7) << 21);
       dispatch->user_data[num++] = (blit->src.box.y & 0xffff) | (((uint32_t)blit->dst.box.y & 0xffff) << 16);
 
       if (!d.is_clear) {
@@ -2071,8 +2071,8 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    } else {
       dispatch->user_data[num++] = (start_x & 0x3f) | ((start_y & 0x3f) << 6) | ((start_z & 0x3f) << 12) |
-                                   ((log_block_x & 0x7) << 18) | ((log_block_y & 0x7) << 21) |
-                                   ((log_block_z & 0x7) << 24);
+                                   ((log_wg_dim_x & 0x7) << 18) | ((log_wg_dim_y & 0x7) << 21) |
+                                   ((log_wg_dim_z & 0x7) << 24);
       dispatch->user_data[num++] = (blit->dst.box.x & 0xffff) | ((uint32_t)(blit->dst.box.y & 0xffff) << 16);
 
       if (key.dst_has_z || key.src_has_z)
