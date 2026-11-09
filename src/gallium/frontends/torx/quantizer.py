@@ -34,6 +34,7 @@ from .exir_to_gallium import (
     is_2x_resize,
     keeps_last_axis_innermost,
     multiplies_rank_4_batches,
+    slices_with_unit_step,
 )
 
 Q_ANNOTATION_KEY = "quantization_annotation"
@@ -52,6 +53,8 @@ def _shares_input_quantization(node: fx.Node) -> bool:
         return output.dim() == 4
     if target == torch.ops.aten.avg_pool2d.default:
         return output.dim() == 4 and averages_without_padding(node)
+    if target == torch.ops.aten.slice.Tensor:
+        return slices_with_unit_step(node)
     if target in (torch.ops.aten.view.default,
                   torch.ops.aten.flatten.using_ints):
         return merges_spatial_dims(node)
@@ -312,6 +315,10 @@ class TorxQuantizer(Quantizer):
                                      torch.ops.aten.permute.default,
                                      torch.ops.aten.transpose.int,
                                      torch.ops.aten.repeat.default):
+                    if _shares_input_quantization(node):
+                        self._annotate_shared_io(node, [node.args[0]])
+
+                elif node.target == torch.ops.aten.slice.Tensor:
                     if _shares_input_quantization(node):
                         self._annotate_shared_io(node, [node.args[0]])
 

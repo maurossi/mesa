@@ -39,6 +39,7 @@ supported_ops = {
     exir_ops.edge.dim_order_ops._to_dim_order_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.max_pool2d_with_indices.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
     exir_ops.edge.aten.avg_pool2d.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
+    exir_ops.edge.aten.slice_copy.Tensor: gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -505,6 +506,25 @@ def reshapes_logical_order(node: torch.fx.Node) -> bool:
             stores_logical_order(node))
 
 
+def slice_step(node: torch.fx.Node) -> int:
+    return node.args[4] if len(node.args) > 4 else 1
+
+
+def slices_with_unit_step(node: torch.fx.Node) -> bool:
+    output = node.meta.get('val')
+    return (isinstance(output, torch.Tensor) and output.dim() in (3, 4) and
+            slice_step(node) == 1)
+
+
+def slice_start(node: torch.fx.Node) -> int:
+    dim = node.args[1] if len(node.args) > 1 else 0
+    extent = node.args[0].meta['val'].shape[dim]
+    start = node.args[2] if len(node.args) > 2 and node.args[2] is not None else 0
+    if start < 0:
+        start += extent
+    return min(max(start, 0), extent)
+
+
 def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
     if reads_logical_order(node):
@@ -526,6 +546,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
         return (rank,) if fits_four_dims(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE:
+        return (rank,) if slices_with_unit_step(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         return ((4,) if multiplies_rank_4_batches(node) and
                 places_batches_on_height(node) else None)
@@ -661,6 +683,31 @@ def fill_pooling(node: torch.fx.Node, output_node: torch.fx.Node,
     poperation.pooling.padding_right = max(
         0, (output_shape[3] - 1) * stride[1] - padding[1] + kernel[1] - input_shape[3]
     )
+
+
+def fill_strided_slice(node: torch.fx.Node,
+                       poperation: gallium.pipe_ml_operation,
+                       graph: GalliumGraph):
+    rank = node.meta['val'].dim()
+    dim = (node.args[1] if len(node.args) > 1 else 0) % rank
+    output = poperation.output_tensors[0].contents
+
+    begin = [0] * 4
+    begin[4 - rank + dim_order(node).index(dim)] = slice_start(node)
+    poperation.slice.begin[:] = begin
+    poperation.slice.end[:] = [b + d for b, d in zip(begin, output.dims)]
+    poperation.slice.strides[:] = [1] * 4
+
+    begin_tensor = torch.tensor(begin, dtype=torch.int32)
+    begin_ptensor = gallium.pipe_tensor()
+    fill_tensor(begin_tensor, begin_ptensor, graph, is_constant=True,
+                dim_order=(0,))
+    _set_tensor_data(graph, begin_ptensor, begin_tensor)
+
+    input_tensors = (ctypes.POINTER(gallium.pipe_tensor) * 2)(
+        poperation.input_tensors[0], ctypes.pointer(begin_ptensor))
+    poperation.input_count = 2
+    poperation.input_tensors = input_tensors
 
 
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
@@ -809,6 +856,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         operation.batch_matmul.adj_x = False
         operation.batch_matmul.adj_y = False
+
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE:
+        fill_strided_slice(node, operation, graph)
 
     return operation
 
