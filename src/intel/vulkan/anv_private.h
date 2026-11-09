@@ -5695,6 +5695,14 @@ anv_cmd_graphic_state_update_has_uint_rt(struct anv_cmd_graphics_state *state)
 }
 
 static inline const struct intel_shader_info *
+get_gfx_vs_info(const struct anv_cmd_graphics_state *gfx)
+{
+   if (anv_gfx_has_stage(gfx, MESA_SHADER_VERTEX))
+      return &gfx->shaders[MESA_SHADER_VERTEX]->bin->info;
+   return NULL;
+}
+
+static inline const struct intel_shader_info *
 get_gfx_fs_info(const struct anv_cmd_graphics_state *gfx)
 {
    if (anv_gfx_has_stage(gfx, MESA_SHADER_FRAGMENT))

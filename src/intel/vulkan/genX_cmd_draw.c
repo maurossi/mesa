@@ -1838,14 +1838,10 @@ void genX(CmdDrawIndirectByteCount2EXT)(
    genX(flush_pipeline_select_3d)(cmd_buffer);
 
 #if GFX_VER < 11
-   assert(gfx->shaders[MESA_SHADER_VERTEX] != NULL);
-   const struct intel_shader_info *info =
-      &gfx->shaders[MESA_SHADER_VERTEX]->bin->info;
-   if (info->vs.uses_firstvertex ||
-       info->vs.uses_baseinstance)
-      emit_base_vertex_instance(cmd_buffer, firstVertex, firstInstance);
-   if (info->vs.uses_drawid)
-      emit_draw_index(cmd_buffer, 0);
+   cmd_buffer_emit_vertex_constants_and_flush(cmd_buffer,
+                                              get_gfx_vs_info(gfx),
+                                              firstVertex, firstInstance, 0,
+                                              false /* force_flush */);
 #endif
 
    cmd_buffer_flush_gfx(cmd_buffer);
