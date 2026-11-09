@@ -13,7 +13,9 @@ from typing import Final, NamedTuple, cast
 import torch
 import executorch
 from executorch.backends.transforms.utils import get_param_tensor, is_param_node
-from executorch.exir.pass_base import ExportPass, PassResult
+from executorch.exir.pass_base import PassResult
+
+from .torx_pass import TorxPass
 
 qd = executorch.exir.dialects._ops.ops.edge.quantized_decomposed
 
@@ -123,7 +125,7 @@ class QuantArgs(NamedTuple):
             )
         return self.zp
 
-class FoldAndAnnotateQParamsPass(ExportPass):
+class FoldAndAnnotateQParamsPass(TorxPass):
     """
     A pass that walks the graph and removes any DQ and Q nodes before and after the target
      node.

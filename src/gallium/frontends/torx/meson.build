@@ -10,6 +10,7 @@ torx_py_sources = files(
   'insert_dim_order_copies_pass.py',
   'partitioner.py',
   'quantizer.py',
+  'torx_pass.py',
 )
 
 py.install_sources(
