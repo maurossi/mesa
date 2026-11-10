@@ -26,7 +26,7 @@
  * - image_load is used for non-scaled blits and scaled point-sampled blits instead of
  *   image_sample_lz, and clamp_to_edge is emulated by the shader. Only scaled blits with linear
  *   filtering use image_sample_lz.
- * - The workgroup size is always 64 running as wave64.
+ * - The workgroup size is between 1 and 4 waves running as wave64 to get optimal wave launch rate.
  * - Waves usually store one or multiple 256B blocks. Individual lanes can store more than 1 pixel
  *   in certain configurations.
  * - Each 256B block intersecting the destination area is usually owned by only 1 wave. (there are
@@ -38,13 +38,24 @@
  *   the 256B block's top-left corner. That greatly benefits overall throughput since the 256B
  *   blocks that don't intersect the unaligned boundary of the destination area stay on the fast
  *   path throughout the memory system.
- * - The dispatch logic first selects the number of bytes each lane should store ("bytes_per_lane").
- *   If that's more than 1 pixel per lane, the dimensions of the tiny tile ("lane_tile") are
- *   determined, which can be 2x1, 1x2, or even 1x2x2, which is the footprint of one lane.
- *   The next level of pixel grouping is "tile_size", which is one 256B block or the closest block
- *   size that exists, and the block can be further reshaped for linear<->tiled copies. If one
- *   block doesn't cover enough invocations to fill wave64, the wave is filled with multiple
- *   spatially-adjacent 256B blocks. Such waves are then dispatched.
+ * - Workgroup layout determination:
+ *   1. The dispatch logic first selects the number of bytes each lane should store ("bytes_per_lane").
+ *      If that's more than 1 pixel per lane, the dimensions of the lane tile are determined, which
+ *      can be 2x1, 1x2, or even 1x2x2, which is the footprint of one lane in the destination area.
+ *   2. The next level of pixel grouping is "tile_size", which is one 256B block or the closest block
+ *      size that exists, and the block can be further reshaped for linear<->tiled copies. If one
+ *      block doesn't cover enough invocations to fill wave64, the wave is filled with multiple
+ *      spatially-adjacent 256B blocks.
+ *   3. Finally, determine the workgroup size, which is between 1 and 4 waves. However, setting
+ *      the workgroup size larger than a wave shouldn't change the determined wave dimensions, which
+ *      imposes limitations on what the workgroup size can be. For example, if a wave is 8x8, we
+ *      can't launch the workgroup as 16x8 because invocation IDs are assigned linearly, which would
+ *      cause us to get two 16x4 waves. Therefore, we can only place 8x8 waves next to each in either
+ *      the Y or Z direction, i.e. we can do 8x16 or 8x8x2 to preserve the 8x8 shape of each wave.
+ *      If the wave is 4x4x4, we can make the workgroup only 4x4x8, which would be two 4x4x4 waves.
+ *      If there is no useful work in the optimal directions, the workgroup shape is enlarged in
+ *      the directions that have work, which results in suboptimal wave shapes. Similar compromises
+ *      are made when the lane tile and the wave dimensions are determined.
  * - To reduce complexity, all invocations always store their whole lane tile or do nothing.
  *   If the destination area is unaligned such that an invocation would have to only partially
  *   store its lane tile, the compute dispatch is split into multiple dispatches: First,
@@ -437,6 +448,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
          fprintf(f, "Internal shader: compute_blit\n");
 
 #define PRINT(field) print_shader_key_field(f, "key." #field, key->field)
+      PRINT(log_num_waves);
       PRINT(invoc_dim);
       PRINT(wg_dim);
       PRINT(has_start_xyz);
@@ -505,7 +517,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
 
    /* The workgroup size varies depending on the tiling layout and blit dimensions. */
    b.shader->info.workgroup_size_variable = true;
-   b.shader->info.cs.num_invocations_per_variable_workgroup = 64;
+   b.shader->info.cs.num_invocations_per_variable_workgroup = 64 << key->log_num_waves;
    b.shader->info.cs.user_data_components_amd = get_num_user_data_terms(key);
 
    b.shader->info.api_subgroup_size = 64;
@@ -617,8 +629,8 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       start_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 24, 6);
       num++;
       dst_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 0, 18);
-      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
-      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
+      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 4);
+      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 22, 4);
       num++;
       src_y = nir_u2u32(&b, nir_unpack_32_2x16_split_x(&b, nir_channel(&b, user_data, num)));
       dst_y = nir_u2u32(&b, nir_unpack_32_2x16_split_y(&b, nir_channel(&b, user_data, num)));
@@ -642,9 +654,9 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       start_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 0, 6);
       start_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 6, 6);
       start_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 12, 6);
-      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 3);
-      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 21, 3);
-      log_wg_dim_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 24, 3);
+      log_wg_dim_x = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 18, 4);
+      log_wg_dim_y = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 22, 4);
+      log_wg_dim_z = nir_ubfe_imm(&b, nir_channel(&b, user_data, num), 26, 4);
       num++;
       dst_x = nir_u2uN(&b, nir_unpack_32_2x16_split_x(&b, nir_channel(&b, user_data, num)),
                        coord_bit_size);
@@ -1289,6 +1301,23 @@ get_derived_info(const ac_cs_blit_description *blit, ac_cs_blit_derived_info *ou
    out->dst_bpe = blit->format_is_96bit ? 4 : out->dst_is_stencil ? 1 : blit->dst.surf->bpe;
 }
 
+static unsigned
+get_workgroup_size(const ac_cs_blit_options *options)
+{
+   if (options->info->gfx_level >= GFX7 && options->info->gfx_level <= GFX9) {
+      /* Compute wave launch is slower with single-wave workgroups. On compute queues, the wave
+       * launch is even slower. These are the minimum workgroup sizes that are launched at optimal
+       * rates.
+       */
+      if (options->is_compute_queue)
+         return 256;
+      else
+         return 128;
+   }
+
+   return 64;
+}
+
 static bool
 has_errors(const ac_cs_blit_description *blit)
 {
@@ -1857,7 +1886,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    height /= lane_tile.y;
    depth /= lane_tile.z;
 
-   /* Determine the workgroup dimensions for 64 invocations. */
+   /* Determine the wave dimensions for 64 invocations. */
    uvec3 wave_dim = {
       tile_size.x / lane_tile.x,
       tile_size.y / lane_tile.y,
@@ -1927,7 +1956,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
 
    assert(wave_dim.x * wave_dim.y * wave_dim.z == 64);
 
-   /* Discard empty workgroups due to the start_x/y/z shift. */
+   /* Discard empty waves due to the start_x/y/z shift. */
    width -= start_x - start_x % wave_dim.x;
    height -= start_y - start_y % wave_dim.y;
    depth -= start_z - start_z % wave_dim.z;
@@ -1936,15 +1965,41 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    start_y %= wave_dim.y;
    start_z %= wave_dim.z;
 
+   /* Finally, determine the workgroup size. (as described at the beginning of the file) */
+   unsigned num_waves_per_wg = get_workgroup_size(options) / 64;
+   uvec3 wg_dim = wave_dim;
+
+   while (num_waves_per_wg > 1) {
+      if (depth > wg_dim.z && !blit->format_is_96bit) {
+         wg_dim.z *= 2;
+         num_waves_per_wg /= 2;
+      } else if (height > wg_dim.y) {
+         wg_dim.y *= 2;
+         num_waves_per_wg /= 2;
+      } else if (width > wg_dim.x) {
+         wg_dim.x *= 2;
+         num_waves_per_wg /= 2;
+      } else {
+         /* There is no useful work in any direction. Pad the area in the last dimension to preserve
+          * the wave shape.
+          */
+         if (blit->format_is_96bit)
+            wg_dim.y *= num_waves_per_wg;
+         else
+            wg_dim.z *= num_waves_per_wg;
+         break;
+      }
+   }
+
    /* Set the shader key and the dispatch info. */
-   unsigned log_wg_dim_x = util_logbase2(wave_dim.x);
-   unsigned log_wg_dim_y = util_logbase2(wave_dim.y);
-   unsigned log_wg_dim_z = util_logbase2(wave_dim.z);
+   unsigned log_wg_dim_x = util_logbase2(wg_dim.x);
+   unsigned log_wg_dim_y = util_logbase2(wg_dim.y);
+   unsigned log_wg_dim_z = util_logbase2(wg_dim.z);
 
    unsigned index = out->num_dispatches++;
    assert(index < ARRAY_SIZE(out->dispatches));
    ac_cs_blit_dispatch *dispatch = &out->dispatches[index];
-   unsigned wg_dim = set_work_size(dispatch, wave_dim.x, wave_dim.y, wave_dim.z, width, height, depth);
+   unsigned num_wg_dim = set_work_size(dispatch, wg_dim.x, wg_dim.y, wg_dim.z, width, height, depth);
 
    const unsigned dst_dword_stride =
       ac_surface_get_plane_stride(options->info->gfx_level, blit->dst.surf, 0, 0) / 4;
@@ -1956,8 +2011,9 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    key.key = 0;
 
    key.is_clear = d.is_clear;
-   key.invoc_dim = MIN2(wave_dim.z, depth) > 1 ? 3 : (MIN2(wave_dim.y, height) > 1 ? 2 : 1);
-   key.wg_dim = wg_dim;
+   key.log_num_waves = util_logbase2(get_workgroup_size(options) / 64);
+   key.invoc_dim = MIN2(wg_dim.z, depth) > 1 ? 3 : (MIN2(wg_dim.y, height) > 1 ? 2 : 1);
+   key.wg_dim = num_wg_dim;
    key.has_start_xyz = start_x || start_y || start_z;
    key.format_is_96bit = blit->format_is_96bit;
    key.addr_math_64bit = key.format_is_96bit &&
@@ -2048,7 +2104,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    assert(util_is_uint16(blit->dst.box.y));
    assert(util_is_uint16(blit->dst.box.z));
    assert(start_x <= 63 && start_y <= 63 && start_z <= 63);
-   assert(log_wg_dim_x <= 7 && log_wg_dim_y <= 7 && log_wg_dim_z <= 7);
+   assert(log_wg_dim_x <= 15 && log_wg_dim_y <= 15 && log_wg_dim_z <= 15);
    assert(key.dst_has_z || !blit->dst.box.z);
    assert(key.src_has_z || !blit->src.box.z);
 
@@ -2072,7 +2128,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       dispatch->user_data[num++] = (dst_dword_stride & 0x3ffff) |
                                    ((start_x & 0x3f) << 18) | ((start_y & 0x3f) << 24);
       dispatch->user_data[num++] = (blit->dst.box.x & 0x3ffff) |
-                                   ((log_wg_dim_x & 0x7) << 18) | ((log_wg_dim_y & 0x7) << 21);
+                                   ((log_wg_dim_x & 0xf) << 18) | ((log_wg_dim_y & 0xf) << 22);
       dispatch->user_data[num++] = (blit->src.box.y & 0xffff) | (((uint32_t)blit->dst.box.y & 0xffff) << 16);
 
       if (!d.is_clear) {
@@ -2084,8 +2140,8 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    } else {
       dispatch->user_data[num++] = (start_x & 0x3f) | ((start_y & 0x3f) << 6) | ((start_z & 0x3f) << 12) |
-                                   ((log_wg_dim_x & 0x7) << 18) | ((log_wg_dim_y & 0x7) << 21) |
-                                   ((log_wg_dim_z & 0x7) << 24);
+                                   ((log_wg_dim_x & 0xf) << 18) | ((log_wg_dim_y & 0xf) << 22) |
+                                   ((log_wg_dim_z & 0xf) << 26);
       dispatch->user_data[num++] = (blit->dst.box.x & 0xffff) | ((uint32_t)(blit->dst.box.y & 0xffff) << 16);
 
       if (key.dst_has_z || key.src_has_z)

@@ -49,6 +49,7 @@ ac_create_resolve_ps(const struct ac_ps_resolve_options *options,
 typedef union {
    struct {
       /* Workgroup settings. */
+      uint8_t log_num_waves:2; /* The workgroup size is 64 << log_num_waves. */
       uint8_t invoc_dim:2; /* How many components of local invocation IDs are non-zero: 1-3 */
       uint8_t wg_dim:2; /* How many components of workgroup IDs are non-zero: 1-3 */
       bool has_start_xyz:1;
@@ -104,6 +105,7 @@ typedef struct {
    const struct radeon_info *info;
    bool use_aco;        /* global driver setting */
    bool print_key;      /* print ac_ps_resolve_key into stderr */
+   bool is_compute_queue;
 
    bool is_nested;      /* for internal use, don't set */
 } ac_cs_blit_options;
