@@ -1225,6 +1225,7 @@ typedef struct {
    unsigned dst_tiling_dim;
    unsigned src_tiling_dim;
    unsigned dst_samples;
+   unsigned effective_dst_samples;
    unsigned src_samples;
    bool is_resolve;
    bool is_upsampling;
@@ -1259,6 +1260,7 @@ get_derived_info(const ac_cs_blit_description *blit, ac_cs_blit_derived_info *ou
                                        blit->dst.box.height != abs(blit->src.box.height) ||
                                        blit->dst.box.depth != abs(blit->src.box.depth));
    out->clear_sample0_only = out->is_clear && out->dst_samples >= 2 && blit->sample0_only;
+   out->effective_dst_samples = out->clear_sample0_only ? 1 : out->dst_samples;
    out->resolve_mode = AC_NIR_RESOLVE_AVERAGE;
 
    if (out->is_resolve) {
@@ -1359,12 +1361,12 @@ ac_should_use_compute_blit(const ac_cs_blit_options *options, const ac_cs_blit_d
                return false;
          } else if (d.dst_tiling_dim == 2) {
             /* Each condition inside the parentheses enables the compute clear for that case. */
-            if (!(info->gfx_level == GFX6 && d.dst_bpe <= 4 && d.dst_samples == 1) &&
-                !(info->gfx_level == GFX7 && d.dst_bpe == 1 && d.dst_samples == 1) &&
+            if (!(info->gfx_level == GFX6 && d.dst_bpe <= 4 && d.effective_dst_samples == 1) &&
+                !(info->gfx_level == GFX7 && d.dst_bpe == 1 && d.effective_dst_samples == 1) &&
                 !(info->gfx_level == GFX12 &&
                   (d.dst_bpe <= 2 ||
-                   (d.dst_bpe == 4 && d.dst_samples == 8) ||
-                   (d.dst_bpe == 16 && d.dst_samples <= 2))))
+                   (d.dst_bpe == 4 && d.effective_dst_samples == 8) ||
+                   (d.dst_bpe == 16 && d.effective_dst_samples <= 2))))
                return false;
          }
       } else {
@@ -1387,7 +1389,7 @@ ac_should_use_compute_blit(const ac_cs_blit_options *options, const ac_cs_blit_d
                assert(d.dst_samples == d.src_samples || d.clear_sample0_only);
 
                if (d.dst_tiling_dim == 2) {
-                  if (d.dst_samples == 1) {
+                  if (d.effective_dst_samples == 1) {
                      if (d.dst_bpe <= 8 &&
                          !(info->gfx_level <= GFX7 && d.dst_bpe == 1) &&
                          !(info->gfx_level == GFX6 && d.dst_bpe == 2 && d.src_tiling_dim == 1) &&
@@ -1429,13 +1431,13 @@ ac_should_use_compute_blit(const ac_cs_blit_options *options, const ac_cs_blit_d
                assert(d.dst_samples == d.src_samples || d.clear_sample0_only);
 
                if (d.dst_tiling_dim == 2) {
-                  if (d.dst_bpe == 2 && d.src_tiling_dim == 1 && d.dst_samples == 1)
+                  if (d.dst_bpe == 2 && d.src_tiling_dim == 1 && d.effective_dst_samples == 1)
                      return false;
 
-                  if (d.dst_bpe >= 4 && d.dst_samples == 1 && d.src_tiling_dim >= 2)
+                  if (d.dst_bpe >= 4 && d.effective_dst_samples == 1 && d.src_tiling_dim >= 2)
                      return false;
 
-                  if (d.dst_bpe == 16 && d.dst_samples == 8)
+                  if (d.dst_bpe == 16 && d.effective_dst_samples == 8)
                      return false;
                }
             }
@@ -1514,7 +1516,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
             {16, 32, 64, 128}, /* 16 bpe */
          };
 
-         bytes_per_lane = bpl[util_logbase2(d.dst_bpe)][util_logbase2(d.dst_samples)];
+         bytes_per_lane = bpl[util_logbase2(d.dst_bpe)][util_logbase2(d.effective_dst_samples)];
 
          if (info->gfx_level >= GFX12 && d.dst_bpe == 4 && d.src_samples == 2)
             bytes_per_lane = 16;
@@ -1526,10 +1528,10 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       if (d.is_resolve && d.dst_bpe == 1 && d.src_samples >= 4)
          bytes_per_lane = 2;
 
-      bytes_per_lane = MAX2(bytes_per_lane, d.dst_bpe * d.dst_samples);
+      bytes_per_lane = MAX2(bytes_per_lane, d.dst_bpe * d.effective_dst_samples);
    } else {
       /* GFX6-9. */
-      bytes_per_lane = MAX3(bytes_per_lane, 8, d.dst_bpe * d.dst_samples);
+      bytes_per_lane = MAX3(bytes_per_lane, 8, d.dst_bpe * d.effective_dst_samples);
 
       if (d.is_clear && d.dst_bpe >= 4 && d.dst_tiling_dim == 3)
          bytes_per_lane = 16;
@@ -1630,7 +1632,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    }
 
-   const unsigned dst_element_size = d.dst_bpe * d.dst_samples;
+   const unsigned dst_element_size = d.dst_bpe * d.effective_dst_samples;
    assert(bytes_per_lane >= dst_element_size);
 
    /* Determine the tile shape of each lane. */
@@ -1729,7 +1731,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
 
       /* Only use this if the middle blit is large enough. */
       if (!slow && middle.width > 0 && middle.height > 0 && middle.depth > 0 &&
-          (uint64_t)middle.width * middle.height * middle.depth * d.dst_bpe * d.dst_samples >
+          (uint64_t)middle.width * middle.height * middle.depth * d.dst_bpe * d.effective_dst_samples >
           128 * 1024) {
          /* Compute the size of unaligned regions on all sides of the box. */
          struct pipe_box top, left, right, bottom, front, back;
@@ -1976,8 +1978,8 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    bool has_d16 = info->gfx_level >= GFX8 && !key.dst_is_rgb5;
 
    if (d.is_clear) {
-      assert(d.dst_samples <= 8);
-      key.log_samples = d.clear_sample0_only ? 0 : util_logbase2(d.dst_samples);
+      assert(d.effective_dst_samples <= 8);
+      key.log_samples = util_logbase2(d.effective_dst_samples);
       key.a16 = !key.format_is_96bit && info->gfx_level >= GFX9 && util_is_box_sint16(&blit->dst.box);
       key.d16 = has_d16 &&
                 d.max_dst_chan_size <= (util_format_is_float(blit->dst.format) ||
