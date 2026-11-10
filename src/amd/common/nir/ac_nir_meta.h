@@ -55,7 +55,16 @@ typedef union {
       bool has_start_xyz:1;
       bool format_is_96bit:1;
       bool addr_math_64bit:1;
-      /* The size of a block of pixels that a single thread will process. */
+      /* How many lanes process all samples.
+       * 0 = all samples are processed by 1 lane.
+       * 1 = 1/2 samples are processed by 1 lane.
+       * 2 = 1/4 samples are processed by 1 lane.
+       * 3 = 1/8 samples are processed by 1 lane.
+       */
+      uint8_t log_num_lanes_divide_samples:2;
+      /* The pixel block size each lane processes if log_num_lanes_divide_samples == 0.
+       * If log_num_lanes_divide_samples > 0, these must all be 0.
+       */
       uint8_t log_lane_width:3;
       uint8_t log_lane_height:2;
       uint8_t log_lane_depth:2;
