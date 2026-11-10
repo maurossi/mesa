@@ -1748,6 +1748,32 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    assert(util_logbase2(lane_tile.y) <= max_lane_shape.log_lane_height);
    assert(util_logbase2(lane_tile.z) <= max_lane_shape.log_lane_depth);
 
+   unsigned width = blit->dst.box.width;
+   unsigned height = blit->dst.box.height;
+   unsigned depth = blit->dst.box.depth;
+
+   unsigned dst_x_lane_alignment = MIN2(lane_tile.x, compute_alignment(blit->dst.box.x));
+   unsigned dst_y_lane_alignment = MIN2(lane_tile.y, compute_alignment(blit->dst.box.y));
+   unsigned dst_z_lane_alignment = MIN2(lane_tile.z, compute_alignment(blit->dst.box.z));
+
+   /* If the box dimensions touch the end of the image, align them to dst_{x,y,z}_lane_alignment,
+    * so that we can process more pixels per lane, since doing so requires appropriate alignment
+    * of the destination area. This takes advantage of the fact that out-of-bounds stores are no-ops.
+    */
+   if (!blit->format_is_96bit) {
+      if (width % dst_x_lane_alignment &&
+          blit->dst.box.x + width == u_minify(blit->dst.width0, blit->dst.level))
+         width = align(width, dst_x_lane_alignment);
+
+      if (blit->dst.dim >= 2 && height % dst_y_lane_alignment &&
+          blit->dst.box.y + height == u_minify(blit->dst.height0, blit->dst.level))
+         height = align(height, dst_y_lane_alignment);
+
+      if (blit->dst.dim == 3 && depth % dst_z_lane_alignment &&
+          blit->dst.box.z + depth == u_minify(blit->dst.depth0, blit->dst.level))
+         depth = align(depth, dst_z_lane_alignment);
+   }
+
    /* If the shader blits a block of pixels per lane, it must have the dst box aligned to that
     * block because it can't blit a subset of pixels per lane.
     *
@@ -1760,9 +1786,9 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
        (blit->dst.box.x % lane_tile.x ||
         blit->dst.box.y % lane_tile.y ||
         blit->dst.box.z % lane_tile.z ||
-        blit->dst.box.width % lane_tile.x ||
-        blit->dst.box.height % lane_tile.y ||
-        blit->dst.box.depth % lane_tile.z)) {
+        width % lane_tile.x ||
+        height % lane_tile.y ||
+        depth % lane_tile.z)) {
       struct pipe_box middle;
 
       /* Cut off unaligned regions on the sides of the box. */
@@ -1875,14 +1901,10 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    }
 
-   unsigned width = blit->dst.box.width;
-   unsigned height = blit->dst.box.height;
-   unsigned depth = blit->dst.box.depth;
-
    /* If the box can't be split, at least reduce the lane tile to the alignment of the box. */
-   lane_tile.x = MIN3(lane_tile.x, compute_alignment(blit->dst.box.x), compute_alignment(width));
-   lane_tile.y = MIN3(lane_tile.y, compute_alignment(blit->dst.box.y), compute_alignment(height));
-   lane_tile.z = MIN3(lane_tile.z, compute_alignment(blit->dst.box.z), compute_alignment(depth));
+   lane_tile.x = MIN2(dst_x_lane_alignment, compute_alignment(width));
+   lane_tile.y = MIN2(dst_y_lane_alignment, compute_alignment(height));
+   lane_tile.z = MIN2(dst_z_lane_alignment, compute_alignment(depth));
 
    /* If the copy extents are below the tile size, reduce the tile size to the next power of two of
     * the copy extents.
