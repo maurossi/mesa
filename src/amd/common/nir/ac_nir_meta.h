@@ -49,7 +49,8 @@ ac_create_resolve_ps(const struct ac_ps_resolve_options *options,
 typedef union {
    struct {
       /* Workgroup settings. */
-      uint8_t wg_dim:2; /* 1, 2, or 3 */
+      uint8_t invoc_dim:2; /* How many components of local invocation IDs are non-zero: 1-3 */
+      uint8_t wg_dim:2; /* How many components of workgroup IDs are non-zero: 1-3 */
       bool has_start_xyz:1;
       bool format_is_96bit:1;
       bool addr_math_64bit:1;

@@ -437,6 +437,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
          fprintf(f, "Internal shader: compute_blit\n");
 
 #define PRINT(field) print_shader_key_field(f, "key." #field, key->field)
+      PRINT(invoc_dim);
       PRINT(wg_dim);
       PRINT(has_start_xyz);
       PRINT(format_is_96bit);
@@ -693,12 +694,17 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
 
    assert(num == b.shader->info.cs.user_data_components_amd);
 
-   /* Let's work with 0-based src and dst coordinates (thread IDs) first. */
+   /* Get workgroup and invocation IDs. Zero the elements that are always 0. */
+   nir_def *wg_ids_xyz = nir_trim_vector(&b, nir_load_workgroup_id(&b), key->wg_dim);
+   nir_def *invoc_ids_xyz = nir_trim_vector(&b, nir_load_local_invocation_id(&b), key->invoc_dim);
+
+   wg_ids_xyz = nir_pad_vector_imm_int(&b, wg_ids_xyz, 0, 3);
+   invoc_ids_xyz = nir_pad_vector_imm_int(&b, invoc_ids_xyz, 0, 3);
+
+   /* Get global invocation IDs. */
    nir_def *log_wg_dim = nir_vec3(&b, log_wg_dim_x, log_wg_dim_y, log_wg_dim_z);
-   nir_def *dispatch_xyz = nir_iadd_nuw(&b, nir_ishl(&b, nir_load_workgroup_id(&b), log_wg_dim),
-                                        nir_load_local_invocation_id(&b));
-   dispatch_xyz = nir_u2uN(&b, nir_trim_vector(&b, dispatch_xyz, key->wg_dim), coord_bit_size);
-   dispatch_xyz = nir_pad_vector_imm_int(&b, dispatch_xyz, 0, 3);
+   nir_def *dispatch_xyz = nir_iadd_nuw(&b, nir_ishl(&b, wg_ids_xyz, log_wg_dim), invoc_ids_xyz);
+   dispatch_xyz = nir_u2uN(&b, dispatch_xyz, coord_bit_size);
 
    /* If the blit area is unaligned, we launched extra threads to make it aligned.
     * Skip those threads here.
@@ -1147,7 +1153,7 @@ set_work_size(ac_cs_blit_dispatch *dispatch,
       dispatch->num_invocations[i] = num_invoc[i];
    }
 
-   return num_invoc_z > 1 ? 3 : (num_invoc_y > 1 ? 2 : 1);
+   return dispatch->num_workgroups[2] > 1 ? 3 : (dispatch->num_workgroups[1] > 1 ? 2 : 1);
 }
 
 static bool
@@ -1948,6 +1954,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    key.key = 0;
 
    key.is_clear = d.is_clear;
+   key.invoc_dim = MIN2(wave_dim.z, depth) > 1 ? 3 : (MIN2(wave_dim.y, height) > 1 ? 2 : 1);
    key.wg_dim = wg_dim;
    key.has_start_xyz = start_x || start_y || start_z;
    key.format_is_96bit = blit->format_is_96bit;
