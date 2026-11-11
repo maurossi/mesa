@@ -154,7 +154,7 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
 
       shader = shaders[stage];
 
-      ralloc_free(stages[stage].nir);
+      radv_shader_stage_finish(&stages[stage]);
       ralloc_free(stages[MESA_SHADER_GEOMETRY].gs_copy_shader);
 
       shader_obj->shader = shader;
@@ -180,7 +180,7 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
 
          shader = shaders[stage];
 
-         ralloc_free(stages[stage].nir);
+         radv_shader_stage_finish(&stages[stage]);
          ralloc_free(stages[MESA_SHADER_GEOMETRY].gs_copy_shader);
 
          if (stage == MESA_SHADER_VERTEX) {
@@ -217,7 +217,7 @@ radv_shader_object_init_compute(struct radv_shader_object *shader_obj, struct ra
 
    cs_shader = radv_compute_shader_create(device, NULL, &stage, true, false);
 
-   ralloc_free(stage.nir);
+   radv_shader_stage_finish(&stage);
 
    shader_obj->shader = cs_shader;
 
@@ -487,7 +487,7 @@ radv_shader_object_create_linked(VkDevice _device, uint32_t createInfoCount, con
          shader_obj->gs.copy_shader = gs_copy_shader;
       }
 
-      ralloc_free(stages[s].nir);
+      radv_shader_stage_finish(&stages[s]);
 
       pShaders[i] = radv_shader_object_to_handle(shader_obj);
    }

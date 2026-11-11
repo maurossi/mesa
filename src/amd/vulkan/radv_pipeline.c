@@ -216,9 +216,10 @@ radv_pipeline_stage_init(VkPipelineCreateFlags2 pipeline_flags, const VkPipeline
 }
 
 void
-radv_pipeline_stage_finish(struct radv_shader_stage *stage)
+radv_shader_stage_finish(struct radv_shader_stage *stage)
 {
    ralloc_free(stage->nir);
+   stage->nir = NULL;
 }
 
 void

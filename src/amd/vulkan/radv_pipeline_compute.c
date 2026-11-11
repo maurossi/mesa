@@ -87,7 +87,7 @@ radv_compute_pipeline_compile(struct radv_device *device, struct vk_pipeline_cac
    if (radv_can_dump_shader_stats(&device->compiler_info, cs_stage.nir)) {
       radv_dump_shader_stats(device, &pipeline->base, pipeline->base.shaders[MESA_SHADER_COMPUTE], stderr);
    }
-   radv_pipeline_stage_finish(&cs_stage);
+   radv_shader_stage_finish(&cs_stage);
 
 done:
    pipeline_feedback.duration = os_time_get_nano() - pipeline_start;
