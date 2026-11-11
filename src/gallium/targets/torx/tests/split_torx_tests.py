@@ -36,7 +36,6 @@ _EXCLUDED_OPS = {
     "aten.full.default",
     "aten.arange.default",
     "aten.dropout.default",
-    "aten.slice.Tensor",
     "aten.view_as.default",
     "aten.view.default",
     "aten.view_copy.default",
