@@ -706,12 +706,17 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
    };
 
    /* Performance of each schedule acording to the model. */
-   float perf_of_pre_modes[ARRAY_SIZE(scheduler_mode_name)] = {};
+   float perf_of_pre_modes[ARRAY_SIZE(scheduler_mode_name)];
 
-   uint32_t best_register_pressure = UINT32_MAX;
-   float best_perf = -INFINITY;
+   uint32_t pressure[ARRAY_SIZE(scheduler_mode_name)];
    brw_instruction_scheduler_mode best_press_mode = BRW_SCHEDULE_NONE;
    brw_instruction_scheduler_mode best_perf_mode = BRW_SCHEDULE_NONE;
+
+   for (auto &p: perf_of_pre_modes)
+      p = -INFINITY;
+
+   for (auto &p: pressure)
+      p = UINT32_MAX;
 
    brw_opt_compact_virtual_grfs(s);
 
@@ -760,18 +765,15 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
       s.debug_optimizer(nir, s.shader_stats.scheduler_mode, 95, i);
       orders[sched_mode] = save_instruction_order(s.cfg);
 
-      const unsigned press = brw_compute_max_register_pressure(s);
-      if (press < best_register_pressure) {
-         best_register_pressure = press;
+      pressure[sched_mode] = brw_compute_max_register_pressure(s);
+      if (pressure[sched_mode] < pressure[best_press_mode]) {
          best_press_mode = sched_mode;
       }
 
       const brw_performance &perf = s.performance_analysis.require();
       perf_of_pre_modes[sched_mode] = perf.throughput;
-      if (perf.throughput > best_perf) {
-         best_perf = perf.throughput;
+      if (perf_of_pre_modes[sched_mode] > perf_of_pre_modes[best_perf_mode])
          best_perf_mode = sched_mode;
-      }
 
       if (i + 1 < ARRAY_SIZE(pre_modes)) {
          /* Reset back to the original order before trying the next mode */
@@ -789,11 +791,10 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
        * order them by decreasing performance in order to get the best
        * possible schedule that fits in the available registers.
        *
-       * Note that a pre-RA mode m skipped in the loop above is
-       * assumed to have perf_of_pre_mode[m] == 0, since
-       * perf_of_pre_mode was initialized with zero, so it will end up
-       * towards the end of the list after sorting, as desired for a
-       * low-performance mode.
+       * Note that a pre-RA mode m skipped in the loop above is assumed to
+       * have perf_of_pre_mode[m] == -INFINITY, since perf_of_pre_mode was
+       * initialized with -INFINITY, so it will end up towards the end of the
+       * list after sorting, as desired for a low-performance mode.
        */
       std::sort(pre_modes, pre_modes + ARRAY_SIZE(pre_modes),
                 [&](brw_instruction_scheduler_mode m,
@@ -824,9 +825,8 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
             s.debug_optimizer(nir, s.shader_stats.scheduler_mode, 95, i);
             orders[pre_modes[i]] = save_instruction_order(s.cfg);
 
-            const unsigned press = brw_compute_max_register_pressure(s);
-            if (press < best_register_pressure) {
-               best_register_pressure = press;
+            pressure[sched_mode] = brw_compute_max_register_pressure(s);
+            if (pressure[sched_mode] < pressure[best_press_mode]) {
                best_press_mode = sched_mode;
             }
          }
