@@ -174,7 +174,7 @@ radv_amdgpu_virtual_bo_init_mapping(struct radv_amdgpu_winsys *ws, struct radv_a
    if (r)
       return r;
 
-   if (bo->emulate_sparse_residency) {
+   if (bo->flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY) {
       /* Bind the "LOW" address space to the zero-initialized BO when it's allocated to emulate
        * residency.
        */
@@ -193,7 +193,7 @@ radv_amdgpu_virtual_bo_clear_mapping(struct radv_amdgpu_winsys *ws, struct radv_
    if (r)
       return r;
 
-   if (bo->emulate_sparse_residency) {
+   if (bo->flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY) {
       /* Clear the "LOW" address space mapping when it's released. */
       const uint64_t low_va = radv_amdgpu_virtual_bo_get_low_addr(ws, bo);
 
@@ -214,7 +214,7 @@ radv_amdgpu_virtual_bo_map(struct radv_amdgpu_winsys *ws, struct radv_amdgpu_win
    if (r)
       return r;
 
-   if (parent->emulate_sparse_residency) {
+   if (parent->flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY) {
       /* Bind the "LOW" address space to the same BO. */
       const uint64_t low_va = radv_amdgpu_virtual_bo_get_low_addr(ws, parent);
 
@@ -238,7 +238,7 @@ radv_amdgpu_virtual_bo_unmap(struct radv_amdgpu_winsys *ws, struct radv_amdgpu_w
    if (r)
       return r;
 
-   if (parent->emulate_sparse_residency) {
+   if (parent->flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY) {
       /* Re-bind the "LOW" address space to the zero-initialized BO when it's unmapped to emulate
        * residency.
        */
@@ -485,10 +485,10 @@ radv_amdgpu_winsys_virtual_bo_create(struct radeon_winsys *_ws, uint64_t size, u
    bo->base.va = va;
    bo->base.size = size;
    bo->va_handle = va_handle;
-   bo->emulate_sparse_residency = !!(flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY);
    bo->base.is_virtual = true;
+   bo->flags = flags;
 
-   if (bo->emulate_sparse_residency) {
+   if (flags & RADEON_FLAG_EMULATE_SPARSE_RESIDENCY) {
       result = radv_amdgpu_init_null_prt_bo(ws);
       if (result != VK_SUCCESS) {
          fprintf(stderr, "radv/amdgpu: Failed to allocate the BO for the NULL PRT workaround.\n");
