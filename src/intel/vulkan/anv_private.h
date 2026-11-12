@@ -5193,6 +5193,8 @@ anv_cmd_buffer_ensure_valid_binding_mode(struct anv_cmd_buffer *cmd_buffer)
       ANV_SHADER_BINDING_MODE_HEAP :
       cmd_buffer->device->vk.enabled_extensions.EXT_descriptor_buffer ?
       ANV_SHADER_BINDING_MODE_BUFFER :
+      cmd_buffer->device->physical->indirect_descriptors ?
+      ANV_SHADER_BINDING_MODE_LEGACY_INDIRECT :
       ANV_SHADER_BINDING_MODE_LEGACY;
 }
 

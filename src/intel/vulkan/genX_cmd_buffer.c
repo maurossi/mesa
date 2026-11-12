@@ -521,6 +521,7 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
                        anv_address_physical(device->info, btp));
 
 #else /* GFX_VERx10 < 125 */
+   anv_cmd_buffer_ensure_valid_binding_mode(cmd_buffer);
    genX(cmd_buffer_emit_state_base_address)(cmd_buffer);
 #endif
 
@@ -4061,6 +4062,19 @@ genX(BeginCommandBuffer)(
    if (cmd_buffer->vk.level == VK_COMMAND_BUFFER_LEVEL_SECONDARY)
       cmd_buffer->state.gfx.viewport_set = true;
 
+   /* When we only have legacy descriptor enabled, this is our only mode so
+    * start the command buffer in that mode to avoid any STATE_BASE_ADDRESS
+    * emission.
+    */
+   if (!cmd_buffer->device->vk.enabled_extensions.EXT_descriptor_heap &&
+       !cmd_buffer->device->vk.enabled_extensions.EXT_descriptor_buffer) {
+      cmd_buffer->state.current_binding_mode =
+         cmd_buffer->state.pending_binding_mode =
+         cmd_buffer->device->physical->indirect_descriptors ?
+         ANV_SHADER_BINDING_MODE_LEGACY_INDIRECT :
+         ANV_SHADER_BINDING_MODE_LEGACY;
+   }
+
    trace_intel_begin_cmd_buffer(&cmd_buffer->trace);
 
    if (anv_cmd_buffer_is_video_queue(cmd_buffer) ||
@@ -4085,16 +4099,12 @@ genX(BeginCommandBuffer)(
       genX(cmd_buffer_set_protected_memory)(cmd_buffer, true);
 #endif
 
-   anv_cmd_buffer_ensure_valid_binding_mode(cmd_buffer);
    if (GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit) {
-      if (device->vk.enabled_extensions.EXT_descriptor_buffer) {
+      anv_cmd_buffer_ensure_valid_binding_mode(cmd_buffer);
+      if (cmd_buffer->state.pending_binding_mode !=
+          cmd_buffer->state.current_binding_mode)
          genX(cmd_buffer_emit_state_base_address)(cmd_buffer);
-      } else {
-         cmd_buffer->state.current_binding_mode =
-            cmd_buffer->state.pending_binding_mode =
-            ANV_SHADER_BINDING_MODE_LEGACY;
-         genX(cmd_buffer_emit_bt_pool_base_address)(cmd_buffer);
-      }
+      genX(cmd_buffer_emit_bt_pool_base_address)(cmd_buffer);
    }
 
    /* Invalidate the aux table in every primary command buffer. This ensures
@@ -4635,6 +4645,12 @@ genX(CmdExecuteCommands)(
             secondary->state.current_pipeline_systolic;
       }
 
+      if (secondary->state.current_binding_mode != ANV_SHADER_BINDING_MODE_UNKNOWN) {
+         container->state.current_binding_mode =
+            container->state.pending_binding_mode =
+            secondary->state.current_binding_mode;
+      }
+
       /* Update container btp address from secondary cmdbuf. */
       if (!anv_address_is_null(secondary->state.btp))
          container->state.btp = secondary->state.btp;
@@ -4711,29 +4727,8 @@ genX(CmdExecuteCommands)(
       BITSET_SET(dyn->dirty, MESA_VK_DYNAMIC_FSR);
    }
 
-   if (GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit) {
-      /* Each of the secondary command buffers will use its own state base
-       * address.  We need to re-emit state base address for the container after
-       * all of the secondaries are done.
-       */
-      if (container->device->vk.enabled_extensions.EXT_descriptor_buffer) {
-#if GFX_VERx10 >= 125
-         /* If the last secondary had a different mode, reemit the last pending
-          * mode. Otherwise, we can do a lighter binding table pool update.
-          */
-         if (binding_mode != container->state.current_binding_mode) {
-            container->state.current_binding_mode = binding_mode;
-            genX(cmd_buffer_emit_state_base_address)(container);
-         } else {
-            genX(cmd_buffer_emit_bt_pool_base_address)(container);
-         }
-#else
-         genX(cmd_buffer_emit_state_base_address)(container);
-#endif
-      } else {
-         genX(cmd_buffer_emit_bt_pool_base_address)(container);
-      }
-   }
+   if (GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit)
+      genX(cmd_buffer_emit_bt_pool_base_address)(container);
 
    /* Copy of utrace timestamp buffers from secondary into container */
    if (u_trace_enabled(&device->ds.trace_context)) {
