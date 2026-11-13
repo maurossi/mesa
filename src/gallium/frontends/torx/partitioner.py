@@ -27,6 +27,7 @@ from .exir_to_gallium import (
     max_pool_values,
     multiplies_rank_4_batches,
     reads_channels_last,
+    split_pieces,
 )
 from .fold_qdq_with_annotated_qparams_pass import (
     is_dequantize,
@@ -251,10 +252,11 @@ class TorxSupportedOperators(OperatorSupportBase):
             return True
         activation = fused_activation(node)
         values = max_pool_values(node)
+        pieces = split_pieces(node) or ()
         for user in node.users:
             if is_quantize(user):
                 continue
-            if user is activation or user is values:
+            if user is activation or user is values or user in pieces:
                 if all(is_quantize(reader) for reader in user.users):
                     continue
             return False
@@ -313,12 +315,11 @@ class TorxSupportedOperators(OperatorSupportBase):
             return (isinstance(producer, torch.fx.Node) and
                     fused_activation(producer) is node)
 
-        # Max pooling's values getitem carries the operation's output tensor,
-        # so it is delegated together with the pooling that produces it.
         if node.target is operator.getitem:
             producer = node.args[0]
             return (isinstance(producer, torch.fx.Node) and
-                    max_pool_values(producer) is node)
+                    (max_pool_values(producer) is node or
+                     node in (split_pieces(producer) or ())))
 
         if is_identity_clone(node):
             return self.is_node_supported(submodules,

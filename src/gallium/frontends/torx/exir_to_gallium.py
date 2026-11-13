@@ -40,6 +40,7 @@ supported_ops = {
     exir_ops.edge.aten.max_pool2d_with_indices.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
     exir_ops.edge.aten.avg_pool2d.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
     exir_ops.edge.aten.slice_copy.Tensor: gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE,
+    exir_ops.edge.aten.split_with_sizes_copy.default: gallium.PIPE_ML_OPERATION_TYPE_SPLIT,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -548,6 +549,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
         return (rank,) if keeps_last_axis_innermost(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE:
         return (rank,) if slices_with_unit_step(node) else None
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_SPLIT:
+        return (rank,) if fits_four_dims(node.args[0]) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         return ((4,) if multiplies_rank_4_batches(node) and
                 places_batches_on_height(node) else None)
@@ -648,6 +651,19 @@ def max_pool_values(node: torch.fx.Node) -> torch.fx.Node | None:
     return values
 
 
+def split_pieces(node: torch.fx.Node) -> list[torch.fx.Node] | None:
+    if node.target != exir_ops.edge.aten.split_with_sizes_copy.default:
+        return None
+
+    pieces = [None] * len(node.meta['val'])
+    for user in node.users:
+        if (user.target is not operator.getitem or
+                pieces[user.args[1]] is not None):
+            return None
+        pieces[user.args[1]] = user
+    return None if None in pieces else pieces
+
+
 def averages_without_padding(node: torch.fx.Node) -> bool:
     _, _, padding = _pooling_geometry(node)
     ceil_mode = len(node.args) > 4 and node.args[4]
@@ -710,6 +726,12 @@ def fill_strided_slice(node: torch.fx.Node,
     poperation.input_tensors = input_tensors
 
 
+def fill_split(node: torch.fx.Node, poperation: gallium.pipe_ml_operation):
+    rank = node.args[0].meta['val'].dim()
+    dim = (node.args[2] if len(node.args) > 2 else 0) % rank
+    poperation.split.axis = 4 - rank + dim_order(node.args[0]).index(dim)
+
+
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
     if node.target not in supported_ops:
         return None
@@ -724,6 +746,13 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         output_node = max_pool_values(node)
         if output_node is None:
             return None
+
+    output_nodes = [output_node]
+    if node.target == exir_ops.edge.aten.split_with_sizes_copy.default:
+        output_nodes = split_pieces(node)
+        if output_nodes is None:
+            return None
+        output_node = output_nodes[0]
 
     # Qparams are populated by FoldAndAnnotateQParamsPass during preprocess().
     # During partitioning the pass hasn't run yet, so we fall back to identity
@@ -790,8 +819,8 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         input_tensor = input_node.meta['val']
         if input_tensor.dim() not in input_ranks:
             return None
-        if not layout_op and not lines_up_with_output(node, input_node,
-                                                       output_node):
+        if not layout_op and not all(lines_up_with_output(node, input_node, n)
+                                     for n in output_nodes):
             return None
         input_qp = input_qps[inp_idx]
         _require_quant_args_dtype_in(input_qp, f"input{inp_idx}", (torch.qint8, torch.int8))
@@ -805,15 +834,18 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         if input_node not in graph.node_to_tensor_idx:
             graph.node_to_tensor_idx[input_node] = operation.input_tensors[inp_idx].contents.index
 
-    operation.output_count = 1
+    operation.output_count = len(output_nodes)
     operation.output_tensors = (ctypes.POINTER(gallium.pipe_tensor) * operation.output_count)()
 
-    output_tensor = output_val
     output_qp = output_qparams.get(0, IDENTITY_QPARAMS)
-    _require_quant_args_dtype_in(output_qp, "output", (torch.qint8, torch.int8))
-    operation.output_tensors[0] = ctypes.pointer(gallium.pipe_tensor())
-    fill_tensor(output_tensor, operation.output_tensors[0].contents, graph, output_qp, dim_order=dim_order(output_node))
-    graph.node_to_tensor_idx[output_node] = operation.output_tensors[0].contents.index
+    for out_idx, out_node in enumerate(output_nodes):
+        out_qp = output_qp
+        if out_node is not output_node:
+            out_qp = out_node.meta.get("output_qparams", {}).get(0, IDENTITY_QPARAMS)
+        _require_quant_args_dtype_in(out_qp, "output", (torch.qint8, torch.int8))
+        operation.output_tensors[out_idx] = ctypes.pointer(gallium.pipe_tensor())
+        fill_tensor(out_node.meta['val'], operation.output_tensors[out_idx].contents, graph, out_qp, dim_order=dim_order(out_node))
+        graph.node_to_tensor_idx[out_node] = operation.output_tensors[out_idx].contents.index
 
     if operation.type in (gallium.PIPE_ML_OPERATION_TYPE_CONVOLUTION,
                           gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED):
@@ -860,6 +892,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE:
         fill_strided_slice(node, operation, graph)
 
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_SPLIT:
+        fill_split(node, operation)
+
     return operation
 
 
@@ -895,11 +930,13 @@ def exir_to_gallium(nodes: list[torch.fx.Node]) -> GalliumGraph:
         if n.target is operator.getitem:
             producer = n.args[0]
             if (isinstance(producer, torch.fx.Node) and
-                    max_pool_values(producer) is n):
+                    (max_pool_values(producer) is n or
+                     n in (split_pieces(producer) or ()))):
                 continue
             raise RuntimeError(
                 f"Torx: '{n.name}' does not select the values output of a "
-                f"delegated max pooling and has no lowering")
+                f"delegated max pooling nor a piece of a delegated split and "
+                f"has no lowering")
         operation = exir_to_operation(n, graph)
         if operation is not None:
             if operation.type == gallium.PIPE_ML_OPERATION_TYPE_CONVOLUTION:

@@ -201,6 +201,19 @@ class TorxQuantizer(Quantizer):
             _annotated=True,
         )
 
+    def _annotate_split(self, node: fx.Node) -> None:
+        input_node = node.args[0]
+        node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+            input_qspec_map={input_node: self.io_spec},
+            _annotated=True,
+        )
+        shared = SharedQuantizationSpec((input_node, node))
+        for piece in node.users:
+            piece.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+                output_qspec=shared,
+                _annotated=True,
+            )
+
     def _weighted_input_qspec_map(self, node: fx.Node) -> dict:
         input_qspec_map = {}
         input_act = node.args[0]
@@ -321,6 +334,10 @@ class TorxQuantizer(Quantizer):
                 elif node.target == torch.ops.aten.slice.Tensor:
                     if _shares_input_quantization(node):
                         self._annotate_shared_io(node, [node.args[0]])
+
+                elif node.target == torch.ops.aten.chunk.default:
+                    if fits_four_dims(node.args[0]):
+                        self._annotate_split(node)
 
     def annotate(self, model):
         for module_name, module_filter in (
