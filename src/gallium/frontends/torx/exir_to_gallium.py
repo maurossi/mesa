@@ -34,6 +34,7 @@ supported_ops = {
     exir_ops.edge.aten.matmul.default: gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL,
     exir_ops.edge.aten.upsample_nearest2d.vec: gallium.PIPE_ML_OPERATION_TYPE_RESIZE,
     exir_ops.edge.aten.view_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
+    exir_ops.edge.aten.unsqueeze_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.permute_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.aten.repeat.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
     exir_ops.edge.dim_order_ops._to_dim_order_copy.default: gallium.PIPE_ML_OPERATION_TYPE_RESHAPE,
@@ -123,7 +124,8 @@ def reads_channels_last(node: torch.fx.Node) -> bool:
 
 
 def reads_logical_order(node: torch.fx.Node) -> bool:
-    return (node.target == exir_ops.edge.aten.view_copy.default and
+    return (node.target in (exir_ops.edge.aten.view_copy.default,
+                            exir_ops.edge.aten.unsqueeze_copy.default) and
             not delegates_layout_op(node))
 
 
