@@ -41,6 +41,7 @@ supported_ops = {
     exir_ops.edge.aten.avg_pool2d.default: gallium.PIPE_ML_OPERATION_TYPE_POOLING,
     exir_ops.edge.aten.slice_copy.Tensor: gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE,
     exir_ops.edge.aten.split_with_sizes_copy.default: gallium.PIPE_ML_OPERATION_TYPE_SPLIT,
+    exir_ops.edge.aten.sum.dim_IntList: gallium.PIPE_ML_OPERATION_TYPE_SUM,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -536,6 +537,18 @@ def slice_start(node: torch.fx.Node) -> int:
     return min(max(start, 0), extent)
 
 
+def reduces_one_axis_keeping_it(node: torch.fx.Node) -> bool:
+    dims = node.args[1] if len(node.args) > 1 else None
+    keepdim = node.args[2] if len(node.args) > 2 else False
+    return (fits_four_dims(node) and isinstance(dims, (list, tuple)) and
+            len(dims) == 1 and keepdim)
+
+
+def sums_one_axis_keeping_it(node: torch.fx.Node) -> bool:
+    return (reduces_one_axis_keeping_it(node) and
+            node.kwargs.get('dtype') is None)
+
+
 def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
                          rank: int) -> tuple[int, ...] | None:
     if reads_logical_order(node):
@@ -561,6 +574,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
         return (rank,) if slices_with_unit_step(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_SPLIT:
         return (rank,) if fits_four_dims(node.args[0]) else None
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_SUM:
+        return (rank,) if sums_one_axis_keeping_it(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         return ((4,) if multiplies_rank_4_batches(node) and
                 places_batches_on_height(node) else None)
@@ -742,6 +757,16 @@ def fill_split(node: torch.fx.Node, poperation: gallium.pipe_ml_operation):
     poperation.split.axis = 4 - rank + dim_order(node.args[0]).index(dim)
 
 
+def reduced_axis_bit(node: torch.fx.Node) -> int:
+    rank = node.args[0].meta['val'].dim()
+    dim = node.args[1][0] % rank
+    return 1 << (4 - rank + dim_order(node.args[0]).index(dim))
+
+
+def fill_sum(node: torch.fx.Node, poperation: gallium.pipe_ml_operation):
+    poperation.sum.axes = reduced_axis_bit(node)
+
+
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
     if node.target not in supported_ops:
         return None
@@ -904,6 +929,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
 
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_SPLIT:
         fill_split(node, operation)
+
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_SUM:
+        fill_sum(node, operation)
 
     return operation
 
