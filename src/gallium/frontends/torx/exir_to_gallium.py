@@ -44,6 +44,7 @@ supported_ops = {
     exir_ops.edge.aten.sum.dim_IntList: gallium.PIPE_ML_OPERATION_TYPE_SUM,
     exir_ops.edge.aten.amax.default: gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX,
     exir_ops.edge.aten.reciprocal.default: gallium.PIPE_ML_OPERATION_TYPE_DIV,
+    exir_ops.edge.aten.log.default: gallium.PIPE_ML_OPERATION_TYPE_LOG,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -569,7 +570,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
     if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
                           gallium.PIPE_ML_OPERATION_TYPE_RSQRT,
                           gallium.PIPE_ML_OPERATION_TYPE_EXP,
-                          gallium.PIPE_ML_OPERATION_TYPE_DIV):
+                          gallium.PIPE_ML_OPERATION_TYPE_DIV,
+                          gallium.PIPE_ML_OPERATION_TYPE_LOG):
         return (rank,) if fits_four_dims(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None

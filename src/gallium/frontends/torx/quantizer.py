@@ -315,7 +315,8 @@ class TorxQuantizer(Quantizer):
 
                 elif node.target in (torch.ops.aten.rsqrt.default,
                                      torch.ops.aten.exp.default,
-                                     torch.ops.aten.reciprocal.default):
+                                     torch.ops.aten.reciprocal.default,
+                                     torch.ops.aten.log.default):
                     if fits_four_dims(node):
                         node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
                             input_qspec_map={node.args[0]: self.io_spec},
