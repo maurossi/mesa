@@ -517,7 +517,6 @@ def stores_logical_order(node: torch.fx.Node) -> bool:
 
 def reshapes_logical_order(node: torch.fx.Node) -> bool:
     return (fits_four_dims(node) and fits_four_dims(node.args[0]) and
-            stores_logical_order(node.args[0]) and
             stores_logical_order(node))
 
 
