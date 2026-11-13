@@ -43,6 +43,7 @@ supported_ops = {
     exir_ops.edge.aten.split_with_sizes_copy.default: gallium.PIPE_ML_OPERATION_TYPE_SPLIT,
     exir_ops.edge.aten.sum.dim_IntList: gallium.PIPE_ML_OPERATION_TYPE_SUM,
     exir_ops.edge.aten.amax.default: gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX,
+    exir_ops.edge.aten.reciprocal.default: gallium.PIPE_ML_OPERATION_TYPE_DIV,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -567,7 +568,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
         return (0, 1, 2, 3, 4) if broadcasts_in_storage_order(node) else None
     if operation_type in (gallium.PIPE_ML_OPERATION_TYPE_LOGISTIC,
                           gallium.PIPE_ML_OPERATION_TYPE_RSQRT,
-                          gallium.PIPE_ML_OPERATION_TYPE_EXP):
+                          gallium.PIPE_ML_OPERATION_TYPE_EXP,
+                          gallium.PIPE_ML_OPERATION_TYPE_DIV):
         return (rank,) if fits_four_dims(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED:
         return (rank,) if keeps_last_axis_innermost(node) else None
@@ -775,6 +777,20 @@ def fill_reduce_max(node: torch.fx.Node,
     poperation.reduce_max.axes = reduced_axis_bit(node)
 
 
+def fill_reciprocal(poperation: gallium.pipe_ml_operation,
+                    graph: GalliumGraph):
+    one = torch.tensor([1], dtype=torch.int8)
+    one_ptensor = gallium.pipe_tensor()
+    fill_tensor(one, one_ptensor, graph, IDENTITY_QPARAMS, is_constant=True,
+                dim_order=(0,))
+    _set_tensor_data(graph, one_ptensor, one)
+
+    input_tensors = (ctypes.POINTER(gallium.pipe_tensor) * 2)(
+        ctypes.pointer(one_ptensor), poperation.input_tensors[0])
+    poperation.input_count = 2
+    poperation.input_tensors = input_tensors
+
+
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
     if node.target not in supported_ops:
         return None
@@ -943,6 +959,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
 
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX:
         fill_reduce_max(node, operation)
+
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_DIV:
+        fill_reciprocal(operation, graph)
 
     return operation
 
