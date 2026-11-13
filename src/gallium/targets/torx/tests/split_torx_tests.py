@@ -51,6 +51,7 @@ _EXCLUDED_OPS = {
 }
 
 _POSITIVE_DOMAIN_OPS = {
+    "aten.reciprocal.default",
     "aten.rsqrt.default",
 }
 
