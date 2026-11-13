@@ -28,6 +28,7 @@ from .exir_to_gallium import (
     multiplies_rank_4_batches,
     reads_channels_last,
     split_pieces,
+    takes_constant,
 )
 from .fold_qdq_with_annotated_qparams_pass import (
     is_dequantize,
@@ -203,6 +204,14 @@ def partition_supported_nodes(
     return list(members.values())
 
 
+def _readers(node: torch.fx.Node):
+    for user in node.users:
+        if is_quantize(user) or is_dequantize(user):
+            yield from _readers(user)
+        else:
+            yield user
+
+
 PER_CHANNEL_QDQ_OPS = (
     exir_ops.edge.quantized_decomposed.quantize_per_channel.default,
     torch.ops.quantized_decomposed.quantize_per_channel.default,
@@ -234,6 +243,21 @@ class TorxSupportedOperators(OperatorSupportBase):
             return False
         users = list(node.users.keys())
         return len(users) == 1 and users[0].op == "output"
+
+    @staticmethod
+    def _reads_graph_input(node: torch.fx.Node) -> bool:
+        """Whether node is computed from a graph input."""
+        seen = {node}
+        pending = [node]
+        while pending:
+            node = pending.pop()
+            if TorxSupportedOperators._is_graph_input(node):
+                return True
+            for input_node in node.all_input_nodes:
+                if input_node not in seen:
+                    seen.add(input_node)
+                    pending.append(input_node)
+        return False
 
     @staticmethod
     def _is_frozen_param(node: torch.fx.Node) -> bool:
@@ -268,7 +292,8 @@ class TorxSupportedOperators(OperatorSupportBase):
             if not (is_dequantize(input_node) or
                     is_dequantize_per_channel(input_node) or
                     TorxSupportedOperators._is_frozen_param(input_node) or
-                    TorxSupportedOperators._is_integer(input_node)):
+                    TorxSupportedOperators._is_integer(input_node) or
+                    input_node.target == exir_ops.edge.aten.full.default):
                 return False
         return TorxSupportedOperators._writes_quantised(node)
 
@@ -320,6 +345,21 @@ class TorxSupportedOperators(OperatorSupportBase):
             return (isinstance(producer, torch.fx.Node) and
                     (max_pool_values(producer) is node or
                      node in (split_pieces(producer) or ())))
+
+        if node.target == exir_ops.edge.aten.full.default:
+            readers = list(_readers(node))
+            if node.all_input_nodes or len(readers) != 1:
+                return False
+            reader = readers[0]
+            operands = [operand for operand, arg in enumerate(reader.args)
+                        if isinstance(arg, torch.fx.Node) and
+                        _source(arg) is node]
+            return (len(operands) > 0 and
+                    all(takes_constant(reader, operand)
+                        for operand in operands) and
+                    any(self._reads_graph_input(arg)
+                        for arg in reader.all_input_nodes) and
+                    self.is_node_supported(submodules, reader))
 
         if is_identity_clone(node):
             return self.is_node_supported(submodules,

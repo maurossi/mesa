@@ -153,6 +153,12 @@ def gallium_operation_type(node: torch.fx.Node) -> int:
     return supported_ops[node.target]
 
 
+def takes_constant(node: torch.fx.Node, operand: int) -> bool:
+    if node.target not in supported_ops:
+        return False
+    return gallium_operation_type(node) in BINARY_ELEMENTWISE_OPS
+
+
 def fused_activation(node: torch.fx.Node) -> torch.fx.Node | None:
     """Return the activation user absorbed by node's operation, if any."""
     if node.target not in supported_ops:
@@ -949,14 +955,15 @@ def exir_to_gallium(nodes: list[torch.fx.Node]) -> GalliumGraph:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no weight data")
                 if operation.fcon.bias_tensor and not operation.fcon.bias_tensor.contents.data:
                     raise RuntimeError(f"Torx: fully connected '{n.name}' has no bias data")
-            elif operation.type not in BINARY_ELEMENTWISE_OPS:
-                args = [a for arg in n.args
-                        for a in (arg if isinstance(arg, (list, tuple)) else [arg])]
-                for arg in args:
-                    if isinstance(arg, torch.fx.Node) and 'torx_data' in arg.meta:
-                        raise RuntimeError(
-                            f"Torx: '{n.name}' reads constant tensor '{arg.name}', "
-                            f"which its operation does not take")
+            else:
+                for operand, arg in enumerate(n.args):
+                    for a in (arg if isinstance(arg, (list, tuple)) else [arg]):
+                        if (isinstance(a, torch.fx.Node) and
+                                'torx_data' in a.meta and
+                                not takes_constant(n, operand)):
+                            raise RuntimeError(
+                                f"Torx: '{n.name}' reads constant tensor '{a.name}', "
+                                f"which its operation does not take")
             graph.operations.append(operation)
             # Alias a fused activation to the operation's output index so
             # subsequent consumers reuse the same tensor.
