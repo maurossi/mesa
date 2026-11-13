@@ -891,7 +891,8 @@ ethosu_ml_operation_supported(struct pipe_ml_device *pdevice,
    case PIPE_ML_OPERATION_TYPE_TRANSPOSE:
       supported = ethosu_transpose_supported(operation);
       break;
-   case PIPE_ML_OPERATION_TYPE_RSQRT: {
+   case PIPE_ML_OPERATION_TYPE_RSQRT:
+   case PIPE_ML_OPERATION_TYPE_LOG: {
       struct pipe_tensor *input = operation->input_tensors[0];
       struct pipe_tensor *output = operation->output_tensors[0];
 

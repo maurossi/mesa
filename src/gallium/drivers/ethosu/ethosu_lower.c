@@ -2021,6 +2021,29 @@ ethos_create_div_lut(struct ethosu_operation *operation, uint8_t *lut,
    }
 }
 
+static void
+ethos_create_log_lut(struct ethosu_operation *operation, uint8_t *lut)
+{
+   double ifm_scale = operation->ifm.scale;
+   double ofm_scale = operation->ofm.scale;
+   int ifm_zero_point = operation->ifm.zero_point;
+   int ofm_zero_point = operation->ofm.zero_point;
+   const int qmin = -128;
+   const int qmax = 127;
+
+   for (int x = qmin; x <= qmax; x++, lut++) {
+      double input = ifm_scale * (x - ifm_zero_point);
+      double value;
+
+      if (input <= 0.0)
+         value = qmin;
+      else
+         value = round(ofm_zero_point + logf(input) / ofm_scale);
+
+      *lut = (int)CLAMP(value, qmin, qmax);
+   }
+}
+
 static int32_t
 clamp_i64_to_i32(int64_t value)
 {
@@ -2349,6 +2372,31 @@ ethosu_lower_div(struct ethosu_subgraph *subgraph,
    ethos_create_div_lut(operation, lut,
                         (ethosu_read_scalar(dividend) -
                          dividend->zero_point) * dividend->scale);
+   fill_lut(subgraph, operation, lut, LUT8_SIZE);
+
+   /* The LUT handles 0 point and scale, so make them equal. */
+   operation->ofm.zero_point = operation->ifm.zero_point;
+   operation->ofm.scale = operation->ifm.scale;
+}
+
+static void
+ethosu_lower_log(struct ethosu_subgraph *subgraph,
+                 const struct pipe_ml_operation *poperation,
+                 struct ethosu_operation *operation)
+{
+   uint8_t lut[LUT8_SIZE];
+
+   operation->type = ETHOSU_OPERATION_TYPE_POOLING;
+   operation->round_mode = ETHOSU_ROUNDING_NATURAL;
+   operation->pooling.type = ETHOSU_POOLING_TYPE_AVG;
+
+   set_feature_maps(subgraph, poperation->input_tensors[0],
+                    poperation->output_tensors[0], operation);
+   operation->activation =
+      ethosu_lut_activation(subgraph, &operation->ifm, &operation->ofm,
+                            LUT8_SIZE, false);
+
+   ethos_create_log_lut(operation, lut);
    fill_lut(subgraph, operation, lut, LUT8_SIZE);
 
    /* The LUT handles 0 point and scale, so make them equal. */
@@ -4352,6 +4400,12 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
 
       case PIPE_ML_OPERATION_TYPE_DIV: {
          ethosu_lower_div(subgraph, &poperations[i], &operation);
+         ethosu_append_operation(subgraph, &operation);
+         break;
+      }
+
+      case PIPE_ML_OPERATION_TYPE_LOG: {
+         ethosu_lower_log(subgraph, &poperations[i], &operation);
          ethosu_append_operation(subgraph, &operation);
          break;
       }
