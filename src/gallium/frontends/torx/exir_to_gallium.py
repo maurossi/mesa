@@ -42,6 +42,7 @@ supported_ops = {
     exir_ops.edge.aten.slice_copy.Tensor: gallium.PIPE_ML_OPERATION_TYPE_STRIDED_SLICE,
     exir_ops.edge.aten.split_with_sizes_copy.default: gallium.PIPE_ML_OPERATION_TYPE_SPLIT,
     exir_ops.edge.aten.sum.dim_IntList: gallium.PIPE_ML_OPERATION_TYPE_SUM,
+    exir_ops.edge.aten.amax.default: gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX,
 }
 
 POOLING_STRIDE_MAX = 3
@@ -576,6 +577,8 @@ def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
         return (rank,) if fits_four_dims(node.args[0]) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_SUM:
         return (rank,) if sums_one_axis_keeping_it(node) else None
+    if operation_type == gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX:
+        return (rank,) if reduces_one_axis_keeping_it(node) else None
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         return ((4,) if multiplies_rank_4_batches(node) and
                 places_batches_on_height(node) else None)
@@ -767,6 +770,11 @@ def fill_sum(node: torch.fx.Node, poperation: gallium.pipe_ml_operation):
     poperation.sum.axes = reduced_axis_bit(node)
 
 
+def fill_reduce_max(node: torch.fx.Node,
+                    poperation: gallium.pipe_ml_operation):
+    poperation.reduce_max.axes = reduced_axis_bit(node)
+
+
 def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_ml_operation | None:
     if node.target not in supported_ops:
         return None
@@ -932,6 +940,9 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
 
     elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_SUM:
         fill_sum(node, operation)
+
+    elif operation.type == gallium.PIPE_ML_OPERATION_TYPE_REDUCE_MAX:
+        fill_reduce_max(node, operation)
 
     return operation
 
