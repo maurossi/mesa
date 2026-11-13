@@ -1067,6 +1067,9 @@ dump_graph(struct pipe_tensor *tensors, unsigned tensor_count, struct pipe_ml_op
       case PIPE_ML_OPERATION_TYPE_DIV:
          teflon_debug("%-15s ", "DIV");
          break;
+      case PIPE_ML_OPERATION_TYPE_LOG:
+         teflon_debug("%-15s ", "LOG");
+         break;
       }
 
       char *input_buf = ralloc_strdup(NULL, "");

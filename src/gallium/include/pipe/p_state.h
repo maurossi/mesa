@@ -1128,6 +1128,7 @@ enum pipe_ml_operation_type {
    PIPE_ML_OPERATION_TYPE_SUM,
    PIPE_ML_OPERATION_TYPE_REDUCE_MAX,
    PIPE_ML_OPERATION_TYPE_DIV,
+   PIPE_ML_OPERATION_TYPE_LOG,
 };
 
 enum pipe_ml_pooling_type {
