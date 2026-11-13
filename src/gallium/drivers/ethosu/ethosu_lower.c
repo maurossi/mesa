@@ -1724,6 +1724,29 @@ ethosu_lower_sum(struct ethosu_subgraph *subgraph,
                          false, scale, scale_shift);
 }
 
+static void
+ethosu_lower_reduce_max(struct ethosu_subgraph *subgraph,
+                        const struct pipe_ml_operation *poperation)
+{
+   struct pipe_tensor *input = poperation->input_tensors[0];
+   struct pipe_tensor *output = poperation->output_tensors[0];
+   unsigned depth = input->dims[3];
+   unsigned elements = input->dims[1] * input->dims[2];
+   struct ethosu_feature_map input_fm = {0};
+   struct ethosu_feature_map output_fm = {0};
+
+   set_feature_map(subgraph, input, &input_fm);
+   set_feature_map(subgraph, output, &output_fm);
+
+   input_fm.shape = (struct ethosu_block){depth, elements, 1};
+   set_feature_map_strides(&input_fm, input_fm.shape);
+   output_fm.shape = (struct ethosu_block){1, elements, 1};
+   set_feature_map_strides(&output_fm, output_fm.shape);
+
+   ethosu_append_pool(subgraph, ETHOSU_POOLING_TYPE_MAX, &input_fm,
+                      &output_fm, depth, ETHOSU_ROUNDING_NATURAL);
+}
+
 static double
 clamp_sigmoid8(double x)
 {
@@ -3448,6 +3471,7 @@ ethosu_reader_requires_nhwc(const struct pipe_ml_operation *poperations,
    case PIPE_ML_OPERATION_TYPE_TRANSPOSE:
    case PIPE_ML_OPERATION_TYPE_RESIZE_BILINEAR:
    case PIPE_ML_OPERATION_TYPE_ARGMAX:
+   case PIPE_ML_OPERATION_TYPE_REDUCE_MAX:
       return true;
    default:
       break;
@@ -4218,6 +4242,11 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
 
       case PIPE_ML_OPERATION_TYPE_SUM: {
          ethosu_lower_sum(subgraph, &poperations[i]);
+         break;
+      }
+
+      case PIPE_ML_OPERATION_TYPE_REDUCE_MAX: {
+         ethosu_lower_reduce_max(subgraph, &poperations[i]);
          break;
       }
 

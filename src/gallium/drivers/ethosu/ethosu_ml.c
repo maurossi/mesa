@@ -857,6 +857,25 @@ ethosu_ml_operation_supported(struct pipe_ml_device *pdevice,
                   output->dims[3] == 1;
       break;
    }
+   case PIPE_ML_OPERATION_TYPE_REDUCE_MAX: {
+      struct pipe_tensor *input = operation->input_tensors[0];
+      struct pipe_tensor *output = operation->output_tensors[0];
+
+      supported = !ethosu_ml_device(pdevice)->is_u65 &&
+                  operation->reduce_max.axes == BITFIELD_BIT(3) &&
+                  input->type_size == 1 && output->type_size == 1 &&
+                  input->is_signed == output->is_signed &&
+                  input->scale == output->scale &&
+                  input->zero_point == output->zero_point &&
+                  input->dims[0] == 1 && output->dims[0] == 1 &&
+                  output->dims[1] == input->dims[1] &&
+                  output->dims[2] == input->dims[2] &&
+                  output->dims[3] == 1 && input->dims[1] &&
+                  input->dims[2] && input->dims[3] &&
+                  input->dims[2] <= (1 << 16) / input->dims[1] &&
+                  input->dims[3] <= (1 << 15);
+      break;
+   }
    case PIPE_ML_OPERATION_TYPE_RESIZE: {
       /* NPU only supports 2x nearest neighbor upscaling */
       struct pipe_tensor *input = operation->input_tensors[0];
