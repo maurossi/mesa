@@ -14,6 +14,7 @@ Usage:
   python split_torx_tests.py <models_dir> <output_dir> <stamp_file>
 """
 
+import operator
 import shutil
 import sys
 import warnings
@@ -40,7 +41,6 @@ _EXCLUDED_OPS = {
     "aten.view.default",
     "aten.view_copy.default",
     "aten.unsqueeze.default",
-    "aten.chunk.default",
     "aten.detach.default",
     "aten.to.device",
     "aten._assert_tensor_metadata.default",
@@ -60,12 +60,21 @@ _CONVOLUTION_OPS = {
 }
 
 
+def _is_floating_point(val):
+    return hasattr(val, "dtype") and val.dtype.is_floating_point
+
+
 def _is_interesting_op(node):
     target = str(node.target)
     val = node.meta.get("val")
+    values = val if isinstance(val, (list, tuple)) else [val]
     return (node.op == "call_function" and target.startswith("aten.")
             and target not in _EXCLUDED_OPS
-            and hasattr(val, "dtype") and val.dtype.is_floating_point)
+            and values and all(_is_floating_point(v) for v in values))
+
+
+def _getitem_users(node):
+    return [u for u in node.users if u.target is operator.getitem]
 
 
 def _configure_known_warning_filters() -> None:
@@ -166,6 +175,8 @@ def split_model(pt2_path):
         selected = [node]
         if str(node.target) in _CONVOLUTION_OPS:
             selected = _convolution_chain(node)
+        elif isinstance(node.meta.get("val"), (list, tuple)):
+            selected += _getitem_users(node)
         in_chain.update(selected)
         selected += _dequantize_args(selected)
 
