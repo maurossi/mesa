@@ -114,6 +114,7 @@ torx_abi_layout(unsigned *count)
       offsetof(struct pipe_ml_operation, leakyrelu.alpha),
       offsetof(struct pipe_ml_operation, softmax.beta),
       offsetof(struct pipe_ml_operation, mean.axes),
+      offsetof(struct pipe_ml_operation, sum.axes),
       sizeof(struct pipe_ml_subgraph),
       offsetof(struct pipe_ml_subgraph, device),
       sizeof(struct pipe_ml_device),
@@ -157,6 +158,7 @@ torx_abi_layout(unsigned *count)
       PIPE_ML_OPERATION_TYPE_SOFTMAX,
       PIPE_ML_OPERATION_TYPE_MEAN,
       PIPE_ML_OPERATION_TYPE_EXP,
+      PIPE_ML_OPERATION_TYPE_SUM,
       PIPE_ML_POOLING_TYPE_AVG,
       PIPE_ML_POOLING_TYPE_MAX,
    };
