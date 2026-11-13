@@ -1691,6 +1691,39 @@ ethosu_lower_mean(struct ethosu_subgraph *subgraph,
    free(weights);
 }
 
+static void
+ethosu_lower_sum(struct ethosu_subgraph *subgraph,
+                 const struct pipe_ml_operation *poperation)
+{
+   struct pipe_tensor *input = poperation->input_tensors[0];
+   struct pipe_tensor *output = poperation->output_tensors[0];
+   struct ethosu_feature_map input_fm = {0};
+   struct ethosu_feature_map output_fm = {0};
+   struct ethosu_feature_map sum_fm = {0};
+   struct ethosu_feature_map zero_point_fm = {0};
+   struct ethosu_tensor *sum_tensor;
+   unsigned depth = input->dims[3];
+   int32_t scale_shift;
+   int32_t scale = ethosu_quantize_scale((double)input->scale / output->scale,
+                                         &scale_shift, false);
+
+   set_feature_map(subgraph, input, &input_fm);
+   set_feature_map(subgraph, output, &output_fm);
+
+   sum_tensor = ethosu_add_internal_tensor(subgraph, output_fm.shape, 4);
+   set_internal_feature_map(sum_tensor, output_fm.shape, input->scale, 0,
+                            true, &sum_fm);
+   input_fm.zero_point = 0;
+   ethosu_append_pool(subgraph, ETHOSU_POOLING_TYPE_REDUCE_SUM, &input_fm,
+                      &sum_fm, 1, ETHOSU_ROUNDING_NATURAL);
+
+   set_constant_feature_map(subgraph, (int32_t)depth * input->zero_point,
+                            &zero_point_fm);
+   ethosu_append_eltwise(subgraph, ETHOSU_ELTWISE_TYPE_SUB, &sum_fm,
+                         &zero_point_fm, &output_fm, ETHOSU_ROUNDING_NATURAL,
+                         false, scale, scale_shift);
+}
+
 static double
 clamp_sigmoid8(double x)
 {
@@ -4180,6 +4213,11 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
 
       case PIPE_ML_OPERATION_TYPE_MEAN: {
          ethosu_lower_mean(subgraph, &poperations[i]);
+         break;
+      }
+
+      case PIPE_ML_OPERATION_TYPE_SUM: {
+         ethosu_lower_sum(subgraph, &poperations[i]);
          break;
       }
 
