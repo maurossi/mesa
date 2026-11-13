@@ -159,7 +159,8 @@ def takes_constant(node: torch.fx.Node, operand: int) -> bool:
     operation_type = gallium_operation_type(node)
     if operation_type == gallium.PIPE_ML_OPERATION_TYPE_BATCH_MATMUL:
         return operand == 1
-    return operation_type in BINARY_ELEMENTWISE_OPS
+    return (operation_type in BINARY_ELEMENTWISE_OPS or
+            operation_type == gallium.PIPE_ML_OPERATION_TYPE_CONCATENATION)
 
 
 def fused_activation(node: torch.fx.Node) -> torch.fx.Node | None:

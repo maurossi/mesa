@@ -352,8 +352,10 @@ class TorxSupportedOperators(OperatorSupportBase):
                 return False
             reader = readers[0]
             operands = [operand for operand, arg in enumerate(reader.args)
-                        if isinstance(arg, torch.fx.Node) and
-                        _source(arg) is node]
+                        for a in (arg if isinstance(arg, (list, tuple))
+                                  else [arg])
+                        if isinstance(a, torch.fx.Node) and
+                        _source(a) is node]
             return (len(operands) > 0 and
                     all(takes_constant(reader, operand)
                         for operand in operands) and
