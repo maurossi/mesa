@@ -2547,6 +2547,13 @@ intrinsic("load_fb_layers_v3d", dest_comp=1, flags=[CAN_ELIMINATE, CAN_REORDER])
 # V3D-specific intrinsic to load W coordinate from the fragment shader payload
 intrinsic("load_fep_w_v3d", dest_comp=1, flags=[CAN_ELIMINATE, CAN_REORDER])
 
+# V3D-specific intrinsic to load the address of a UBO, which the driver
+# provides in a uniform. The buffer index is the one that load_ubo takes and
+# it must be constant by the time the backend compiles the shader.
+# src[] = { buffer_index }
+intrinsic("load_ubo_address_v3d", src_comp=[1], dest_comp=1, bit_sizes=[32],
+          flags=[CAN_ELIMINATE, CAN_REORDER])
+
 # Active invocation index within the subgroup.
 # Equivalent to popcount(ballot(true) & ((1 << subgroup_invocation) - 1))
 intrinsic("load_active_subgroup_invocation_agx", dest_comp=1, flags=[CAN_ELIMINATE])
