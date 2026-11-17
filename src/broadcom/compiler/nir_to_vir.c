@@ -536,6 +536,17 @@ emit_tmu_general_address_write(struct v3d_compile *c,
         tmu->ldtmu_count = dest_components;
 }
 
+/* A buffer index that is not constant is the address of the buffer, which
+ * the drivers select among the addresses of the buffers that the access can
+ * use (see v3d_nir_set_buffer_address()).
+ */
+static inline struct qreg
+ntq_get_buffer_address(struct v3d_compile *c, nir_src index)
+{
+        assert(!nir_src_is_const(index));
+        return ntq_get_src(c, index, 0);
+}
+
 /**
  * Implements indirect uniform loads and SSBO accesses through the TMU general
  * memory access interface.
@@ -612,11 +623,16 @@ ntq_emit_tmu_general(struct v3d_compile *c, nir_intrinsic_instr *instr,
                  * is gallium's constant buffer 0 in GL and push constants
                  * in Vulkan)).
                  */
-                uint32_t index = nir_src_as_uint(instr->src[0]) + 1;
-                base_offset =
-                        vir_uniform(c, QUNIFORM_UBO_ADDR,
-                                    v3d_unit_data_create(index, const_offset));
-                const_offset = 0;
+                if (nir_src_is_const(instr->src[0])) {
+                        uint32_t index = nir_src_as_uint(instr->src[0]) + 1;
+                        base_offset =
+                                vir_uniform(c, QUNIFORM_UBO_ADDR,
+                                            v3d_unit_data_create(index,
+                                                                 const_offset));
+                        const_offset = 0;
+                } else {
+                        base_offset = ntq_get_buffer_address(c, instr->src[0]);
+                }
         } else if (is_shared_or_scratch) {
                 /* Shared and scratch variables have no buffer index, and all
                  * start from a common base that we set up at the start of
@@ -637,8 +653,13 @@ ntq_emit_tmu_general(struct v3d_compile *c, nir_intrinsic_instr *instr,
                 base_offset = vir_uniform_ui(c, 0);
         } else {
                 uint32_t idx = is_store ? 1 : 0;
-                base_offset = vir_uniform(c, QUNIFORM_SSBO_OFFSET,
-                                          nir_src_comp_as_uint(instr->src[idx], 0));
+                if (nir_src_is_const(instr->src[idx])) {
+                        base_offset =
+                                vir_uniform(c, QUNIFORM_SSBO_OFFSET,
+                                            nir_src_comp_as_uint(instr->src[idx], 0));
+                } else {
+                        base_offset = ntq_get_buffer_address(c, instr->src[idx]);
+                }
         }
 
         /* We are ready to emit TMU register writes now, but before we actually
@@ -3044,6 +3065,10 @@ ntq_emit_inline_ubo_load(struct v3d_compile *c, nir_intrinsic_instr *instr)
         if (c->compiler->max_inline_uniform_buffers <= 0)
                 return false;
 
+        /* Inline UBOs are not arrays, so a buffer address is a regular UBO */
+        if (!nir_src_is_const(instr->src[0]))
+                return false;
+
         /* Regular UBOs start after inline UBOs */
         uint32_t index = nir_src_as_uint(instr->src[0]);
         if (index >= c->compiler->max_inline_uniform_buffers)
@@ -3563,15 +3588,24 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
         bool is_ubo = instr->intrinsic == nir_intrinsic_load_ubo;
         bool is_ssbo = instr->intrinsic == nir_intrinsic_load_ssbo;
 
+        /* A buffer index that is not constant is the address of the buffer
+         * (see ntq_get_buffer_address()).
+         */
+        bool is_address = !is_uniform && !nir_src_is_const(instr->src[0]);
+
         /* Every ldunifa auto-increments the unifa address by 4 bytes, so our
          * current unifa offset is 4 bytes ahead of the offset of the last load.
          */
         static const int32_t max_unifa_skip_dist =
                 MAX_UNIFA_SKIP_DISTANCE - 4;
 
-        /* We can only use unifa if the offset is uniform */
+        /* We can only use unifa if the offset is uniform, and the same goes
+         * for the buffer address when we don't have a constant buffer index.
+         */
         nir_src offset = is_uniform ? instr->src[0] : instr->src[1];
         if (nir_src_is_divergent(&offset))
+                return false;
+        if (is_address && nir_src_is_divergent(&instr->src[0]))
                 return false;
 
         /* Emitting loads from unifa may not be safe under non-uniform control
@@ -3585,12 +3619,20 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
          * and the latter also program the TMU to only load values for
          * enabled lanes. Other temps should have all their lanes valid.
          *
+         * The same applies to the buffer address. A phi of buffer addresses
+         * is a register by now, and since the shader was in LCSSA form when
+         * divergence was analyzed, the register of an address that is used
+         * after a loop where the lanes left in different iterations is
+         * divergent, and so is a select of it: the check above already
+         * rejected those.
+         *
          * The following CTS test can be used to trigger the problem, which
          * causes a GMP violations in the sim without this check:
          * dEQP-VK.subgroups.ballot_broadcast.graphics.subgroupbroadcastfirst_int
          */
         if (vir_in_nonuniform_control_flow(c) &&
-            nir_src_might_have_invalid_lanes(c, offset)) {
+            (nir_src_might_have_invalid_lanes(c, offset) ||
+             (is_address && nir_src_might_have_invalid_lanes(c, instr->src[0])))) {
                 return false;
         }
 
@@ -3636,17 +3678,31 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
                (bit_size == 16 && value_skips <= 1) ||
                (bit_size == 8  && value_skips <= 3));
 
-        /* Both Vulkan and OpenGL reserve index 0 for uniforms / push
+        /* We only use this index below to check if a buffer load comes from
+         * the same buffer as the previous ldunifa load, so we only need to
+         * ensure that loads with a buffer address get a unique index.
+         *
+         * Both Vulkan and OpenGL reserve index 0 for uniforms / push
          * constants.
          */
-        uint32_t index = is_uniform ? 0 : nir_src_as_uint(instr->src[0]);
+        uint32_t index;
+        if (is_uniform) {
+                index = 0;
+        } else if (is_address) {
+                /* Track the unifa address of these with the SSA index of the
+                 * buffer address, which can't be taken for a buffer index.
+                 */
+                index = (1u << 31) | instr->src[0].ssa->index;
+        } else {
+                index = nir_src_as_uint(instr->src[0]);
 
-        /* QUNIFORM_UBO_ADDR takes a UBO index shifted up by 1 since we use
-         * index 0 for Gallium's constant buffer (GL) or push constants
-         * (Vulkan).
-         */
-        if (is_ubo)
-                index++;
+                /* QUNIFORM_UBO_ADDR takes a UBO index shifted up by 1 since
+                 * we use index 0 for Gallium's constant buffer (GL) or push
+                 * constants (Vulkan).
+                 */
+                if (is_ubo)
+                        index++;
+        }
 
         /* We can only keep track of the last unifa address we used with
          * constant offset loads. If the new load targets the same buffer and
@@ -3672,7 +3728,22 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
                 c->current_unifa_offset = const_offset;
         }
 
-        if (!skip_unifa) {
+        if (!skip_unifa && is_address) {
+                struct qreg base_offset =
+                        ntq_get_buffer_address(c, instr->src[0]);
+                struct qreg unifa = vir_reg(QFILE_MAGIC, V3D_QPU_WADDR_UNIFA);
+                if (dynamic_src) {
+                        vir_ADD_dest(c, unifa, base_offset,
+                                     ntq_get_src(c, offset, 0));
+                } else if (const_offset != 0) {
+                        vir_ADD_dest(c, unifa, base_offset,
+                                     vir_uniform_ui(c, const_offset));
+                } else {
+                        vir_MOV_dest(c, unifa, base_offset);
+                }
+        } else if (!skip_unifa) {
+                struct qinst *prev_inst =
+                        (struct qinst *)c->cur_block->instructions.prev;
                 struct qreg base_offset = !is_ssbo ?
                         vir_uniform(c, QUNIFORM_UBO_ADDR,
                                     v3d_unit_data_create(index, const_offset)) :
@@ -3685,11 +3756,13 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
                                  * ldunif load directly into it. We can't
                                  * do this if we have not actually emitted
                                  * ldunif and are instead reusing a previous
-                                 * one.
+                                 * one. Check for this by making sure we
+                                 * actually emitted a new ldunif.
                                  */
                                 struct qinst *inst =
                                         (struct qinst *)c->cur_block->instructions.prev;
-                                if (inst == c->defs[base_offset.index]) {
+                                if (inst != prev_inst &&
+                                    inst == c->defs[base_offset.index]) {
                                    inst->dst = unifa;
                                    c->defs[base_offset.index] = NULL;
                                 } else {
@@ -3903,6 +3976,27 @@ ntq_emit_intrinsic(struct v3d_compile *c, nir_intrinsic_instr *instr)
                  * policy as general TMU.
                  */
                 c->has_general_tmu_load = true;
+                break;
+
+        case nir_intrinsic_load_ubo_address_v3d:
+                /* QUNIFORM_UBO_ADDR takes a UBO index shifted up by 1, as
+                 * in ntq_emit_tmu_general().
+                 */
+                assert(nir_src_is_const(instr->src[0]));
+                ntq_store_def(c, &instr->def, 0,
+                              vir_uniform(c, QUNIFORM_UBO_ADDR,
+                                          v3d_unit_data_create(
+                                                  nir_src_as_uint(instr->src[0]) + 1,
+                                                  0)));
+                break;
+
+        case nir_intrinsic_load_ssbo_address:
+                assert(nir_src_is_const(instr->src[0]));
+                assert(nir_src_is_const(instr->src[1]));
+                assert(nir_src_as_uint(instr->src[1]) == 0);
+                ntq_store_def(c, &instr->def, 0,
+                              vir_uniform(c, QUNIFORM_SSBO_OFFSET,
+                                          nir_src_comp_as_uint(instr->src[0], 0)));
                 break;
 
         case nir_intrinsic_get_ssbo_size:

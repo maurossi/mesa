@@ -1241,6 +1241,17 @@ void v3d_nir_replace_with_index_ladder(nir_builder *b, nir_instr *instr,
                                        nir_def *index, unsigned count,
                                        v3d_index_leaf_cb leaf,
                                        void *data);
+nir_def *v3d_nir_build_index_select(nir_builder *b, nir_def *index,
+                                    unsigned count,
+                                    v3d_index_leaf_cb leaf,
+                                    void *data);
+nir_def *v3d_nir_load_buffer_address(nir_builder *b, bool is_ubo,
+                                     nir_def *index);
+void v3d_nir_set_buffer_address(nir_intrinsic_instr *access, nir_src *index,
+                                nir_def *address);
+bool v3d_nir_buffer_index_is_address(nir_def *index);
+bool v3d_nir_lower_buffer_address_size(nir_shader *s);
+bool v3d_nir_buffer_indices_are_valid(nir_shader *s);
 
 nir_def *v3d_nir_get_tlb_color(nir_builder *b, int rt,
                                int sample, unsigned component,

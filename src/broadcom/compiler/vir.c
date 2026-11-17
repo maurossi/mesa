@@ -1539,11 +1539,30 @@ nir_instr_as_constant_ubo_load(nir_instr *inst)
         if (intr->intrinsic != nir_intrinsic_load_ubo)
                 return NULL;
 
-        assert(nir_src_is_const(intr->src[0]));
         if (!nir_src_is_const(intr->src[1]))
                 return NULL;
 
         return intr;
+}
+
+/* Two UBO loads read the same buffer if they have the same constant buffer
+ * index or the same buffer address (see v3d_nir_set_buffer_address()).
+ *
+ * Addresses are compared by SSA value. The drivers build a select of
+ * addresses for each access, but those of accesses with the same index are
+ * identical and CSE has merged them by now.
+ *
+ * FIXME: an address that goes through a phi is a register here, and each load
+ * reads it with its own load_reg, so the SSA values won't match in that case
+ * and those loads are not sorted together.
+ */
+static bool
+ubo_loads_same_buffer(nir_intrinsic_instr *a, nir_intrinsic_instr *b)
+{
+        if (nir_src_is_const(a->src[0]) && nir_src_is_const(b->src[0]))
+                return nir_src_as_uint(a->src[0]) == nir_src_as_uint(b->src[0]);
+
+        return a->src[0].ssa == b->src[0].ssa;
 }
 
 static bool
@@ -1553,7 +1572,6 @@ v3d_nir_sort_constant_ubo_load(nir_block *block, nir_intrinsic_instr *ref)
 
         nir_instr *ref_inst = &ref->instr;
         uint32_t ref_offset = nir_src_as_uint(ref->src[1]);
-        uint32_t ref_index = nir_src_as_uint(ref->src[0]);
 
         /* Go through all instructions after ref searching for constant UBO
          * loads for the same UBO index.
@@ -1593,9 +1611,7 @@ v3d_nir_sort_constant_ubo_load(nir_block *block, nir_intrinsic_instr *ref)
                 }
                 uint32_t offset = nir_src_as_uint(intr->src[1]);
 
-                assert(nir_src_is_const(intr->src[0]));
-                uint32_t index = nir_src_as_uint(intr->src[0]);
-                if (index != ref_index) {
+                if (!ubo_loads_same_buffer(intr, ref)) {
                        seq_break = true;
                        continue;
                 }
@@ -1652,7 +1668,7 @@ v3d_nir_sort_constant_ubo_load(nir_block *block, nir_intrinsic_instr *ref)
                         if (!nir_src_is_const(tmp_intr->src[1]))
                                 break;
 
-                        if (nir_src_as_uint(tmp_intr->src[0]) != index)
+                        if (!ubo_loads_same_buffer(tmp_intr, intr))
                                 break;
 
                         uint32_t tmp_offset = nir_src_as_uint(tmp_intr->src[1]);
@@ -1681,7 +1697,8 @@ v3d_nir_sort_constant_ubo_load(nir_block *block, nir_intrinsic_instr *ref)
                  * We don't care about the UBO index definition because that
                  * is optimized to be reused by all UBO loads for the same
                  * index and therefore is certain to be defined before the
-                 * first UBO load that uses it.
+                 * first UBO load that uses it. The same goes for a buffer
+                 * address, which is the same definition for all of them.
                  */
                 nir_instr *offset_inst = NULL;
                 tmp = inst;
@@ -2026,11 +2043,14 @@ v3d_attempt_compile(struct v3d_compile *c)
 
         if (c->key->robust_uniform_access || c->key->robust_storage_access ||
             c->key->robust_image_access || c->key->robust_image_access_2) {
-                /* nir_lower_robust_access assumes constant buffer
-                 * indices on ubo/ssbo intrinsics so run copy propagation and
-                 * constant folding passes before we run the lowering to warrant
-                 * this. We also want to run the lowering before v3d_optimize to
-                 * clean-up redundant get_buffer_size calls produced in the pass.
+                /* nir_lower_robust_access queries the size of the buffers
+                 * with the buffer index of the ubo/ssbo intrinsics, which
+                 * must be a constant or a buffer address (see
+                 * v3d_nir_lower_buffer_address_size), so run copy
+                 * propagation and constant folding passes before we run the
+                 * lowering to warrant this. We also want to run the lowering
+                 * before v3d_optimize to clean-up redundant get_buffer_size
+                 * calls produced in the pass.
                  */
                 NIR_PASS(_, c->s, nir_opt_copy_prop);
                 NIR_PASS(_, c->s, nir_opt_constant_folding);
@@ -2039,6 +2059,12 @@ v3d_attempt_compile(struct v3d_compile *c)
                          should_lower_robustness, c->key);
                 c->robust_access_lowered = true;
         }
+
+        /* v3d_nir_lower_null_descriptors and nir_lower_robust_access query
+         * the size of the buffers of the accesses they lower, so this
+         * lowering needs to run after them.
+         */
+        NIR_PASS(_, c->s, v3d_nir_lower_buffer_address_size);
 
         NIR_PASS(_, c->s, nir_lower_vars_to_scratch,
                  0,
@@ -2137,6 +2163,14 @@ v3d_attempt_compile(struct v3d_compile *c)
                 NIR_PASS(_, c->s, nir_opt_load_skip_helpers,
                          &skip_helper_options);
         }
+
+        /* A buffer index that is neither a constant nor a buffer address
+         * (a dynamic index that the driver did not lower) would be used as
+         * the address of the buffer. The drivers must not get here with one.
+         * Check it while the shader is in SSA, as a phi of buffer addresses
+         * becomes a register.
+         */
+        assert(v3d_nir_buffer_indices_are_valid(c->s));
 
         NIR_PASS(_, c->s, nir_convert_from_ssa, true, true);
 
