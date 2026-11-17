@@ -1235,6 +1235,13 @@ bool v3d_nir_lower_algebraic(struct nir_shader *shader, const struct v3d_compile
 bool v3d_nir_lower_tlb_loads(nir_shader *s, struct v3d_compile *c);
 bool v3d_nir_lower_blend(nir_shader *s, struct v3d_compile *c);
 
+typedef nir_def *(*v3d_index_leaf_cb)(nir_builder *b, unsigned elem,
+                                      void *data);
+void v3d_nir_replace_with_index_ladder(nir_builder *b, nir_instr *instr,
+                                       nir_def *index, unsigned count,
+                                       v3d_index_leaf_cb leaf,
+                                       void *data);
+
 nir_def *v3d_nir_get_tlb_color(nir_builder *b, int rt,
                                int sample, unsigned component,
                                unsigned num_components);
