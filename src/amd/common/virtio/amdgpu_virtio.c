@@ -9,10 +9,7 @@
 #include <string.h>
 #include <errno.h>
 #include <assert.h>
-#include <xf86drm.h>
-#include <libsync.h>
 
-#include <dlfcn.h>
 #include "amdgpu.h"
 
 #include "amdgpu_virtio_private.h"
@@ -20,6 +17,14 @@
 
 #include "util/log.h"
 #include "util/u_math.h"
+#include "util/detect_os.h"
+
+#if !DETECT_OS_WINDOWS
+#include <xf86drm.h>
+#include <libsync.h>
+
+#include <dlfcn.h>
+#endif
 
 int
 amdvgpu_query_info(amdvgpu_device_handle dev, struct drm_amdgpu_info *info)
@@ -420,8 +425,7 @@ amdvgpu_cs_submit_raw2(amdvgpu_device_handle dev, uint32_t ctx_id,
 
    if (ret == 0 && fence_fd_ptr) {
       /* Sync execution */
-      sync_wait(*fence_fd_ptr, -1);
-      close(*fence_fd_ptr);
+      vdrm_wait_fence(dev->vdev, *fence_fd_ptr);
       vdrm_host_sync(dev->vdev, &req->hdr);
    }
 

@@ -7,12 +7,15 @@
 #include "amdgpu_virtio_private.h"
 
 #include "util/bitscan.h"
+#include "util/detect_os.h"
 #include "util/log.h"
 #include "util/os_file.h"
 #include "util/u_debug.h"
 #include "util/u_sync_provider.h"
 
+#if !DETECT_OS_WINDOWS
 #include <xf86drm.h>
+#endif
 
 /* amdvgpu_device manage the virtual GPU.
  *
@@ -24,6 +27,7 @@
 static simple_mtx_t dev_mutex = SIMPLE_MTX_INITIALIZER;
 static amdvgpu_device_handle dev_list;
 
+#if !DETECT_OS_WINDOWS
 static int fd_compare(int fd1, int fd2)
 {
    char *name1 = drmGetPrimaryDeviceNameFromFd(fd1);
@@ -42,6 +46,7 @@ static int fd_compare(int fd1, int fd2)
 
    return result;
 }
+#endif
 
 static void amdvgpu_device_reference(struct amdvgpu_device **dst,
                                      struct amdvgpu_device *src)
@@ -97,6 +102,9 @@ int amdvgpu_device_deinitialize(amdvgpu_device_handle dev) {
 int amdvgpu_device_initialize(int fd, uint32_t *drm_major, uint32_t *drm_minor,
                               amdvgpu_device_handle* dev_out,
                               struct util_sync_provider **p) {
+#if DETECT_OS_WINDOWS
+   UNREACHABLE("stub: amdvgpu_device_initialize");
+#else
    simple_mtx_lock(&dev_mutex);
    amdvgpu_device_handle dev;
    uint32_t gfx_version = 0;
@@ -217,4 +225,5 @@ init_sync_provider:
       *p = util_sync_provider_drm(dev->fd);
 
    return 0;
+#endif
 }

@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include "amdgpu.h"
-#include "amdgpu_drm.h"
+#include "drm-uapi/amdgpu_drm.h"
 #ifdef __GNUC__
 # pragma GCC diagnostic push
 # pragma GCC diagnostic error "-Wpadded"
