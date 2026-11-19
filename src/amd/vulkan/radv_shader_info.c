@@ -995,6 +995,8 @@ static void
 gather_shader_info_task(const struct radv_compiler_info *compiler_info, const nir_shader *nir,
                         const struct radv_shader_stage_key *stage_key, struct radv_shader_info *info)
 {
+   info->ms.task_payload_size = nir->info.task_payload_size;
+
    /* Task shaders always need these for the I/O lowering even if the API shader doesn't actually
     * use them.
     */

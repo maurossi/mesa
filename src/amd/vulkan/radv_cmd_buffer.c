@@ -9624,6 +9624,9 @@ radv_bind_task_shader(struct radv_cmd_buffer *cmd_buffer, const struct radv_shad
    if (radv_get_user_sgpr_info(ts, AC_UD_TASK_STATE)->sgpr_idx != -1)
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY(TASK_STATE);
 
+   /* Mesh payload reads require a matching payload from the task shader. */
+   cmd_buffer->queue_state.task_payload_size_needed =
+      MAX2(cmd_buffer->queue_state.task_payload_size_needed, ts->info.ms.task_payload_size);
    cmd_buffer->queue_state.task_rings_needed = true;
 }
 
@@ -10708,6 +10711,7 @@ radv_merge_queue_state(const struct radv_cmd_buffer_queue_state *src, struct rad
    dst->compute_scratch_waves_wanted = MAX2(dst->compute_scratch_waves_wanted, src->compute_scratch_waves_wanted);
    dst->esgs_ring_size_needed = MAX2(dst->esgs_ring_size_needed, src->esgs_ring_size_needed);
    dst->gsvs_ring_size_needed = MAX2(dst->gsvs_ring_size_needed, src->gsvs_ring_size_needed);
+   dst->task_payload_size_needed = MAX2(dst->task_payload_size_needed, src->task_payload_size_needed);
 
    dst->tess_rings_needed |= src->tess_rings_needed;
    dst->task_rings_needed |= src->task_rings_needed;

@@ -491,6 +491,7 @@ struct radv_cmd_buffer_queue_state {
    uint32_t compute_scratch_waves_wanted;
    uint32_t esgs_ring_size_needed;
    uint32_t gsvs_ring_size_needed;
+   uint32_t task_payload_size_needed;
    bool tess_rings_needed;
    bool task_rings_needed;
    bool mesh_scratch_ring_needed;
