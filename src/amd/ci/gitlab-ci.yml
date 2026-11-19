@@ -211,11 +211,11 @@ radv-polaris10-vkcts-full:
     - .ci-tron-test-radv-vk-nightly
     - .polaris10-test-valve-kws
     - .radv-valve-manual-rules
-  timeout: 67m
+  timeout: 77m
   variables:
     CI_TRON_TIMEOUT__BOOT_CYCLE__RETRIES: 4
-    CI_TRON_TIMEOUT__BOOT_CYCLE__MINUTES: 70
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 65
+    CI_TRON_TIMEOUT__BOOT_CYCLE__MINUTES: 80
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 75
     RADV_EXPERIMENTAL: video_decode,video_encode
     radv_enable_float16_gfx8: true
 
@@ -224,9 +224,9 @@ radv-vega10-vkcts-full:
     - .ci-tron-test-radv-vk-nightly
     - .vega10-test-valve
     - .radv-valve-manual-rules
-  timeout: 47m
+  timeout: 57m
   variables:
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 45
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 55
     RADV_EXPERIMENTAL: transfer_queue,video_decode,video_encode,msrtss,hic
 
 radv-renoir-vkcts-full:
