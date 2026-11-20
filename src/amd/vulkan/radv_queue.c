@@ -2082,11 +2082,16 @@ radv_queue_init(struct radv_device *device, struct radv_queue *queue, int idx,
          goto fail;
    }
 
-   if (queue->state.qf == RADV_QUEUE_SPARSE) {
+   if (queue->state.qf == RADV_QUEUE_SPARSE)
       queue->vk.driver_submit = radv_queue_sparse_submit;
-      vk_queue_enable_submit_thread(&queue->vk);
-   } else {
+   else
       queue->vk.driver_submit = radv_queue_submit;
+
+   /* Enable submit_thread for virtio to let vkQueueSubmit return early */
+   if (queue->state.qf == RADV_QUEUE_SPARSE || pdev->info.is_virtio) {
+      result = vk_queue_enable_submit_thread(&queue->vk);
+      if (result != VK_SUCCESS)
+         goto fail;
    }
 
    result = radv_queue_init_utrace_command_pool(device, queue);
