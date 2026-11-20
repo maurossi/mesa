@@ -563,6 +563,7 @@ struct lower_pipeline_layout_state {
    struct v3dv_pipeline *pipeline;
    const struct v3dv_pipeline_layout *layout;
    bool needs_default_sampler_state;
+   bool unsupported;
 };
 
 
@@ -620,6 +621,115 @@ pipeline_get_descriptor_map(struct v3dv_pipeline *pipeline,
    }
 }
 
+/* Returns the number of blocks that the shader can index in the binding of
+ * res: the length of its block arrays, bounded by the binding layout.
+ */
+static unsigned
+dyn_buffer_array_length(nir_shader *s, nir_intrinsic_instr *res,
+                        const struct v3dv_pipeline_layout *layout)
+{
+   assert(res->intrinsic == nir_intrinsic_vulkan_resource_index);
+
+   const unsigned set = nir_intrinsic_desc_set(res);
+   const unsigned binding = nir_intrinsic_binding(res);
+   const unsigned max =
+      MAX2(layout->set[set].layout->binding[binding].array_size, 1);
+
+   /* Vulkan allows descriptor aliases, so we can have multiple NIR variables
+    * pointing to the same resource, we want the max length across all
+    * aliases.
+    */
+   unsigned length = 0;
+   nir_foreach_variable_with_modes(var, s, nir_var_mem_ubo | nir_var_mem_ssbo) {
+      if (var->data.descriptor_set != set || var->data.binding != binding)
+         continue;
+
+      if (!glsl_type_is_array(var->type)) {
+         length = MAX2(length, 1);
+         continue;
+      }
+
+      unsigned var_length = glsl_get_aoa_size(var->type);
+      if (var_length == 0)
+         return max;
+      length = MAX2(length, var_length);
+   }
+
+   return length ? MIN2(length, max) : max;
+}
+
+/* Returns the index that the backend uses for an element of a UBO/SSBO
+ * binding, adding it to the descriptor map.
+ */
+static unsigned
+buffer_map_index(nir_shader *s, nir_intrinsic_instr *instr, unsigned elem,
+                 struct lower_pipeline_layout_state *state)
+{
+   assert(instr->intrinsic == nir_intrinsic_vulkan_resource_index);
+
+   unsigned set = nir_intrinsic_desc_set(instr);
+   unsigned binding = nir_intrinsic_binding(instr);
+   struct v3dv_descriptor_set_binding_layout *binding_layout =
+      &state->layout->set[set].layout->binding[binding];
+
+   struct v3dv_descriptor_map *descriptor_map =
+      pipeline_get_descriptor_map(state->pipeline, binding_layout->type,
+                                  s->info.stage, false);
+
+   /* At compile-time we will need to know if we are processing a UBO load
+    * for an inline or a regular UBO so we can handle inline loads like
+    * push constants. At the NIR level, however, the inline information is
+    * gone, so we rely on the index to make this distinction.
+    * Particularly, we reserve indices 1..MAX_INLINE_UNIFORM_BUFFERS for
+    * inline buffers. This means that at the descriptor map level
+    * we store inline buffers at slots 0..MAX_INLINE_UNIFORM_BUFFERS - 1,
+    * and regular UBOs at indices starting from MAX_INLINE_UNIFORM_BUFFERS.
+    */
+   uint32_t start_index = 0;
+   if (binding_layout->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
+       binding_layout->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) {
+      start_index += MAX_INLINE_UNIFORM_BUFFERS;
+   }
+
+   return descriptor_map_add(descriptor_map, set, binding, elem,
+                             binding_layout->array_size,
+                             start_index,
+                             true /* sampler_is_32b: doesn't really apply for this case */,
+                             0);
+}
+
+struct dyn_res_index_leaf_data {
+   nir_intrinsic_instr *instr;
+   struct lower_pipeline_layout_state *state;
+};
+
+static nir_def *
+emit_dyn_res_index_leaf(nir_builder *b, unsigned elem, void *_data)
+{
+   struct dyn_res_index_leaf_data *data = _data;
+   return nir_imm_int(b, buffer_map_index(b->shader, data->instr, elem,
+                                          data->state));
+}
+
+/* Lowers a resource index with a non-constant array index: selects the
+ * index that each element of the binding has with a constant index. The
+ * result identifies the block, which is all that a use like a pointer
+ * comparison needs. If nothing uses it, DCE removes the select.
+ */
+static void
+lower_dyn_res_index(nir_builder *b, nir_intrinsic_instr *instr,
+                    struct lower_pipeline_layout_state *state)
+{
+   struct dyn_res_index_leaf_data data = { instr, state };
+   const unsigned count =
+      dyn_buffer_array_length(b->shader, instr, state->layout);
+   nir_def *index =
+      v3d_nir_build_index_select(b, instr->src[0].ssa, count,
+                                 emit_dyn_res_index_leaf, &data);
+
+   nir_def_replace(&instr->def, nir_vec2(b, index, nir_imm_int(b, 0)));
+}
+
 /* Gathers info from the intrinsic (set and binding) and then lowers it so it
  * could be used by the v3d_compiler */
 static void
@@ -644,38 +754,12 @@ lower_vulkan_resource_index(nir_builder *b,
    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
    case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
    case VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK: {
-      struct v3dv_descriptor_map *descriptor_map =
-         pipeline_get_descriptor_map(state->pipeline, binding_layout->type,
-                                     b->shader->info.stage, false);
-
       if (!const_val) {
-         mesa_loge("V3D_WEBGPU_OVERRIDE: Dawn shader uses dynamic descriptor "
-                   "indexing (type=%d) which is not implemented — expect "
-                   "corruption", binding_layout->type);
-         UNREACHABLE("non-constant vulkan_resource_index array index");
+         lower_dyn_res_index(b, instr, state);
+         return;
       }
 
-      /* At compile-time we will need to know if we are processing a UBO load
-       * for an inline or a regular UBO so we can handle inline loads like
-       * push constants. At the level of NIR level however, the inline
-       * information is gone, so we rely on the index to make this distinction.
-       * Particularly, we reserve indices 1..MAX_INLINE_UNIFORM_BUFFERS for
-       * inline buffers. This means that at the descriptor map level
-       * we store inline buffers at slots 0..MAX_INLINE_UNIFORM_BUFFERS - 1,
-       * and regular UBOs at indices starting from MAX_INLINE_UNIFORM_BUFFERS.
-       */
-      uint32_t start_index = 0;
-      if (binding_layout->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
-          binding_layout->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) {
-         start_index += MAX_INLINE_UNIFORM_BUFFERS;
-      }
-
-      index = descriptor_map_add(descriptor_map, set, binding,
-                                 const_val->u32,
-                                 binding_layout->array_size,
-                                 start_index,
-                                 true /* sampler_is_32b: doesn't really apply for this case */,
-                                 0);
+      index = buffer_map_index(b->shader, instr, const_val->u32, state);
       break;
    }
 
@@ -930,6 +1014,17 @@ lower_intrinsic(nir_builder *b,
       lower_vulkan_resource_index(b, instr, state);
       return true;
 
+   case nir_intrinsic_vulkan_resource_reindex:
+      /* fold_res_reindex() replaced the ones that valid SPIR-V can produce.
+       * The binding of any other is not known, so the shader can't be
+       * compiled.
+       */
+      mesa_loge("v3dv: unsupported vulkan_resource_reindex in %s shader",
+                broadcom_shader_stage_name(
+                   mesa_shader_stage_to_broadcom(b->shader->info.stage)));
+      state->unsupported = true;
+      return false;
+
    case nir_intrinsic_load_vulkan_descriptor: {
       /* Loading the descriptor happens as part of load/store instructions,
        * so for us this is a no-op.
@@ -979,7 +1074,8 @@ static bool
 lower_pipeline_layout_info(nir_shader *shader,
                            struct v3dv_pipeline *pipeline,
                            const struct v3dv_pipeline_layout *layout,
-                           bool *needs_default_sampler_state)
+                           bool *needs_default_sampler_state,
+                           bool *unsupported)
 {
    bool progress = false;
 
@@ -994,6 +1090,7 @@ lower_pipeline_layout_info(nir_shader *shader,
                                            &state);
 
    *needs_default_sampler_state = state.needs_default_sampler_state;
+   *unsupported = state.unsupported;
 
    return progress;
 }
@@ -1858,7 +1955,65 @@ link_shaders(nir_shader *producer, nir_shader *consumer)
    }
 }
 
-static void
+/* vulkan_resource_reindex adds to the array index of a resource index.
+ * spirv_to_nir emits it when the array of blocks that is indexed is not a
+ * variable, like a pointer to the array that a function takes as a
+ * parameter. After inlining its source is the vulkan_resource_index of the
+ * array: SPIR-V does not allow selecting between pointers to arrays of
+ * blocks. Replace it with a vulkan_resource_index of the same binding, so
+ * the pipeline layout only has to deal with those.
+ */
+static bool
+fold_res_reindex(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+{
+   if (intr->intrinsic != nir_intrinsic_vulkan_resource_reindex)
+      return false;
+
+   nir_instr *src_instr = nir_def_instr(intr->src[0].ssa);
+
+   /* An undefined pointer to the array, which stays undefined */
+   if (src_instr->type == nir_instr_type_undef ||
+       src_instr->type == nir_instr_type_load_const) {
+      nir_def_replace(&intr->def, intr->src[0].ssa);
+      return true;
+   }
+
+   /* Valid SPIR-V doesn't get here with anything else: a variable pointer
+    * can't point to an array of blocks. If a release build gets here, we
+    * return false and the compile will fail when the pipeline layout
+    * lowering sees the unlowered reindex intrinsic.
+    */
+   const bool is_res_index =
+      src_instr->type == nir_instr_type_intrinsic &&
+      nir_instr_as_intrinsic(src_instr)->intrinsic ==
+         nir_intrinsic_vulkan_resource_index;
+   assert(is_res_index);
+   if (!is_res_index)
+      return false;
+   nir_intrinsic_instr *src = nir_instr_as_intrinsic(src_instr);
+
+   b->cursor = nir_before_instr(&intr->instr);
+   nir_def *elem;
+   if (nir_src_is_const(src->src[0]) && nir_src_is_const(intr->src[1])) {
+      /* Keep a constant element constant */
+      elem = nir_imm_int(b, nir_src_as_uint(src->src[0]) +
+                            nir_src_as_uint(intr->src[1]));
+   } else {
+      elem = nir_iadd(b, nir_u2u32(b, src->src[0].ssa),
+                      nir_u2u32(b, intr->src[1].ssa));
+   }
+
+   nir_intrinsic_instr *res =
+      nir_instr_as_intrinsic(nir_instr_clone(b->shader, &src->instr));
+   res->src[0] = nir_src_for_ssa(elem);
+   nir_builder_instr_insert(b, &res->instr);
+
+   nir_def_replace(&intr->def, &res->def);
+   return true;
+}
+
+/* Returns false if the shader uses something that we can't lower. */
+static bool
 pipeline_lower_nir(struct v3dv_pipeline *pipeline,
                    struct v3dv_pipeline_stage *p_stage,
                    struct v3dv_pipeline_layout *layout)
@@ -1867,6 +2022,15 @@ pipeline_lower_nir(struct v3dv_pipeline *pipeline,
 
    assert(pipeline->shared_data &&
           pipeline->shared_data->maps[p_stage->stage]);
+
+   /* The resource indices that this leaves without uses must be gone before
+    * the pipeline layout adds their blocks to the descriptor maps.
+    */
+   bool progress = false;
+   NIR_PASS(progress, p_stage->nir, nir_shader_intrinsics_pass,
+            fold_res_reindex, nir_metadata_control_flow, NULL);
+   if (progress)
+      NIR_PASS(_, p_stage->nir, nir_opt_dce);
 
    NIR_PASS(_, p_stage->nir, nir_vk_lower_ycbcr_tex,
             lookup_ycbcr_conversion, layout);
@@ -1892,8 +2056,9 @@ pipeline_lower_nir(struct v3dv_pipeline *pipeline,
 
    /* Apply the actual pipeline layout to UBOs, SSBOs, and textures */
    bool needs_default_sampler_state = false;
+   bool unsupported = false;
    NIR_PASS(_, p_stage->nir, lower_pipeline_layout_info, pipeline, layout,
-            &needs_default_sampler_state);
+            &needs_default_sampler_state, &unsupported);
 
    /* If in the end we didn't need to use the default sampler states and the
     * shader doesn't need any other samplers, get rid of them so we can
@@ -1904,6 +2069,8 @@ pipeline_lower_nir(struct v3dv_pipeline *pipeline,
       maps->sampler_map.num_desc = 0;
 
    p_stage->feedback.duration += os_time_get_nano() - stage_start;
+
+   return !unsupported;
 }
 
 /**
@@ -2745,15 +2912,18 @@ pipeline_compile_graphics(struct v3dv_pipeline *pipeline,
       struct v3dv_subpass *subpass = &pass->subpasses[pCreateInfo->subpass];
       NIR_PASS(_, p_stage_fs->nir, lower_tlb_input_attachments, subpass);
    }
-   pipeline_lower_nir(pipeline, p_stage_fs, pipeline->layout);
+   if (!pipeline_lower_nir(pipeline, p_stage_fs, pipeline->layout))
+      return VK_ERROR_UNKNOWN;
    lower_fs_io(p_stage_fs->nir);
 
    if (p_stage_gs) {
-      pipeline_lower_nir(pipeline, p_stage_gs, pipeline->layout);
+      if (!pipeline_lower_nir(pipeline, p_stage_gs, pipeline->layout))
+         return VK_ERROR_UNKNOWN;
       lower_gs_io(p_stage_gs->nir);
    }
 
-   pipeline_lower_nir(pipeline, p_stage_vs, pipeline->layout);
+   if (!pipeline_lower_nir(pipeline, p_stage_vs, pipeline->layout))
+      return VK_ERROR_UNKNOWN;
    lower_vs_io(p_stage_vs->nir);
 
    /* Compiling to vir */
@@ -3413,7 +3583,8 @@ pipeline_compile_compute(struct v3dv_pipeline *pipeline,
       return result;
 
    v3d_optimize_nir(NULL, p_stage->nir);
-   pipeline_lower_nir(pipeline, p_stage, pipeline->layout);
+   if (!pipeline_lower_nir(pipeline, p_stage, pipeline->layout))
+      return VK_ERROR_UNKNOWN;
    lower_compute(p_stage->nir);
 
    struct v3d_key key;
