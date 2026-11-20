@@ -110,10 +110,14 @@ struct amdgpu_cs_context {
 
    /* TMZ: will this command be submitted using the TMZ flag */
    bool secure;
+
+   struct util_queue_fence flush_completed;
 };
 
 /* This high limit is needed for viewperf2020/catia. */
 #define BUFFER_HASHLIST_SIZE 32768
+
+#define AMDGPU_CS_NUM_CONTEXTS 16
 
 struct amdgpu_cs {
    struct amdgpu_ib main_ib; /* must be first because this is inherited */
@@ -133,12 +137,12 @@ struct amdgpu_cs {
     */
    bool uses_alt_fence;
 
-   /* Max AMDGPU_FENCE_RING_SIZE jobs can be submitted. Commands are being filled and submitted
-    * between the two csc till AMDGPU_FENCE_RING_SIZE jobs are in queue. current_csc_index will
-    * point to csc that will be filled by commands.
+   /* Several CS contexts let the driver fill the next IB while older submits are
+    * still in the queue. current_csc_index is the context being filled.
     */
-   struct amdgpu_cs_context csc[2];
+   struct amdgpu_cs_context csc[AMDGPU_CS_NUM_CONTEXTS];
    int current_csc_index;
+   struct util_queue_fence *last_submit_fence;
    /* buffer_indices_hashlist[hash(bo)] returns -1 if the bo
     * isn't part of any buffer lists or the index where the bo could be found.
     * Since 1) hash collisions of 2 different bo can happen and 2) we use a
@@ -153,7 +157,6 @@ struct amdgpu_cs {
    bool noop;
    bool has_chaining;
 
-   struct util_queue_fence flush_completed;
    struct pipe_fence_handle *next_fence;
    struct pb_buffer_lean *preamble_ib_bo;
 };
@@ -185,12 +188,6 @@ static inline struct amdgpu_cs_context *
 amdgpu_csc_get_current(struct amdgpu_cs *acs)
 {
    return &acs->csc[acs->current_csc_index];
-}
-
-static inline void
-amdgpu_csc_swap(struct amdgpu_cs *acs)
-{
-   acs->current_csc_index = !acs->current_csc_index;
 }
 
 void amdgpu_fence_destroy(struct amdgpu_fence *fence);

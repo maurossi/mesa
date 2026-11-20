@@ -741,6 +741,8 @@ static void amdgpu_init_cs_context(struct amdgpu_winsys *aws,
                                    struct amdgpu_cs_context *csc,
                                    enum amd_ip_type ip_type)
 {
+   util_queue_fence_init(&csc->flush_completed);
+
    for (unsigned i = 0; i < ARRAY_SIZE(csc->chunk_ib); i++) {
       enum amd_ip_type ib_ip_type = i == IB_GANG_MAIN ? AMD_IP_COMPUTE : ip_type;
       csc->chunk_ib[i].ip_type = ib_ip_type;
@@ -804,6 +806,7 @@ static void amdgpu_destroy_cs_context(struct amdgpu_winsys *aws, struct amdgpu_c
    FREE(csc->syncobj_dependencies.points);
    FREE(csc->syncobj_to_signal.list);
    FREE(csc->syncobj_to_signal.points);
+   util_queue_fence_destroy(&csc->flush_completed);
 }
 
 
@@ -829,7 +832,6 @@ static void amdgpu_cs_destroy(struct radeon_cmdbuf *rcs)
    assert(acs);
 
    amdgpu_cs_sync_flush(rcs);
-   util_queue_fence_destroy(&acs->flush_completed);
    p_atomic_dec(&acs->aws->num_cs);
    radeon_bo_reference(&acs->aws->dummy_sws.base, &acs->preamble_ib_bo, NULL);
    radeon_bo_reference(&acs->aws->dummy_sws.base, &acs->main_ib.big_buffer, NULL);
@@ -860,8 +862,6 @@ amdgpu_cs_create(struct radeon_cmdbuf *rcs,
    if (!acs) {
       return false;
    }
-
-   util_queue_fence_init(&acs->flush_completed);
 
    acs->aws = ctx->aws;
    acs->ctx = ctx;
@@ -898,6 +898,8 @@ amdgpu_cs_create(struct radeon_cmdbuf *rcs,
       acs->csc[i].buffer_indices_hashlist = acs->buffer_indices_hashlist;
       acs->csc[i].acs = acs;
    }
+
+   acs->last_submit_fence = &acs->csc[0].flush_completed;
 
    p_atomic_inc(&ctx->aws->num_cs);
    rcs->priv = acs;
@@ -2215,8 +2217,10 @@ void amdgpu_cs_sync_flush(struct radeon_cmdbuf *rcs)
 {
    struct amdgpu_cs *acs = amdgpu_cs(rcs);
 
-   /* Wait for any pending ioctl of this CS to complete. */
-   util_queue_fence_wait(&acs->flush_completed);
+   /* Wait for the newest submit. Earlier submits on this CS run in order on
+    * the same queue thread, so this also waits for those.
+    */
+   util_queue_fence_wait(acs->last_submit_fence);
 }
 
 static bool amdgpu_pad_ib(struct radeon_cmdbuf *rcs)
@@ -2320,8 +2324,6 @@ static int amdgpu_cs_flush(struct radeon_cmdbuf *rcs,
             p_atomic_inc(&buffers[j].bo->num_active_ioctls);
       }
 
-      amdgpu_cs_sync_flush(rcs);
-
       csc_current->chunk_ib[IB_MAIN].ib_bytes *= 4; /* Convert from dwords to bytes. */
       csc_current->chunk_ib[IB_GANG_MAIN].ib_bytes *= 4;
       if (acs->noop && acs->ip_type == AMD_IP_GFX) {
@@ -2334,19 +2336,29 @@ static int amdgpu_cs_flush(struct radeon_cmdbuf *rcs,
          csc_current->chunk_ib[IB_GANG_MAIN].ib_bytes = 0;
       }
 
-      amdgpu_csc_swap(acs);
-      struct amdgpu_cs_context * const csc_next = amdgpu_csc_get_current(acs);
-
       if (aws->info.userq_ip_mask & BITFIELD_BIT(acs->ip_type)) {
-         util_queue_add_job(&aws->cs_queue, csc_current, &acs->flush_completed,
+         util_queue_add_job(&aws->cs_queue, csc_current,
+                            &csc_current->flush_completed,
                             amdgpu_cs_submit_ib<USERQ>, NULL, 0);
       } else {
-         util_queue_add_job(&aws->cs_queue, csc_current, &acs->flush_completed,
+         util_queue_add_job(&aws->cs_queue, csc_current,
+                            &csc_current->flush_completed,
                             acs->uses_alt_fence ?
                                amdgpu_cs_submit_ib<KERNELQ_ALT_FENCE>
                                : amdgpu_cs_submit_ib<KERNELQ>,
                             NULL, 0);
       }
+
+      acs->last_submit_fence = &csc_current->flush_completed;
+
+      int next_idx = (acs->current_csc_index + 1) % AMDGPU_CS_NUM_CONTEXTS;
+      struct amdgpu_cs_context * const csc_next = &acs->csc[next_idx];
+
+      /* csc_next may still be in the submit queue from an earlier flush.
+       * Wait for it to be idle before we start modifying it.
+       */
+      util_queue_fence_wait(&csc_next->flush_completed);
+      acs->current_csc_index = next_idx;
 
       if (flags & RADEON_FLUSH_TOGGLE_SECURE_SUBMISSION)
          csc_next->secure = !csc_current->secure;
@@ -2357,7 +2369,6 @@ static int amdgpu_cs_flush(struct radeon_cmdbuf *rcs,
          amdgpu_cs_sync_flush(rcs);
          error_code = csc_current->error_code;
       }
-
    } else {
       if (flags & RADEON_FLUSH_TOGGLE_SECURE_SUBMISSION)
          csc_current->secure = !csc_current->secure;
