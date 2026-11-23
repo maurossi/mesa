@@ -2,6 +2,7 @@
  * Copyright © 2026 Valve Corporation
  * SPDX-License-Identifier: MIT
  */
+#include <stdlib.h>
 #include "vk_frame_pacer.h"
 #include "util/hash_table.h"
 #include "util/list.h"
@@ -21,6 +22,12 @@ struct query {
    uint64_t submit_ts;
    uint64_t gpu_ts;
    VkCommandBuffer cmdbuffer;
+};
+
+/* GPU begin and end timestamp of one submission. */
+struct gpu_interval {
+   uint64_t begin;
+   uint64_t end;
 };
 
 typedef struct queue_context {
@@ -53,6 +60,10 @@ struct vk_frame_pacer {
 
    PFN_vkQueueSubmit2 queue_submit2;
    PFN_vkQueuePresentKHR queue_present;
+
+   /* Submissions of the frame being evaluated, MAX_SUBMISSIONS / 2 per queue. */
+   struct gpu_interval *intervals;
+
    queue_context queue_ctx_data[];
 };
 
@@ -85,6 +96,30 @@ vk_frame_pacer_calibrate(struct vk_frame_pacer *frame_pacer)
    }
 }
 
+static int
+compare_interval_begin(const void *a, const void *b)
+{
+   const struct gpu_interval *ia = a, *ib = b;
+   return ia->begin < ib->begin ? -1 : ia->begin > ib->begin;
+}
+
+/* Returns the time during which at least one of the intervals is active. */
+static uint64_t
+union_length(struct gpu_interval *intervals, unsigned count)
+{
+   qsort(intervals, count, sizeof(*intervals), compare_interval_begin);
+
+   uint64_t length = 0;
+   uint64_t covered_until = 0;
+   for (unsigned i = 0; i < count; i++) {
+      if (intervals[i].end > covered_until) {
+         length += intervals[i].end - MAX2(intervals[i].begin, covered_until);
+         covered_until = intervals[i].end;
+      }
+   }
+   return length;
+}
+
 static bool
 evaluate_frame(struct vk_frame_pacer *frame_pacer, struct vk_frame_time_info *frame,
                uint64_t timeout)
@@ -112,13 +147,14 @@ evaluate_frame(struct vk_frame_pacer *frame_pacer, struct vk_frame_time_info *fr
    }
 
    uint64_t cpu_start_time = UINT64_MAX;
-   uint64_t gpu_start_time = UINT64_MAX;
    uint64_t gpu_end_time = 0;
+   unsigned num_intervals = 0;
    int64_t min_delay = INT64_MAX;
 
    /* For each queue, retrieve timestamp query results. */
    hash_table_foreach(&frame_pacer->queues, entry) {
       queue_context *queue_ctx = entry->data;
+      const bool latency_sensitive = p_atomic_read(&queue_ctx->latency_sensitive);
 
       /* As this function must be externally synchronized and is the only place where queries are
        * free'd, we don't need to lock the query ringbuffer here in order to read the first entry.
@@ -135,7 +171,6 @@ evaluate_frame(struct vk_frame_pacer *frame_pacer, struct vk_frame_time_info *fr
             VK_QUERY_RESULT_64_BIT);
          assert(res == VK_SUCCESS);
 
-         gpu_start_time = MIN2(gpu_start_time, query_begin->gpu_ts);
          cpu_start_time = MIN2(cpu_start_time, query_begin->submit_ts);
 
          for (unsigned i = 0; i < num_timestamps; i += 2) {
@@ -147,10 +182,16 @@ evaluate_frame(struct vk_frame_pacer *frame_pacer, struct vk_frame_time_info *fr
 
             /* This value might be negative due to timestamp inaccuracies. */
             int64_t submission_delay = begin_gpu_ts - query_begin->submit_ts;
-            min_delay = MIN2(min_delay, submission_delay);
+            /* Other queues are only timed for the frame time. */
+            if (latency_sensitive)
+               min_delay = MIN2(min_delay, submission_delay);
 
             /* Even timestamps mark the begin and odd timestamps mark the end of each submission. */
             struct query *query_end = ringbuffer_next(queue_ctx->queries, query_begin);
+            frame_pacer->intervals[num_intervals++] = (struct gpu_interval){
+               .begin = query_begin->gpu_ts,
+               .end = query_end->gpu_ts,
+            };
             query_begin = ringbuffer_next(queue_ctx->queries, query_end);
 
             /* Take the maximum of all GPU end timestamps. */
@@ -184,13 +225,14 @@ evaluate_frame(struct vk_frame_pacer *frame_pacer, struct vk_frame_time_info *fr
 
    /* Populate vk_frame_time_info. */
    if (gpu_end_time) {
-      frame->frame_time = (double)(gpu_end_time - gpu_start_time) *
+      frame->frame_time = (double)union_length(frame_pacer->intervals, num_intervals) *
                           (double)frame_pacer->calibration.timestamp_period;
       /* Cap the measured frame time at 10 FPS, in order to keep the application
        * usable if anything went wrong.
        */
       frame->frame_time = MIN2(frame->frame_time, ONE_SECOND_IN_NS / 10);
-      frame->min_delay = MAX2(0, min_delay);
+      /* If only queues that don't present submitted work, no delay was measured. */
+      frame->min_delay = min_delay == INT64_MAX ? 0 : MAX2(0, min_delay);
    }
 
    return true;
@@ -427,8 +469,11 @@ frame_pacer_QueueSubmit2(VkQueue _queue, uint32_t submitCount, const VkSubmitInf
    struct queue_context *queue_ctx = entry->data;
    ringbuffer_lock(queue_ctx->queries);
 
-   /* Don't record timestamps for queues that are not deemed sensitive to latency. */
-   bool need_query = frame_pacer->active_frame && p_atomic_read(&queue_ctx->latency_sensitive);
+   /* Record timestamps on all queues: the frame time is the time during which any queue is
+    * busy, so that work on other queues (e.g. async compute) that the frame depends on counts.
+    */
+   const bool latency_sensitive = p_atomic_read(&queue_ctx->latency_sensitive);
+   bool need_query = frame_pacer->active_frame != NULL;
 
    /* For the very first submissions in a frame (until we observe real GPU work happening),
     * we would want to submit a timestamp before anything else, including waits.
@@ -437,7 +482,8 @@ frame_pacer_QueueSubmit2(VkQueue _queue, uint32_t submitCount, const VkSubmitInf
     * we may not easily be able to detect that situation without adding a lot more complexity.
     */
    uint32_t frame_idx = ringbuffer_index(frame_pacer->frames, frame_pacer->active_frame);
-   bool early_submit = has_wait_before_cmdbuffer && queue_ctx->num_submits[frame_idx] == 0;
+   bool early_submit = latency_sensitive && has_wait_before_cmdbuffer &&
+                       queue_ctx->num_submits[frame_idx] == 0;
    need_query &= (first >= 0 || early_submit);
 
    /* Get timestamp commandbuffers. */
@@ -712,10 +758,12 @@ vk_frame_pacer_init(struct vk_device *device, vk_frame_time_cb update_cb, size_t
    struct vk_frame_pacer *frame_pacer;
    queue_context *queues;
    uint8_t *user_data;
+   struct gpu_interval *intervals;
    unsigned num_queues = list_length(&device->queues);
    VK_MULTIALLOC(ma);
    vk_multialloc_add(&ma, &frame_pacer, struct vk_frame_pacer, 1);
    vk_multialloc_add(&ma, &queues, queue_context, num_queues);
+   vk_multialloc_add(&ma, &intervals, struct gpu_interval, num_queues * (MAX_SUBMISSIONS / 2));
    vk_multialloc_add_size(&ma, &user_data, uint8_t, data_size);
    void *buf = vk_multialloc_zalloc(&ma, &device->alloc, VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
    if (!buf)
@@ -728,6 +776,7 @@ vk_frame_pacer_init(struct vk_device *device, vk_frame_time_cb update_cb, size_t
    _mesa_pointer_hash_table_init(&frame_pacer->queues, NULL);
    frame_pacer->update = update_cb;
    frame_pacer->user_data = user_data;
+   frame_pacer->intervals = intervals;
 
    /* Update dispatch table. */
    frame_pacer->queue_submit2 = device->dispatch_table.QueueSubmit2;

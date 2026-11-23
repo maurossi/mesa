@@ -57,8 +57,8 @@ extern "C" {
 struct vk_frame_pacer;
 
 struct vk_frame_time_info {
-   /* Frame time as measured from before the first submission until after the
-    * last submission, associated with a frame.
+   /* GPU busy time of the frame: the time during which at least one queue
+    * executes a submission associated with the frame.
     */
    uint64_t frame_time;
    /* The minimum queuing-delay as measured between QueueSubmit2 and the
