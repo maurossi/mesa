@@ -573,6 +573,7 @@ v3d_screen_get_compiler_options(struct pipe_screen *pscreen,
         static bool initialized = false;
         static nir_shader_compiler_options options = {
                 .compact_arrays = true,
+                .lower_image_offset_to_range_base = true,
                 .lower_uadd_sat = true,
                 .lower_usub_sat = true,
                 .lower_iadd_sat = true,
