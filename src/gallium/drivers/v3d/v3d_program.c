@@ -478,6 +478,8 @@ emit_constant_index_access(nir_builder *b, unsigned elem, void *_data)
 static bool
 lower_dynamic_index_instr(nir_builder *b, nir_instr *instr, void *_state)
 {
+        struct hash_table *range_ht = _state;
+
         /* The rest of the driver takes the image unit from the index. */
         if (is_image_intrinsic(instr)) {
                 nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
@@ -499,10 +501,46 @@ lower_dynamic_index_instr(nir_builder *b, nir_instr *instr, void *_state)
         struct dynamic_index_leaf_data data = { .instr = instr };
         nir_scalar index = nir_get_scalar(src->ssa, 0);
 
-        if (is_image_intrinsic(instr)) {
+        bool is_image = is_image_intrinsic(instr);
+        if (is_image) {
                 data.base =
                         nir_intrinsic_range_base(nir_instr_as_intrinsic(instr));
                 count = get_image_array_size(b->shader, data.base, count);
+        }
+
+        /* The index is often clamped to the array size (nir_lower_samplers
+         * and gl_nir_lower_buffers do it), which bounds the lowering better
+         * than the number of resources in the shader.
+         */
+        uint32_t max_index =
+                nir_unsigned_upper_bound(b->shader, range_ht, index);
+        if (max_index < count - 1)
+                count = max_index + 1;
+
+        /* Buffer indices are the clamped element index plus the index of
+         * the first block of the array: only select among the blocks of the
+         * array. Without the clamp the addition could wrap, so the whole
+         * index is used.
+         */
+        if (instr->type == nir_instr_type_intrinsic && !is_image &&
+            nir_scalar_is_alu(index) &&
+            nir_scalar_alu_op(index) == nir_op_iadd) {
+                for (unsigned i = 0; i < 2; i++) {
+                        nir_scalar base = nir_scalar_chase_alu_src(index, i);
+                        nir_scalar elem = nir_scalar_chase_alu_src(index, !i);
+                        if (!nir_scalar_is_const(base) ||
+                            nir_scalar_as_uint(base) >= count)
+                                continue;
+                        uint32_t max_elem =
+                                nir_unsigned_upper_bound(b->shader, range_ht,
+                                                         elem);
+                        if (max_elem >= count - nir_scalar_as_uint(base))
+                                continue;
+                        data.base = nir_scalar_as_uint(base);
+                        count = max_elem + 1;
+                        index = elem;
+                        break;
+                }
         }
 
         b->cursor = nir_before_instr(instr);
@@ -547,8 +585,12 @@ lower_dynamic_index_instr(nir_builder *b, nir_instr *instr, void *_state)
 static bool
 v3d_nir_lower_dynamic_index(nir_shader *s)
 {
-        return nir_shader_instructions_pass(s, lower_dynamic_index_instr,
-                                            nir_metadata_none, NULL);
+        struct hash_table *range_ht = _mesa_pointer_hash_table_create(NULL);
+        bool progress =
+                nir_shader_instructions_pass(s, lower_dynamic_index_instr,
+                                             nir_metadata_none, range_ht);
+        _mesa_hash_table_destroy(range_ht, NULL);
+        return progress;
 }
 
 static bool
