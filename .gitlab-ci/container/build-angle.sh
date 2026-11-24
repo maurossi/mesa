@@ -13,7 +13,7 @@ section_start angle "Building ANGLE"
 # setting up the environment variables locally
 ci_tag_build_time_check "ANGLE_TAG"
 
-ANGLE_REV="b7a90a6cc08e52857a6addc2bc2e569b7b01e9df"
+ANGLE_REV="169e6e55483cbee6f5eb86dd8ccc6e1fb5eb742a"
 DEPOT_REV="6fbb6012d6138844379a2df23eea5e86a2ea6696"
 
 # Set ANGLE_ARCH based on DEBIAN_ARCH if it hasn't been explicitly defined
@@ -147,9 +147,11 @@ fi
 # https://chromium.googlesource.com/chromium/src/build/+/71caaf82/config/compiler/BUILD.gn#604
 # https://chromium.googlesource.com/chromium/src/build/+/71caaf82/config/compiler/BUILD.gn#643
 # https://chromium.googlesource.com/chromium/src/build/+/42209031/config/sanitizers/sanitizers.gni#548
+# https://chromium.googlesource.com/chromium/src/build/+/9d97dd8b/config/compiler/BUILD.gn#692
 sed -i '/-fdiagnostics-show-inlining-chain/d' build/config/compiler/BUILD.gn
 sed -i '/-fno-lifetime-dse/d' build/config/compiler/BUILD.gn
 sed -i '/-fsanitize-ignore-for-ubsan-feature=/d' build/config/sanitizers/sanitizers.gni
+sed -i '/-fno-module-local-hints/d' build/config/compiler/BUILD.gn
 
 (
   # The 'unbundled' toolchain configuration requires clang, and it also needs to
