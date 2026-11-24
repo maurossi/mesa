@@ -7,10 +7,10 @@ nvk-ga106-vkcts-valve:
     - .nvk-vkcts
     - .nvk-ga106-valve
     - .nvk-valve-manual-rules
-  timeout: 52m
+  timeout: 65m
   parallel: 2
   variables:
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 50  # usual run time: 40-45min
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 63  # usual run time: 40-50min
 
 nvk-ad107-vkcts-valve:
   extends:
@@ -18,10 +18,10 @@ nvk-ad107-vkcts-valve:
     - .nvk-vkcts
     - .nvk-ad107-valve
     - .nvk-valve-manual-rules
-  timeout: 60m
+  timeout: 65m
   parallel: 2
   variables:
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 58  # usual run time: 46min
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 63  # usual run time: 29-55min, depending on the runner
 
 nvk-ga106-vkd3d-valve:
   extends:

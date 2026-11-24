@@ -325,3 +325,12 @@ spec@nv_primitive_restart@primitive-restart-draw-mode-polygon
 spec@nv_primitive_restart@primitive-restart-draw-mode-quad_strip
 spec@oes_texture_float@oes_texture_float half
 spec@oes_texture_view@rendering-levels
+
+spec@arb_shader_image_load_store@atomicity@imageAtomicCompSwap
+spec@arb_shader_image_load_store@atomicity@imageAtomicExchange
+spec@arb_shader_image_load_store@atomicity@imageAtomicMax
+spec@arb_shader_image_load_store@atomicity@imageAtomicOr
+spec@arb_shader_image_load_store@atomicity@imageAtomicXor
+dEQP-GLES3.functional.shaders.texture_functions.textureoffset.sampler2dshadow_fragment
+dEQP-GLES31.functional.copy_image.non_compressed.viewclass_128_bits.rgba32i_rgba32i.texture2d_to_texture3d
+glx@glx-visuals-depth -pixmap

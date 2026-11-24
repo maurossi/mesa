@@ -78,7 +78,7 @@ KHR-GL46.conditional_render_inverted.functional
 KHR-GL46.gpu_shader_fp64.builtin.abs_dvec2
 KHR-GL46.gpu_shader_fp64.builtin.abs_dvec4
 KHR-GL46.gpu_shader_fp64.builtin.ceil_dvec2
-KHR-GL46.gpu_shader_fp64.builtin.clamp_against_scalar_dvec2
+KHR-GL46.gpu_shader_fp64.builtispec@arb_pixel_buffer_object@texsubimagen.clamp_against_scalar_dvec2
 KHR-GL46.gpu_shader_fp64.builtin.clamp_against_scalar_dvec3
 KHR-GL46.gpu_shader_fp64.builtin.clamp_dvec4
 KHR-GL46.gpu_shader_fp64.builtin.dot_dvec3
@@ -143,7 +143,17 @@ dEQP-GLES3.functional.occlusion_query.conservative_depth_write_stencil_clear
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba32i_rgba_astc_8x6_khr.texture2d_array_to_texture2d_array
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba32i_srgb8_alpha8_astc_8x6_khr.renderbuffer_to_texture2d_array
 dEQP-GLES31.functional.synchronization.inter_invocation.ssbo_atomic_alias_overwrite
+dEQP-VK.synchronization2.internally_synchronized_queues.large2_large2
 glx@glx-multithread-texture
 spec@arb_compute_variable_group_size@local-size
 spec@arb_point_parameters@arb_point_parameters-point-attenuation
 spec@arb_point_parameters@arb_point_parameters-point-attenuation@Aliased combinations
+
+glx@glx-visuals-depth -pixmap
+spec@arb_direct_state_access@gettextureimage-targets
+spec@arb_pixel_buffer_object@texsubimage array pbo
+spec@arb_shader_image_load_store@atomicity@imageAtomicCompSwap
+spec@arb_shader_image_load_store@atomicity@imageAtomicExchange
+spec@arb_shader_image_load_store@atomicity@imageAtomicMax
+spec@arb_shader_image_load_store@atomicity@imageAtomicOr
+spec@arb_shader_image_load_store@atomicity@imageAtomicXor

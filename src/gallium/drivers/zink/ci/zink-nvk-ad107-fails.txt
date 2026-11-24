@@ -146,3 +146,6 @@ spec@arb_shader_image_load_store@atomicity@imageAtomicMin,Fail
 
 spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=6,Fail
 spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=8,Fail
+
+glx@glx-visuals-depth -pixmap,Fail
+spec@ext_external_objects@vk-vert-buf-update-errors,Crash

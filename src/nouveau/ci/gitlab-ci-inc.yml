@@ -46,13 +46,30 @@
 .nvk-ci-tron-common:
   variables:
     CI_TRON_PATTERN__JOB_WARN__REGEX: 'nouveau .+ (job timeout|errored - disabling channel)|NMI backtrace for cpu \d+'
-    CI_TRON_INITRAMFS__DEPMOD__URL: "https://gitlab.freedesktop.org/gfx-ci/boot2container/-/releases/$B2C_VERSION/downloads/linux-x86_64.depmod.cpio.xz"
-    CI_TRON_INITRAMFS__GPU__URL: "https://gitlab.freedesktop.org/gfx-ci/boot2container/-/releases/$B2C_VERSION/downloads/linux-x86_64.gpu.cpio"
-    CI_TRON_INITRAMFS__GPU__FORMAT__0__ARCHIVE__KEEP__0__PATH: ${GPU_FIRMWARE_KEEP_PATH_REGEX}
-    CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=nouveau'
+
+    CI_TRON_KERNEL__URL: "$KERNEL_IMAGE_BASE/x86_64/bzImage"
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__URL: '$KERNEL_IMAGE_BASE/x86_64/modules.tar'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
+
     # GSP is not loaded by default
+    B2C_VERSION: v0.11.0  # zst-compressed modules support
+    CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=nouveau'
     CI_TRON_KERNEL_CMDLINE__NOUVEAU_LOAD_GSP: 'nouveau.config=NvGspRm=1'
+
+    # Disable power management to reduce runtime
     CI_TRON_KERNEL_CMDLINE__NOUVEAU_RUNPM: 'nouveau.runpm=0'
+
+    # Firmware
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__FW__URL: 'https://${S3_BASE_PATH}/${FIRMWARE_REPO}/nvidia-${FIRMWARE_TAG}.tar'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__FW__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__FW__FORMAT__0__ARCHIVE__KEEP__0__PATH: '$GPU_FIRMWARE_KEEP_PATH_REGEX'
+
+    # FIXME: Drop this when the default kernel is updated to v7.3
+    KERNEL_TAG: "v7.3-mesa-ed6b"
+
+    # FIXME: Drop this when the default firmware is up to date
+    FIRMWARE_REPO: mupuf/firmware
+    FIRMWARE_TAG: "b324f2ac"
 
 .nvk-vkcts:
   variables:
@@ -69,7 +86,7 @@
     FDO_CI_CONCURRENT: 16
     RUNNER_FARM_LOCATION: mupuf
     CI_TRON_DUT_SETUP_TAGS: nvidia:codename:GA106
-    GPU_FIRMWARE_KEEP_PATH_REGEX: '(lib/(modules|firmware/nvidia/ga10\d)/.*)'
+    GPU_FIRMWARE_KEEP_PATH_REGEX: './lib/firmware/nvidia/ga10\d/.*'
 
 .nvk-ad107-valve:
   extends:
@@ -79,4 +96,7 @@
     FDO_CI_CONCURRENT: 32
     RUNNER_FARM_LOCATION: keywords
     CI_TRON_DUT_SETUP_TAGS: nvidia:codename:AD107,nvidia:codename:AD107
-    GPU_FIRMWARE_KEEP_PATH_REGEX: '(lib/(modules|firmware/nvidia/(ga|ad)10\d)/.*)'
+    GPU_FIRMWARE_KEEP_PATH_REGEX: './lib/firmware/nvidia/(ad10.*|ga102/gsp/gsp-570.144.bin.xz)'
+
+    # HACK: This seems to increase the chances of acceptable performance of keywords-ada-ad107+ada-ad107+gfx10-raphael-1
+    CI_TRON_KERNEL_CMDLINE__PCIE_ASPM: 'pcie_aspm=off'
