@@ -38,13 +38,9 @@ struct analysis_query {
    uint32_t result_offset;
 };
 
-struct analysis_state {
-   nir_shader *shader;
-   void *range_ht;
+struct analysis_state;
 
-   struct util_dynarray query_stack;
-   struct util_dynarray result_stack;
-
+struct analysis_ops {
    size_t query_size;
    size_t result_size;
    uint32_t (*get_key)(struct analysis_query *q);
@@ -54,6 +50,16 @@ struct analysis_state {
                          void *result, const void *src);
 };
 
+struct analysis_state {
+   nir_shader *shader;
+   void *range_ht;
+
+   struct util_dynarray query_stack;
+   struct util_dynarray result_stack;
+
+   const struct analysis_ops *const ops;
+};
+
 static void *
 push_analysis_query(struct analysis_state *state, size_t size)
 {
@@ -61,54 +67,54 @@ push_analysis_query(struct analysis_state *state, size_t size)
    q->pushed_queries = 0;
    q->result_offset = state->result_stack.size;
 
-   util_dynarray_grow_bytes_zero(&state->result_stack, 1, state->result_size);
+   util_dynarray_grow_bytes_zero(&state->result_stack, 1, state->ops->result_size);
 
    return q;
 }
 
-/* Helper for performing range analysis without recursion. */
-static void
-perform_analysis(struct analysis_state *state, void *final_result)
+/* Pass the static ops directly so the compiler can specialize the query loop. */
+static ALWAYS_INLINE void
+perform_analysis(struct analysis_state *state, const struct analysis_ops *ops, void *final_result)
 {
    while (state->query_stack.size) {
       struct analysis_query *cur =
-         (struct analysis_query *)((char *)util_dynarray_end(&state->query_stack) - state->query_size);
+         (struct analysis_query *)((char *)util_dynarray_end(&state->query_stack) - ops->query_size);
       void *result = util_dynarray_element(&state->result_stack, char, cur->result_offset);
 
-      uint32_t key = state->get_key(cur);
+      uint32_t key = ops->get_key(cur);
       /* There might be a cycle-resolving entry for loop header phis. Ignore this when finishing
        * them by testing pushed_queries.
        */
       if (cur->pushed_queries == 0 && key != UINT32_MAX &&
-          state->lookup(state->range_ht, key, result)) {
-         state->query_stack.size -= state->query_size;
+          ops->lookup(state->range_ht, key, result)) {
+         state->query_stack.size -= ops->query_size;
          continue;
       }
 
       void *src = (char *)util_dynarray_end(&state->result_stack) -
-                  cur->pushed_queries * state->result_size;
-      state->result_stack.size -= state->result_size * cur->pushed_queries;
+                  cur->pushed_queries * ops->result_size;
+      state->result_stack.size -= ops->result_size * cur->pushed_queries;
 
       uint32_t prev_num_queries = state->query_stack.size;
-      state->process_query(state, cur, result, src);
+      ops->process_query(state, cur, result, src);
 
       uint32_t num_queries = state->query_stack.size;
       if (num_queries > prev_num_queries) {
          cur = (struct analysis_query *)util_dynarray_element(&state->query_stack, char,
-                                                              prev_num_queries - state->query_size);
-         cur->pushed_queries = (num_queries - prev_num_queries) / state->query_size;
+                                                              prev_num_queries - ops->query_size);
+         cur->pushed_queries = (num_queries - prev_num_queries) / ops->query_size;
          continue;
       }
 
       if (key != UINT32_MAX)
-         state->insert(state->range_ht, key, result);
+         ops->insert(state->range_ht, key, result);
 
-      state->query_stack.size -= state->query_size;
+      state->query_stack.size -= ops->query_size;
    }
 
-   assert(state->result_stack.size == state->result_size);
+   assert(state->result_stack.size == ops->result_size);
 
-   memcpy(final_result, state->result_stack.data, state->result_size);
+   memcpy(final_result, state->result_stack.data, ops->result_size);
    util_dynarray_fini(&state->query_stack);
    util_dynarray_fini(&state->result_stack);
 }
@@ -1426,21 +1432,22 @@ nir_analyze_fp_class(nir_fp_analysis_state *fp_state, const nir_def *def)
    struct fp_query query_alloc[64];
    fp_class_mask result_alloc[64];
 
-   struct analysis_state state;
-   state.range_ht = fp_state;
+   static const struct analysis_ops ops = {
+      .query_size = sizeof(struct fp_query),
+      .result_size = sizeof(fp_class_mask),
+      .get_key = get_fp_key,
+      .lookup = fp_lookup,
+      .insert = fp_insert,
+      .process_query = process_fp_query,
+   };
+   struct analysis_state state = { .range_ht = fp_state, .ops = &ops };
    util_dynarray_init_from_stack(&state.query_stack, query_alloc, sizeof(query_alloc));
    util_dynarray_init_from_stack(&state.result_stack, result_alloc, sizeof(result_alloc));
-   state.query_size = sizeof(struct fp_query);
-   state.result_size = sizeof(fp_class_mask);
-   state.get_key = &get_fp_key;
-   state.lookup = &fp_lookup;
-   state.insert = &fp_insert;
-   state.process_query = &process_fp_query;
 
    push_fp_query(&state, def);
 
    fp_class_mask result;
-   perform_analysis(&state, &result);
+   perform_analysis(&state, &ops, &result);
 
    return result;
 }
@@ -1638,16 +1645,16 @@ get_phi_query(struct analysis_state *state, struct scalar_query q, void *result,
       return;
 
    if (q.head.pushed_queries) {
-      memcpy(result, src, state->result_size);
+      memcpy(result, src, state->ops->result_size);
       for (unsigned i = 1; i < q.head.pushed_queries; i++)
-         combine(result, (const char *)src + (i * state->result_size), result);
+         combine(result, (const char *)src + (i * state->ops->result_size), result);
       return;
    }
 
    nir_cf_node *prev = nir_cf_node_prev(&phi->instr.block->cf_node);
    if (!prev || prev->type == nir_cf_node_block) {
       /* Resolve cycles by inserting safe_value into range_ht. */
-      state->insert(state->range_ht, get_scalar_key(&q.head), safe_value);
+      state->ops->insert(state->range_ht, get_scalar_key(&q.head), safe_value);
 
       struct set visited;
       _mesa_pointer_set_init(&visited, NULL);
@@ -2311,22 +2318,22 @@ nir_unsigned_upper_bound(nir_shader *shader, struct hash_table *range_ht,
    struct scalar_query query_alloc[16];
    uint32_t result_alloc[16];
 
-   struct analysis_state state;
-   state.shader = shader;
-   state.range_ht = range_ht;
+   static const struct analysis_ops ops = {
+      .query_size = sizeof(struct scalar_query),
+      .result_size = sizeof(uint32_t),
+      .get_key = get_uub_scalar_key,
+      .lookup = scalar_lookup,
+      .insert = scalar_insert,
+      .process_query = process_uub_query,
+   };
+   struct analysis_state state = { .shader = shader, .range_ht = range_ht, .ops = &ops };
    util_dynarray_init_from_stack(&state.query_stack, query_alloc, sizeof(query_alloc));
    util_dynarray_init_from_stack(&state.result_stack, result_alloc, sizeof(result_alloc));
-   state.query_size = sizeof(struct scalar_query);
-   state.result_size = sizeof(uint32_t);
-   state.get_key = &get_uub_scalar_key;
-   state.lookup = &scalar_lookup,
-   state.insert = &scalar_insert,
-   state.process_query = &process_uub_query;
 
    push_scalar_query(&state, nir_scalar_chase_movs(scalar));
 
    uint32_t result;
-   perform_analysis(&state, &result);
+   perform_analysis(&state, &ops, &result);
 
    return result;
 }
@@ -2866,22 +2873,22 @@ nir_def_num_lsb_zero(struct hash_table *numlsb_ht, nir_scalar def)
    struct scalar_query query_alloc[16];
    uint32_t result_alloc[16];
 
-   struct analysis_state state;
-   state.shader = NULL;
-   state.range_ht = numlsb_ht;
+   static const struct analysis_ops ops = {
+      .query_size = sizeof(struct scalar_query),
+      .result_size = sizeof(uint32_t),
+      .get_key = get_scalar_key,
+      .lookup = scalar_lookup,
+      .insert = scalar_insert,
+      .process_query = process_num_lsb_query,
+   };
+   struct analysis_state state = { .range_ht = numlsb_ht, .ops = &ops };
    util_dynarray_init_from_stack(&state.query_stack, query_alloc, sizeof(query_alloc));
    util_dynarray_init_from_stack(&state.result_stack, result_alloc, sizeof(result_alloc));
-   state.query_size = sizeof(struct scalar_query);
-   state.result_size = sizeof(uint32_t);
-   state.get_key = &get_scalar_key;
-   state.lookup = &scalar_lookup,
-   state.insert = &scalar_insert,
-   state.process_query = &process_num_lsb_query;
 
    push_scalar_query(&state, nir_scalar_chase_movs(def));
 
    uint32_t result;
-   perform_analysis(&state, &result);
+   perform_analysis(&state, &ops, &result);
 
    return result;
 }
@@ -3305,22 +3312,26 @@ nir_analyze_signed_range(nir_signed_range_state *range_state,
 
    assert(scalar.def->bit_size <= 32);
 
-   struct analysis_state state;
-   state.shader = range_state->impl->function->shader;
-   state.range_ht = range_state;
+   static const struct analysis_ops ops = {
+      .query_size = sizeof(struct scalar_query),
+      .result_size = sizeof(nir_signed_range),
+      .get_key = get_scalar_key,
+      .lookup = signed_range_lookup,
+      .insert = signed_range_insert,
+      .process_query = process_signed_range_query,
+   };
+   struct analysis_state state = {
+      .shader = range_state->impl->function->shader,
+      .range_ht = range_state,
+      .ops = &ops,
+   };
    util_dynarray_init_from_stack(&state.query_stack, query_alloc, sizeof(query_alloc));
    util_dynarray_init_from_stack(&state.result_stack, result_alloc, sizeof(result_alloc));
-   state.query_size = sizeof(struct scalar_query);
-   state.result_size = sizeof(nir_signed_range);
-   state.get_key = &get_scalar_key;
-   state.lookup = &signed_range_lookup,
-   state.insert = &signed_range_insert,
-   state.process_query = &process_signed_range_query;
 
    push_scalar_query(&state, nir_scalar_chase_movs(scalar));
 
    nir_signed_range result;
-   perform_analysis(&state, &result);
+   perform_analysis(&state, &ops, &result);
 
    return result;
 }
