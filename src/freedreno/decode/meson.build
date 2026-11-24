@@ -302,6 +302,7 @@ if with_tests
     ['crash', ['-sf']],
     ['crash_prefetch', ['-sf']],
     ['crash_mempool', ['-sf']],
+    ['dEQP-VK.mesh_shader.ext.smoke.fast_lib.shared_frag_library-glymur', ['-sf']],
   ]
   foreach crashdec_test: crashdec_tests
     name = crashdec_test[0]
