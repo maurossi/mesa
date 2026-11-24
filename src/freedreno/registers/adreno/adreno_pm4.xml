@@ -679,6 +679,9 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 
 	<value name="CP_SKIP_IB_MODE" value="0x27" variants="A7XX-"/>
 
+	<doc>Internal packet sent from AQE to set mesh visibility buffer</doc>
+	<value name="CP_SET_MVIZ_DATA" value="0x7c" variants="A7XX-"/>
+
 	<value name="CP_MEMORY_MAP_UPDATE" value="0x58" variants="A8XX-"/>
 
 	<value name="CP_BARRIER" value="0x59" variants="A8XX-"/>
@@ -1028,6 +1031,7 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 		<value name="INDIRECT_OP_INDEXED" value="0x4"/>
 		<value name="INDIRECT_OP_INDIRECT_COUNT" value="0x6"/>
 		<value name="INDIRECT_OP_INDIRECT_COUNT_INDEXED" value="0x7"/>
+		<value name="INDIRECT_OP_MESH" value="0x8"/> <!-- sent by AQE for mesh shading -->
 	</enum>
 	<reg32 offset="0" name="0" type="vgt_draw_initiator_a4xx"/>
 	<reg32 offset="1" name="1">
@@ -1061,6 +1065,20 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 		<reg64 offset="6" name="INDIRECT" type="address"/>
 		<reg64 offset="8" name="INDIRECT_COUNT" type="address"/>
 		<reg32 offset="10" name="STRIDE" type="uint"/>
+	</stripe>
+	<stripe varset="a6xx_draw_indirect_opcode" variants="INDIRECT_OP_MESH" prefix="MESH">
+		<reg64 offset="3"  name="PRIM_COUNT" type="address"/>
+		<reg32 offset="5"  name="VERTEX_OFFSET_STRIDE" type="uint"/>
+		<!-- stride and initial offset for PA (per-primitive varying) buffer -->
+		<reg32 offset="6"  name="PER_PRIM_STRIDE" type="address"/>
+		<reg32 offset="7"  name="PER_PRIM_OFFSET" type="address"/>
+		<reg32 offset="8"  name="INDEX_OFFSET_STRIDE" type="address"/>
+		<reg32 offset="9"  name="PC_MESH_CNTL" type="a7xx_pc_mesh_cntl"/>
+		<reg32 offset="10" name="INDEX_SIZE" type="uint"/>
+		<reg32 offset="11" name="PC_MESH_STEREO_RENDERING_CNTL" type="a7xx_pc_mesh_stereo_rendering_cntl"/>
+		<reg64 offset="12" name="INDEX" type="address"/>
+		<!-- base address of per-primitive varyings, to be sent to PS with per-mesh offset as c0.xy. -->
+		<reg64 offset="14" name="PS_PER_PRIM_BASE" type="address"/>
 	</stripe>
 </domain>
 
@@ -2642,6 +2660,16 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 		<reg64 name="MESH_COUNT_BASE" offset="27" type="address"/>
 		<reg32 name="MESH_COUNT_SIZE" offset="29" type="uint"/>
 	</stripe>
+</domain>
+
+<domain name="CP_SET_MVIZ_DATA" width="32">
+	<reg64 offset="0" name="BASE" type="address"/>
+	<reg32 offset="2" name="STRIDE" type="uint"/>
+	<reg32 offset="3" name="OFFSET" type="uint"/>
+	<reg32 offset="4" name="4">
+		<bitfield name="MVIZ_EN" pos="0" type="boolean"/>
+	</reg32>
+	<reg32 offset="5" name="SIZE" type="uint"/>
 </domain>
 
 </database>
