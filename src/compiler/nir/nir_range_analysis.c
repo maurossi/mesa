@@ -67,7 +67,9 @@ push_analysis_query(struct analysis_state *state, size_t size)
    q->pushed_queries = 0;
    q->result_offset = state->result_stack.size;
 
-   util_dynarray_grow_bytes_zero(&state->result_stack, 1, state->ops->result_size);
+   /* The cache lookup or the completed query writes the entire result. */
+   ASSERTED void *slot = util_dynarray_grow_bytes(&state->result_stack, 1, state->ops->result_size);
+   assert(slot);
 
    return q;
 }
