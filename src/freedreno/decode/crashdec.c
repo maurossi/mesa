@@ -867,7 +867,7 @@ dump_scratch_control_regs(uint32_t *regs)
     * is doubled to 0x100-0x1ff, and on a7xx gen3 this is shuffled to
     * 0x400-0x4ff to make space for expanded shared regs.
     */
-   uint32_t scratch_size = is_a7xx() ? 0x100 : 0x80;
+   uint32_t scratch_size = !is_a6xx() ? 0x100 : 0x80;
    uint32_t scratch_base = has_a7xx_gen3_control_regs() ? 0x400 : 0x100;
 
    for (uint32_t i = 0; i < scratch_size; i++) {
