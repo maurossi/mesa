@@ -242,6 +242,49 @@ compare_detections(const std::vector<float> &actual,
    }
 }
 
+static size_t
+best_class(const std::vector<float> &scores, size_t frame, size_t classes)
+{
+   auto first = scores.begin() + frame * classes;
+   return std::max_element(first, first + classes) - first;
+}
+
+static void
+compare_best_classes(const std::vector<float> &actual,
+                     const std::vector<float> &expected,
+                     size_t classes,
+                     const std::string &test_name)
+{
+   ASSERT_EQ(actual.size(), expected.size())
+      << test_name << ": output size mismatch";
+   ASSERT_GT(classes, 0u) << test_name << ": output has no class axis";
+   ASSERT_EQ(actual.size() % classes, 0u)
+      << test_name << ": output is not a whole number of frames";
+
+   size_t frames = actual.size() / classes;
+   size_t mismatches = 0;
+
+   for (size_t frame = 0; frame < frames; frame++) {
+      size_t got = best_class(actual, frame, classes);
+      size_t want = best_class(expected, frame, classes);
+      if (got != want) {
+         if (mismatches < 24) {
+            ADD_FAILURE()
+               << test_name << " frame " << frame << ": "
+               << "expected class " << want << " got " << got;
+         }
+         mismatches++;
+      }
+   }
+
+   printf("%s: best class differs on %zu of %zu frames\n",
+          test_name.c_str(), mismatches, frames);
+
+   EXPECT_EQ(mismatches, 0u)
+      << test_name << ": best class differs on " << mismatches << "/"
+      << frames << " frames";
+}
+
 typedef void (*output_check)(const std::vector<float> &actual,
                              const std::vector<float> &expected,
                              size_t last_dim,
@@ -254,6 +297,8 @@ convention_check(const std::string &convention)
       return compare_best_class;
    if (convention == "yolox")
       return compare_detections;
+   if (convention == "ctc")
+      return compare_best_classes;
    return nullptr;
 }
 
