@@ -169,6 +169,16 @@ decompile_shader(const char *name, uint32_t regbase, const uint32_t *dwords,
    uint64_t gpuaddr = ((uint64_t)dwords[1] << 32) | dwords[0];
    gpuaddr &= 0xfffffffffffffff0;
 
+   if (gpuaddr == 0) {
+      if (in_reg_bunch)
+         printlvl(level, "pkt(cs, 0x%04x);\n", regbase);
+      printlvl(level, "pkt(cs, 0x0);\n");
+      if (in_reg_bunch)
+         printlvl(level, "pkt(cs, 0x%04x);\n", regbase + 1);
+      printlvl(level, "pkt(cs, 0x0);\n");
+      return 2;
+   }
+
    /* Shader's iova is referenced in two places, so we have to remember it. */
    if (_mesa_set_search(&decompiled_shaders, &gpuaddr)) {
       if (in_reg_bunch) {
