@@ -60,6 +60,18 @@ def _boundary_order(node: torch.fx.Node) -> tuple:
     return tuple(node.meta["val"].dim_order())
 
 
+# A value that another delegate produced enters this one through a
+# node ExecuTorch creates after the dim orders were annotated. A
+# delegate hands its outputs over in ExecuTorch's dim order, so that is
+# the order of such an input.
+def record_delegate_input_dim_orders(
+        graph_module: torch.fx.GraphModule) -> None:
+    for node in graph_module.graph.nodes:
+        if (node.op == "placeholder" and _rank(node) is not None and
+                DIM_ORDER_KEY not in node.meta):
+            node.meta[DIM_ORDER_KEY] = _boundary_order(node)
+
+
 def _rank(node) -> int | None:
     val = node.meta.get("val") if isinstance(node, torch.fx.Node) else None
     return val.dim() if isinstance(val, torch.Tensor) else None

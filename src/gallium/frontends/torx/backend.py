@@ -23,6 +23,7 @@ _libc = ctypes.CDLL(None)
 from . import gallium
 from .conv1d_unsqueeze_pass import Conv1dUnsqueezePass
 from .debug import dump_compiled_graph
+from .dim_order_pass import record_delegate_input_dim_orders
 from .exir_to_gallium import exir_to_gallium, get_ml_device
 from .fold_qdq_with_annotated_qparams_pass import FoldAndAnnotateQParamsPass
 from .fuse_constant_ops_pass import ComputeConstantOpsAOTPass, FuseConstantArgsPass
@@ -127,6 +128,7 @@ class TorxBackend(BackendDetails):
         inputs_name_map = _build_inputs_name_map(edge_program)
         data_sources = {**edge_program.state_dict, **edge_program.constants}
         _attach_torx_data(edge_program.graph_module, inputs_name_map, data_sources)
+        record_delegate_input_dim_orders(edge_program.graph_module)
 
         result = PassManager(passes=[
             RemoveCloneOpsTransform(preserve_input_output_copies=True),
