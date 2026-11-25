@@ -895,7 +895,8 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
    enum brw_instruction_scheduler_mode pre_modes[ARRAY_SIZE(most_pre_modes)];
    unsigned num_modes;
 
-   num_modes = ARRAY_SIZE(most_pre_modes);
+   /* Skip the blended modes on Xe3. */
+   num_modes = ARRAY_SIZE(most_pre_modes) - 2 * (devinfo->ver >= 30);
    memcpy(pre_modes, most_pre_modes, sizeof(most_pre_modes));
 
    try_all_schedules(s, sched, pre_modes, num_modes,
@@ -906,7 +907,9 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
                              devinfo->ver >= 20 ? XE2_MAX_GRF :
                              BRW_MAX_GRF);
 
-   const unsigned too_much_pressure = (105 * max_grf) / 100;
+   /* Disable the pressure heuristic on Xe3+ for now. */
+   const unsigned too_much_pressure =
+      devinfo->ver >= 30 ? UINT_MAX : (105 * max_grf) / 100;
 
    if (spill_all || pressure[best_perf_mode] <= too_much_pressure) {
       restore_instruction_order(s, orders[best_perf_mode]);
@@ -986,7 +989,9 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
        * recalculated. All modes, including the ones calculated on the
        * previous call, will be used to re-create the blended modes.
        */
-      try_all_schedules(s, sched, all_pre_modes, ARRAY_SIZE(all_pre_modes),
+      try_all_schedules(s, sched, all_pre_modes,
+                        /* Skip the blended modes on Xe3. */
+                        ARRAY_SIZE(all_pre_modes) - 2 * (devinfo->ver >= 30),
                         orig_order, orders, h, pressure, perf_of_pre_modes,
                         best_press_mode, best_perf_mode);
 
@@ -994,7 +999,7 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
        * recalculated blended modes. All the other modes failed on the first
        * pass, and they would just fail again on the second.
        */
-      num_modes = 3;
+      num_modes = 3 - 2 * (devinfo->ver >= 30);
       pre_modes[0] = BRW_SCHEDULE_PRE_LIFO;
       pre_modes[1] = BRW_SCHEDULE_BLENDED_80;
       pre_modes[2] = BRW_SCHEDULE_BLENDED_95;
