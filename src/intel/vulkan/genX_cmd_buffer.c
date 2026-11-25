@@ -7049,17 +7049,6 @@ void genX(CmdBeginRendering)(
          .colorAttachmentCount = pRenderingInfo->colorAttachmentCount,
       });
 
-   /* It is possible to start a render pass with an old pipeline.  Because the
-    * render pass and subpass index are both baked into the pipeline, this is
-    * highly unlikely.  In order to do so, it requires that you have a render
-    * pass with a single subpass and that you use that render pass twice
-    * back-to-back and use the same pipeline at the start of the second render
-    * pass as at the end of the first.  In order to avoid unpredictable issues
-    * with this edge case, we just dirty the pipeline at the start of every
-    * subpass.
-    */
-   gfx->dirty |= ANV_CMD_DIRTY_ALL_SHADERS(cmd_buffer->device);
-
    memset(gfx->color_output_mapping, ANV_COLOR_OUTPUT_UNKNOWN,
           sizeof(gfx->color_output_mapping));
 
