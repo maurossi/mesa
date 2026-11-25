@@ -84,10 +84,19 @@ if with_tests
   # This is fast and sequential.
   torx_split_targets = {}
   foreach model : torx_available_models
+    # The Conformer repeats its encoder block 16 times and splits into
+    # about 1900 cases, 59 of them distinct in operation and shapes. The
+    # other families keep every case, each with its own coefficients and
+    # quantization parameters.
+    split_args = []
+    if model == 'conformer'
+      split_args += '--distinct-cases'
+    endif
     torx_split_targets += {model : custom_target(
       'split_torx_@0@'.format(model),
       command : [
         prog_python, files('tests/split_torx_tests.py'),
+        split_args,
         torx_model_dir[model],
         torx_tests_dir,
         '@OUTPUT@',

@@ -28,7 +28,7 @@ _script_dir = Path(__file__).resolve().parent
 if str(_script_dir) not in sys.path:
     sys.path.insert(0, str(_script_dir))
 
-from extract_subgraph import build_subgraph, is_dequantize  # noqa: E402
+from extract_subgraph import build_subgraph, get_attr_val, is_dequantize  # noqa: E402
 
 _EXCLUDED_OPS = {
     "aten.clone.default",
@@ -159,7 +159,34 @@ def _dequantize_args(nodes):
     return dqs
 
 
-def split_model(pt2_path):
+def _value_signature(value):
+    if isinstance(value, (list, tuple)):
+        return tuple(_value_signature(v) for v in value)
+    if isinstance(value, torch.Tensor):
+        return (tuple(value.shape), str(value.dtype))
+    return repr(value)
+
+
+def _case_signature(mod):
+    position = {}
+    signature = []
+    for node in mod.graph.nodes:
+        position[node] = len(position)
+        if node.op == "get_attr":
+            value = get_attr_val(mod, node.target)
+        else:
+            value = node.meta.get("val")
+        signature.append((
+            node.op,
+            str(node.target) if node.op == "call_function" else None,
+            repr(torch.fx.node.map_arg((node.args, node.kwargs),
+                                       lambda n: ("node", position[n]))),
+            _value_signature(value),
+        ))
+    return tuple(signature)
+
+
+def split_model(pt2_path, distinct_cases=False):
     """Load a whole-model .pt2 and split into per-op submodules.
 
     Returns a list of ``(index_name, module, example_inputs)`` tuples.
@@ -168,6 +195,7 @@ def split_model(pt2_path):
     gm = ep.module()
 
     ops = []
+    signatures = set()
     in_chain = set()
     idx = 0
     for node in gm.graph.nodes:
@@ -191,7 +219,12 @@ def split_model(pt2_path):
             if str(node.target) in _POSITIVE_DOMAIN_OPS:
                 example_inputs = [torch.rand(t.shape, dtype=t.dtype) + 0.5
                                   for t in example_inputs]
-            if example_inputs:
+            is_repeated = False
+            if distinct_cases:
+                signature = _case_signature(mod)
+                is_repeated = signature in signatures
+                signatures.add(signature)
+            if example_inputs and not is_repeated:
                 ops.append((f"{idx:03d}", mod, tuple(example_inputs)))
         idx += 1
 
@@ -225,6 +258,9 @@ def main():
     parser.add_argument("models_dir", type=Path)
     parser.add_argument("output_dir", type=Path)
     parser.add_argument("stamp_file", type=Path)
+    parser.add_argument("--distinct-cases", action="store_true",
+                        help="Cut one case for each distinct operation, "
+                             "attributes and tensor shapes and types")
     cli = parser.parse_args()
     models_dir = cli.models_dir
     output_root = cli.output_dir
@@ -238,7 +274,7 @@ def main():
     pt2_file = pt2_files[0]
     model_name = models_dir.name
 
-    ops = split_model(pt2_file)
+    ops = split_model(pt2_file, cli.distinct_cases)
     model_out_dir = output_root / model_name
 
     _remove_stale_cases(model_out_dir, {op_name for op_name, _, _ in ops})
