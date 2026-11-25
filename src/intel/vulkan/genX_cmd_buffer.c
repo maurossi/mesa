@@ -4658,7 +4658,9 @@ genX(CmdExecuteCommands)(
             secondary->state.gfx.indirect_data_stride;
       }
 
-      binding_mode = secondary->state.current_binding_mode;
+      /* If it's unknown STATE_BASE_ADDRESS was not emitted, so ignore. */
+      if (secondary->state.current_binding_mode != ANV_SHADER_BINDING_MODE_UNKNOWN)
+         binding_mode = secondary->state.current_binding_mode;
 
       /* Set the current pipeline state to the secondary's state if it did
        * program the PIPELINE_SELECT instruction. */
@@ -4750,8 +4752,26 @@ genX(CmdExecuteCommands)(
       BITSET_SET(dyn->dirty, MESA_VK_DYNAMIC_FSR);
    }
 
-   if (GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit)
+   if (GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit) {
+      /* Each of the secondary command buffers will use its own state base
+       * address.  We need to re-emit state base address for the container after
+       * all of the secondaries are done.
+       */
+      if (binding_mode != container->state.current_binding_mode)
+         container->state.current_binding_mode = binding_mode;
+      /* If the mode from the last secondary is buffer or heap, also dirty the
+       * buffers. This is especially important for pre-LSC platforms where
+       * changing the buffer while staying in the same mode will trigger a
+       * STATE_BASE_ADDRESS emission.
+       */
+      if (binding_mode == ANV_SHADER_BINDING_MODE_BUFFER ||
+          binding_mode == ANV_SHADER_BINDING_MODE_HEAP) {
+         container->state.descriptor_buffers.dirty =
+            container->state.descriptor_heap.dirty = true;
+      }
+
       genX(cmd_buffer_emit_bt_pool_base_address)(container);
+   }
 
    /* Copy of utrace timestamp buffers from secondary into container */
    if (u_trace_enabled(&device->ds.trace_context)) {
