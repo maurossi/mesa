@@ -1410,6 +1410,12 @@ unsigned mask = ((1ull << bits) - 1) << offset;
 dst = (base & ~mask) | ((insert << offset) & mask);
 """)
 
+# Etnaviv-specific address calculation, src0 + (src1 << src2). The etnaviv
+# memory instructions add an offset shifted by a constant of up to 7 to the
+# address, so the backend folds it into a load or store.
+opcode("lea_etna", 0, tuint32, [0, 0, 0], [tuint32, tuint32, tuint32], False,
+       "", "src0 + (src1 << (src2 & 31))")
+
 quadop_horiz("vec4", 4, 1, 1, 1, 1, """
 dst.x = src0.x;
 dst.y = src1.x;
