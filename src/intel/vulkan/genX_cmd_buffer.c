@@ -3546,6 +3546,12 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
 
    cmd_buffer->state.current_binding_mode = cmd_buffer->state.pending_binding_mode;
 
+   /* Do the potential push constant data update. For this check the current
+    * binding mode of the bind point.
+    */
+   const bool binding_mode_changed =
+      bind_state->binding_mode != cmd_buffer->state.current_binding_mode;
+
    struct anv_push_constants *push = &bind_state->push_constants;
    bool updated = false;
 #define UPDATE_PUSH(field, value) do {                  \
@@ -3584,41 +3590,43 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
    }
 
    case ANV_SHADER_BINDING_MODE_BUFFER:
-      if (sba_emitted_changed ||
-          (active_stages & cmd_buffer->state.descriptor_buffers.offsets_dirty) != 0) {
-         for (uint32_t i = 0; i < bind_state->max_bound_descriptors; i++) {
-            update_descriptor_set_surface_state(cmd_buffer, bind_state, i);
+      if (!sba_emitted_changed &&
+          !binding_mode_changed &&
+          (active_stages & cmd_buffer->state.descriptor_buffers.offsets_dirty) == 0)
+         break;
 
-            UPDATE_PUSH(push->buffer.sets[i].surfaces_offset,
-                        compute_descriptor_set_surface_offset(cmd_buffer, bind_state, i));
-            UPDATE_PUSH(push->buffer.sets[i].samplers_offset,
-                        compute_descriptor_set_sampler_offset(cmd_buffer, bind_state, i));
-         }
+      for (uint32_t i = 0; i < bind_state->max_bound_descriptors; i++) {
+         update_descriptor_set_surface_state(cmd_buffer, bind_state, i);
+
+         UPDATE_PUSH(push->buffer.sets[i].surfaces_offset,
+                     compute_descriptor_set_surface_offset(cmd_buffer, bind_state, i));
+         UPDATE_PUSH(push->buffer.sets[i].samplers_offset,
+                     compute_descriptor_set_sampler_offset(cmd_buffer, bind_state, i));
+      }
 
 #if GFX_VERx10 < 125
-         struct anv_device *device = cmd_buffer->device;
-         if (cmd_buffer->state.descriptor_buffers.surfaces_buffer != -1) {
-            UPDATE_PUSH(push->buffer.surfaces_base_offset,
-                        ROUND_DOWN_TO(
-                           cmd_buffer->state.descriptor_buffers.address[
-                              cmd_buffer->state.descriptor_buffers.surfaces_buffer],
-                           4096) -
-                        anv_physical_device_get_dynamic_visible_pool_va(device->physical)->addr);
-         }
+      struct anv_device *device = cmd_buffer->device;
+      if (cmd_buffer->state.descriptor_buffers.surfaces_buffer != -1) {
+         UPDATE_PUSH(push->buffer.surfaces_base_offset,
+                     ROUND_DOWN_TO(
+                        cmd_buffer->state.descriptor_buffers.address[
+                           cmd_buffer->state.descriptor_buffers.surfaces_buffer],
+                        4096) -
+                     anv_physical_device_get_dynamic_visible_pool_va(device->physical)->addr);
+      }
 #endif
 
-         if (updated) {
-            cmd_buffer->state.push_constants_dirty |=
-               (cmd_buffer->state.descriptor_buffers.offsets_dirty & active_stages);
-            bind_state->push_constants_state = ANV_STATE_NULL;
-         }
-         cmd_buffer->state.descriptor_buffers.offsets_dirty &= ~active_stages;
+      if (updated) {
+         cmd_buffer->state.push_constants_dirty |= active_stages;
+         bind_state->push_constants_state = ANV_STATE_NULL;
       }
+      cmd_buffer->state.descriptor_buffers.offsets_dirty &= ~active_stages;
       break;
 
    case ANV_SHADER_BINDING_MODE_LEGACY:
    case ANV_SHADER_BINDING_MODE_LEGACY_INDIRECT: {
       if (!sba_emitted_changed &&
+          !binding_mode_changed &&
           cmd_buffer->state.descriptors_dirty == 0 &&
           cmd_buffer->state.push_descriptors_dirty == 0)
          break;
@@ -3650,8 +3658,7 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
       }
 
       if (updated) {
-         cmd_buffer->state.push_constants_dirty |=
-            (cmd_buffer->state.descriptor_buffers.offsets_dirty & active_stages);
+         cmd_buffer->state.push_constants_dirty |= active_stages;
          bind_state->push_constants_state = ANV_STATE_NULL;
       }
       break;
@@ -3660,6 +3667,8 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
    default:
       UNREACHABLE("invalid binding mode");
    }
+
+   bind_state->binding_mode = cmd_buffer->state.current_binding_mode;
 }
 
 void
