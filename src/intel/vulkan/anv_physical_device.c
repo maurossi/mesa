@@ -3032,6 +3032,15 @@ anv_physical_device_try_create(struct vk_instance *vk_instance,
    int master_fd = -1;
    int ret;
 
+   /* We always open the render node, for native and virtio devices alike.
+    * libdrm leaves the path of a missing node as an empty string, so check
+    * for it before calling open(); otherwise display-only devices (e.g. a
+    * BMC with only a primary node) trigger a spurious
+    * "Unable to open device" warning.
+    */
+   if (!(drm_device->available_nodes & (1 << DRM_NODE_RENDER)))
+      return VK_ERROR_INCOMPATIBLE_DRIVER;
+
    fd = open(path, O_RDWR | O_CLOEXEC);
    if (fd < 0) {
       if (errno == ENOMEM) {
@@ -3050,8 +3059,7 @@ anv_physical_device_try_create(struct vk_instance *vk_instance,
 
    bool is_virtio = ret > 0;
    if (!is_virtio) {
-      if (!(drm_device->available_nodes & (1 << DRM_NODE_RENDER)) ||
-         drm_device->bustype != DRM_BUS_PCI ||
+      if (drm_device->bustype != DRM_BUS_PCI ||
          drm_device->deviceinfo.pci->vendor_id != 0x8086) {
          result = VK_ERROR_INCOMPATIBLE_DRIVER;
          goto fail_fd;
