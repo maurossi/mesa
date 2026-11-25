@@ -268,6 +268,14 @@ class TorxSupportedOperators(OperatorSupportBase):
                 return False
         return TorxSupportedOperators._writes_quantised(node)
 
+    @staticmethod
+    def _copied_node(node: torch.fx.Node) -> torch.fx.Node:
+        """The node whose output a clone copies, past any Q/DQ nodes."""
+        copied = node.args[0]
+        while is_quantize(copied) or is_dequantize(copied):
+            copied = copied.args[0]
+        return copied
+
     def is_node_supported(self, submodules, node: torch.fx.Node) -> bool:
 
         if self._is_graph_input(node):
@@ -310,11 +318,9 @@ class TorxSupportedOperators(OperatorSupportBase):
             return (isinstance(producer, torch.fx.Node) and
                     max_pool_values(producer) is node)
 
-        # A clone fed directly by a graph input could end up passing that
-        # input straight to the partition output once removed, leaving the
-        # delegate's IO entries unresolvable.
-        if is_identity_clone(node) and node.args[0].op != "placeholder":
-            return True
+        if is_identity_clone(node):
+            return self.is_node_supported(submodules,
+                                          self._copied_node(node))
 
         ml_device = get_ml_device()
         return (is_torx_supported(node, ml_device) and
