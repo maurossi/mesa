@@ -74,9 +74,6 @@ void radv_sdma_clear_hiz(const struct radv_device *device, struct radv_cmd_strea
 void radv_sdma_wait_mem(const struct radv_device *device, struct radv_cmd_stream *cs, uint32_t op, uint64_t va,
                         uint32_t ref);
 
-void radv_sdma_write_data_head(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t va,
-                               uint32_t count);
-
 void radv_sdma_write_data(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t va, uint32_t count,
                           const uint32_t *dwords);
 

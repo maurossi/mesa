@@ -208,13 +208,9 @@ radv_cs_write_data_head(const struct radv_device *device, struct radv_cmd_stream
    /* Return the correct cdw at the end of the packet so the caller can assert it. */
    const unsigned cdw_end = radeon_check_space(device->ws, cs->b, 4 + count);
 
-   if (cs->hw_ip == AMD_IP_COMPUTE || cs->hw_ip == AMD_IP_GFX) {
-      ac_emit_cp_write_data_head(cs->b, engine_sel, V_371_MEMORY, va, count, predicating);
-   } else if (cs->hw_ip == AMD_IP_SDMA) {
-      radv_sdma_write_data_head(device, cs, va, count);
-   } else {
-      UNREACHABLE("unsupported queue family");
-   }
+   assert(cs->hw_ip == AMD_IP_COMPUTE || cs->hw_ip == AMD_IP_GFX);
+
+   ac_emit_cp_write_data_head(cs->b, engine_sel, V_371_MEMORY, va, count, predicating);
 
    return cdw_end;
 }
