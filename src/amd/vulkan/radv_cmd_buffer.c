@@ -16842,7 +16842,13 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
       return;
 
    if (src_layout == VK_IMAGE_LAYOUT_UNDEFINED || src_layout == VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
-      radv_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask, range);
+      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+         radv_transfer_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask,
+                                                 dst_queue_mask, range);
+      } else {
+         radv_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
+                                        range);
+      }
       return;
    }
 

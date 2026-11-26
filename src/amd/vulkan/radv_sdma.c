@@ -783,3 +783,126 @@ radv_sdma_write_timestamp(const struct radv_device *device, struct radv_cmd_stre
 
    assert(cs->b->cdw <= cdw_max);
 }
+
+static void
+radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                              const VkImageSubresourceRange *range, bool value)
+{
+   if (image->dcc_pred_offset == 0)
+      return;
+
+   const uint64_t pred_val = value;
+   const uint64_t va = radv_image_get_dcc_pred_va(image, range->baseMipLevel);
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+
+   assert(radv_dcc_enabled(image, range->baseMipLevel));
+
+   ASSERTED const unsigned cdw_end = radeon_check_space(device->ws, cs->b, 4 + 2 * level_count);
+
+   radv_sdma_write_data_head(device, cs, va, 2 * level_count);
+
+   radeon_begin(cs);
+   for (uint32_t l = 0; l < level_count; l++) {
+      radeon_emit(pred_val);
+      radeon_emit(pred_val >> 32);
+   }
+   radeon_end();
+
+   assert(cs->b->cdw == cdw_end);
+}
+
+static void
+radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                    const VkImageSubresourceRange *range, uint32_t value)
+{
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+   const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+
+   radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
+
+   for (uint32_t l = 0; l < level_count; l++) {
+      uint64_t dcc_offset, dcc_size;
+
+      radv_image_get_dcc_clear_range(device, image, range->baseMipLevel + l, range->baseArrayLayer, layer_count,
+                                     &dcc_offset, &dcc_size);
+
+      /* Do not clear this level if it can't be compressed. */
+      if (!dcc_size)
+         continue;
+
+      radv_sdma_fill_memory(device, cs, image->bindings[0].addr + dcc_offset, dcc_size, value);
+   }
+}
+
+void
+radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                        VkImageLayout src_layout, VkImageLayout dst_layout, unsigned src_queue_mask,
+                                        unsigned dst_queue_mask, const VkImageSubresourceRange *range)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+   struct radv_cmd_stream *cs = cmd_buffer->cs;
+   struct radv_barrier_data barrier = {0};
+
+   barrier.layout_transitions.init_mask_ram = 1;
+   radv_describe_layout_transition(cmd_buffer, &barrier);
+
+   radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
+
+   if (radv_image_has_cmask(image)) {
+      const uint32_t cmask_initial_value = radv_get_cmask_initial_value(image);
+      uint64_t cmask_offset, cmask_size;
+
+      radv_image_get_cmask_clear_copy_buffer_range(image, range->baseArrayLayer, layer_count, &cmask_offset,
+                                                   &cmask_size);
+
+      radv_sdma_fill_memory(device, cs, image->bindings[0].addr + cmask_offset, cmask_size, cmask_initial_value);
+   }
+
+   if (radv_image_has_fmask(image)) {
+      const uint32_t fmask_initial_value = radv_get_fmask_initial_value(image);
+      uint64_t fmask_offset, fmask_size;
+
+      radv_image_get_fmask_clear_range(image, range->baseArrayLayer, layer_count, &fmask_offset, &fmask_size);
+
+      radv_sdma_fill_memory(device, cs, image->bindings[0].addr + fmask_offset, fmask_size, fmask_initial_value);
+   }
+
+   const struct radv_color_metadata_init init =
+      radv_image_get_color_metadata_init(device, image, src_layout, dst_layout, dst_queue_mask, range);
+
+   if (init.dcc) {
+      uint32_t dcc_fixup_offset = 0;
+
+      radv_sdma_clear_dcc(device, cs, image, range, init.dcc_value);
+
+      if (radv_image_need_dcc_fixup(device, image, &dcc_fixup_offset)) {
+         radv_sdma_fill_memory(device, cs,
+                               image->bindings[0].addr + image->planes[0].surface.meta_offset + dcc_fixup_offset,
+                               image->planes[0].surface.meta_size - dcc_fixup_offset, 0xffffffff);
+      }
+
+      if (radv_image_has_display_dcc(image)) {
+         radv_sdma_fill_memory(device, cs, image->bindings[0].addr + image->planes[0].surface.display_dcc_offset,
+                               image->planes[0].surface.u.gfx9.color.display_dcc_size, init.dcc_value);
+      }
+   }
+
+   if (init.clear_metadata) {
+      if (image->fce_pred_offset) {
+         const uint64_t va = radv_image_get_fce_pred_va(image, range->baseMipLevel);
+
+         radv_sdma_fill_memory(device, cs, va, 8 * level_count, 0);
+      }
+
+      if (radv_image_has_clear_value(image)) {
+         const uint64_t va = radv_image_get_fast_clear_va(image, range->baseMipLevel);
+
+         radv_sdma_fill_memory(device, cs, va, 8 * level_count, 0);
+      }
+   }
+
+   if (init.dcc_metadata)
+      radv_sdma_update_dcc_metadata(device, cs, image, range, init.dcc_value != DCC_UNCOMPRESSED);
+}
