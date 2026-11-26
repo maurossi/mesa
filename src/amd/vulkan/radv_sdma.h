@@ -82,13 +82,11 @@ void radv_sdma_write_fence(const struct radv_device *device, struct radv_cmd_str
 void radv_sdma_write_timestamp(const struct radv_device *device, struct radv_cmd_stream *cs, uint32_t num_queries,
                                uint64_t va, uint32_t stride);
 
-void radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
-                                             VkImageLayout src_layout, VkImageLayout dst_layout,
-                                             unsigned src_queue_mask, unsigned dst_queue_mask,
-                                             const VkImageSubresourceRange *range);
-
-void radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
-                                             VkImageLayout src_layout, const VkImageSubresourceRange *range);
+void radv_transfer_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                                    VkImageLayout src_layout, VkImageLayout dst_layout,
+                                                    VkImageLayout src_stencil_layout, VkImageLayout dst_stencil_layout,
+                                                    uint32_t src_family_index, uint32_t dst_family_index,
+                                                    const VkImageSubresourceRange *range);
 
 void radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_stream *cs,
                                    struct radv_image *image, const VkImageSubresourceRange *range, bool value);

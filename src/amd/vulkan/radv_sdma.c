@@ -12,6 +12,7 @@
 #include "util/macros.h"
 #include "radv_cs.h"
 #include "radv_formats.h"
+#include "radv_tracepoints.h"
 
 #include "ac_cmdbuf_sdma.h"
 
@@ -834,7 +835,7 @@ radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs
    }
 }
 
-void
+static void
 radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                         VkImageLayout src_layout, VkImageLayout dst_layout, unsigned src_queue_mask,
                                         unsigned dst_queue_mask, const VkImageSubresourceRange *range)
@@ -962,7 +963,7 @@ radv_sdma_init_ds_clear_metadata(const struct radv_device *device, struct radv_c
    }
 }
 
-void
+static void
 radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                         VkImageLayout src_layout, const VkImageSubresourceRange *range)
 {
@@ -1020,5 +1021,103 @@ radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
             radv_sdma_fill_memory(device, cs, va, 4 * level_count, 0);
          }
       }
+   }
+}
+
+static void
+radv_transfer_handle_depth_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                            const struct radv_image_transition *t, VkImageLayout src_layout,
+                                            const VkImageSubresourceRange *range)
+{
+   if (t->init) {
+      radv_transfer_init_depth_image_metadata(cmd_buffer, image, src_layout, range);
+      return;
+   }
+
+   /* HTILE decompression isn't possible on SDMA, this uses the ACE gang. */
+   if (t->ds.htile_decompress)
+      radv_decompress_depth_stencil(cmd_buffer, image, range, NULL);
+}
+
+static void
+radv_transfer_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                            const struct radv_image_transition *t, VkImageLayout src_layout,
+                                            VkImageLayout dst_layout, unsigned src_queue_mask, unsigned dst_queue_mask,
+                                            const VkImageSubresourceRange *range)
+{
+   if (t->init) {
+      radv_transfer_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
+                                              range);
+      return;
+   }
+
+   /* FCE, FMASK decompress and FMASK color expand are graphics/compute only. DCC decompression and retiling aren't
+    * possible on SDMA, they use the ACE gang.
+    */
+   if (t->color.dcc_decompress)
+      radv_decompress_dcc(cmd_buffer, image, range);
+
+   if (t->color.dcc_retile)
+      radv_retile_dcc(cmd_buffer, image);
+}
+
+static void
+radv_transfer_handle_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                      VkImageLayout src_layout, VkImageLayout dst_layout, uint32_t src_family_index,
+                                      uint32_t dst_family_index, const VkImageSubresourceRange *range)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const enum radv_queue_family src_qf = vk_queue_to_radv(pdev, src_family_index);
+   const enum radv_queue_family dst_qf = vk_queue_to_radv(pdev, dst_family_index);
+
+   assert(cmd_buffer->qf == RADV_QUEUE_TRANSFER);
+
+   if (image->exclusive && src_family_index != dst_family_index) {
+      /* This is an acquire or a release operation and there will be a corresponding release/acquire. Ownership
+       * transfers with graphics/compute are done on the other queue because it's more flexible.
+       */
+      assert(src_qf == cmd_buffer->qf || dst_qf == cmd_buffer->qf);
+
+      if (src_qf == RADV_QUEUE_GENERAL || dst_qf == RADV_QUEUE_GENERAL || src_qf == RADV_QUEUE_COMPUTE ||
+          dst_qf == RADV_QUEUE_COMPUTE)
+         return;
+   }
+
+   const unsigned src_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, src_qf);
+   const unsigned dst_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, dst_qf);
+
+   if (src_layout == dst_layout && src_queue_mask == dst_queue_mask)
+      return;
+
+   const struct radv_image_transition t =
+      radv_get_image_transition(device, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask, range);
+
+   radv_utrace_begin_image_transition(cmd_buffer);
+
+   if (image->vk.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      radv_transfer_handle_depth_image_transition(cmd_buffer, image, &t, src_layout, range);
+   } else {
+      radv_transfer_handle_color_image_transition(cmd_buffer, image, &t, src_layout, dst_layout, src_queue_mask,
+                                                  dst_queue_mask, range);
+   }
+
+   radv_utrace_end_image_transition(cmd_buffer);
+}
+
+void
+radv_transfer_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                               VkImageLayout src_layout, VkImageLayout dst_layout,
+                                               VkImageLayout src_stencil_layout, VkImageLayout dst_stencil_layout,
+                                               uint32_t src_family_index, uint32_t dst_family_index,
+                                               const VkImageSubresourceRange *range)
+{
+   struct radv_aspect_transition aspects[2];
+   const uint32_t count =
+      radv_split_image_transition(range, src_layout, dst_layout, src_stencil_layout, dst_stencil_layout, aspects);
+
+   for (uint32_t i = 0; i < count; i++) {
+      radv_transfer_handle_image_transition(cmd_buffer, image, aspects[i].src_layout, aspects[i].dst_layout,
+                                            src_family_index, dst_family_index, &aspects[i].range);
    }
 }

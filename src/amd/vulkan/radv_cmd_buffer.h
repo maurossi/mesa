@@ -685,6 +685,73 @@ void radv_wait_gang_follower(struct radv_cmd_buffer *cmd_buffer);
 
 bool radv_gang_init(struct radv_cmd_buffer *cmd_buffer);
 
+/**
+ * Operations required by an image layout transition.
+ */
+struct radv_image_transition {
+   /* Metadata init. */
+   bool init;
+
+   /* Depth/stencil */
+   struct {
+      bool htile_decompress;
+   } ds;
+
+   /* Color */
+   struct {
+      bool dcc_decompress;
+      bool dcc_retile;
+      bool fce;
+      bool fmask_decompress;
+      bool fmask_color_expand;
+   } color;
+};
+
+struct radv_image_transition radv_get_image_transition(const struct radv_device *device, const struct radv_image *image,
+                                                       VkImageLayout src_layout, VkImageLayout dst_layout,
+                                                       unsigned src_queue_mask, unsigned dst_queue_mask,
+                                                       const VkImageSubresourceRange *range);
+
+unsigned radv_transition_queue_family_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
+                                           enum radv_queue_family qf);
+
+struct radv_aspect_transition {
+   VkImageSubresourceRange range;
+   VkImageLayout src_layout;
+   VkImageLayout dst_layout;
+};
+
+/**
+ * Split an image layout transition into depth-only and stencil-only transitions when the stencil layouts differ
+ * from the depth layouts. Return the number of transitions written to out.
+ */
+static inline uint32_t
+radv_split_image_transition(const VkImageSubresourceRange *range, VkImageLayout src_layout, VkImageLayout dst_layout,
+                            VkImageLayout src_stencil_layout, VkImageLayout dst_stencil_layout,
+                            struct radv_aspect_transition out[2])
+{
+   if (!(range->aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) ||
+       (vk_depth_and_stencil_layouts_equal(src_layout, src_stencil_layout) &&
+        vk_depth_and_stencil_layouts_equal(dst_layout, dst_stencil_layout))) {
+      out[0] = (struct radv_aspect_transition){*range, src_layout, dst_layout};
+      return 1;
+   }
+
+   uint32_t count = 0;
+
+   /* Depth-only transitions. */
+   if (range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      out[count] = (struct radv_aspect_transition){*range, src_layout, dst_layout};
+      out[count++].range.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+   }
+
+   /* Stencil-only transitions. */
+   out[count] = (struct radv_aspect_transition){*range, src_stencil_layout, dst_stencil_layout};
+   out[count++].range.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+
+   return count;
+}
+
 void radv_set_descriptor_set(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPoint bind_point,
                              struct radv_descriptor_set *set, unsigned idx);
 

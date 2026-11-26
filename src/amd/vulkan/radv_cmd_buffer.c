@@ -8443,28 +8443,13 @@ radv_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct
                                       uint32_t src_family_index, uint32_t dst_family_index,
                                       const VkImageSubresourceRange *range, const VkSampleLocationsInfoEXT *sample_locs)
 {
-   /* If we have a stencil layout that's different from depth, we need to
-    * perform the stencil transition separately.
-    */
-   if ((range->aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) &&
-       (!vk_depth_and_stencil_layouts_equal(src_layout, src_stencil_layout) ||
-        !vk_depth_and_stencil_layouts_equal(dst_layout, dst_stencil_layout))) {
-      VkImageSubresourceRange aspect_range = *range;
-      /* Depth-only transitions. */
-      if (range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) {
-         aspect_range.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-         radv_handle_image_transition(cmd_buffer, image, src_layout, dst_layout, src_family_index, dst_family_index,
-                                      &aspect_range, sample_locs);
-      }
+   struct radv_aspect_transition aspects[2];
+   const uint32_t count =
+      radv_split_image_transition(range, src_layout, dst_layout, src_stencil_layout, dst_stencil_layout, aspects);
 
-      /* Stencil-only transitions. */
-      aspect_range.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
-      radv_handle_image_transition(cmd_buffer, image, src_stencil_layout, dst_stencil_layout, src_family_index,
-                                   dst_family_index, &aspect_range, sample_locs);
-   } else {
-      /* Passing only the depth-only layouts is fine. Stencil will be decompressed if the aspect mask contains it. */
-      radv_handle_image_transition(cmd_buffer, image, src_layout, dst_layout, src_family_index, dst_family_index, range,
-                                   sample_locs);
+   for (uint32_t i = 0; i < count; i++) {
+      radv_handle_image_transition(cmd_buffer, image, aspects[i].src_layout, aspects[i].dst_layout, src_family_index,
+                                   dst_family_index, &aspects[i].range, sample_locs);
    }
 }
 
@@ -16669,30 +16654,20 @@ radv_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
 
 static void
 radv_handle_depth_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
-                                   VkImageLayout src_layout, VkImageLayout dst_layout, unsigned src_queue_mask,
-                                   unsigned dst_queue_mask, const VkImageSubresourceRange *range,
-                                   const VkSampleLocationsInfoEXT *sample_locs)
+                                   const struct radv_image_transition *t, VkImageLayout src_layout,
+                                   const VkImageSubresourceRange *range, const VkSampleLocationsInfoEXT *sample_locs)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
 
-   if (!radv_htile_enabled(image, range->baseMipLevel) && (pdev->info.gfx_level < GFX12 || !radv_image_has_hiz(image)))
-      return;
+   assert(cmd_buffer->qf != RADV_QUEUE_TRANSFER);
 
-   if (src_layout == VK_IMAGE_LAYOUT_UNDEFINED || src_layout == VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
-      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-         radv_transfer_init_depth_image_metadata(cmd_buffer, image, src_layout, range);
-      } else {
-         radv_init_depth_image_metadata(cmd_buffer, image, src_layout, range);
-      }
+   if (t->init) {
+      radv_init_depth_image_metadata(cmd_buffer, image, src_layout, range);
       return;
    }
 
-   if (pdev->info.gfx_level >= GFX12)
-      return;
-
-   if (radv_layout_is_htile_compressed(device, image, range->baseMipLevel, src_layout, src_queue_mask) &&
-       !radv_layout_is_htile_compressed(device, image, range->baseMipLevel, dst_layout, dst_queue_mask)) {
+   if (t->ds.htile_decompress) {
       cmd_buffer->state.flush_bits |=
          AC_BARRIER_SYNC_AND_INV_DB | (pdev->info.gfx_level < GFX10 ? AC_BARRIER_SYNC_AND_INV_DB_META : 0);
 
@@ -16829,52 +16804,61 @@ radv_image_need_retile(const struct radv_image *image, VkImageLayout src_layout,
           (dst_layout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR || (dst_queue_mask & (1u << RADV_QUEUE_FOREIGN)));
 }
 
-/**
- * Handle color image transitions for DCC/FMASK/CMASK.
- */
-static void
-radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
-                                   VkImageLayout src_layout, VkImageLayout dst_layout, unsigned src_queue_mask,
-                                   unsigned dst_queue_mask, const VkImageSubresourceRange *range)
+struct radv_image_transition
+radv_get_image_transition(const struct radv_device *device, const struct radv_image *image, VkImageLayout src_layout,
+                          VkImageLayout dst_layout, unsigned src_queue_mask, unsigned dst_queue_mask,
+                          const VkImageSubresourceRange *range)
 {
-   struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   bool needs_dcc_decompress = false, needs_dcc_retile = false;
-   bool needs_fce = false, needs_fmask_decompress = false, needs_fmask_color_expand = false;
+   const bool init = src_layout == VK_IMAGE_LAYOUT_UNDEFINED || src_layout == VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT;
+   struct radv_image_transition t = {0};
+
+   if (image->vk.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      if (!radv_htile_enabled(image, range->baseMipLevel) &&
+          (pdev->info.gfx_level < GFX12 || !radv_image_has_hiz(image)))
+         return t;
+
+      if (init) {
+         t.init = true;
+         return t;
+      }
+
+      if (pdev->info.gfx_level >= GFX12)
+         return t;
+
+      t.ds.htile_decompress =
+         radv_layout_is_htile_compressed(device, image, range->baseMipLevel, src_layout, src_queue_mask) &&
+         !radv_layout_is_htile_compressed(device, image, range->baseMipLevel, dst_layout, dst_queue_mask);
+      return t;
+   }
 
    if (!radv_image_has_cmask(image) && !radv_image_has_fmask(image) && !radv_dcc_enabled(image, range->baseMipLevel))
-      return;
+      return t;
 
-   if (src_layout == VK_IMAGE_LAYOUT_UNDEFINED || src_layout == VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
-      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-         radv_transfer_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask,
-                                                 dst_queue_mask, range);
-      } else {
-         radv_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
-                                        range);
-      }
-      return;
+   if (init) {
+      t.init = true;
+      return t;
    }
 
    if (radv_dcc_enabled(image, range->baseMipLevel)) {
       if (radv_layout_dcc_compressed(device, image, range->baseMipLevel, src_layout, src_queue_mask) &&
           !radv_layout_dcc_compressed(device, image, range->baseMipLevel, dst_layout, dst_queue_mask)) {
-         needs_dcc_decompress = true;
+         t.color.dcc_decompress = true;
       }
 
       if (radv_image_need_retile(image, src_layout, dst_layout, dst_queue_mask))
-         needs_dcc_retile = true;
+         t.color.dcc_retile = true;
    }
 
    if (radv_layout_can_fast_clear(device, image, range->baseMipLevel, src_layout, src_queue_mask) &&
        !radv_layout_can_fast_clear(device, image, range->baseMipLevel, dst_layout, dst_queue_mask)) {
       /* FCE is only required for color images that don't support comp-to-single fast clears. */
       if (pdev->info.gfx_level <= GFX10_3 && !image->support_comp_to_single)
-         needs_fce = true;
+         t.color.fce = true;
 
       /* FMASK_DECOMPRESS is only required for color images that don't support TC-compatible CMASK. */
       if (radv_image_has_fmask(image) && !image->tc_compatible_cmask)
-         needs_fmask_decompress = true;
+         t.color.fmask_decompress = true;
    }
 
    const enum radv_fmask_compression src_fmask_comp =
@@ -16888,20 +16872,39 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
             /* A DCC decompress is required before expanding FMASK when DCC stores aren't supported to
              * avoid being in a state where DCC is compressed and the main surface is uncompressed.
              */
-            needs_dcc_decompress = true;
+            t.color.dcc_decompress = true;
          } else {
             /* FMASK_DECOMPRESS is always required before expanding FMASK. */
-            needs_fmask_decompress = true;
+            t.color.fmask_decompress = true;
          }
       }
 
       if (dst_fmask_comp == RADV_FMASK_COMPRESSION_NONE)
-         needs_fmask_color_expand = true;
+         t.color.fmask_color_expand = true;
    }
 
-   if (needs_dcc_decompress) {
+   return t;
+}
+
+/**
+ * Handle color image transitions for DCC/FMASK/CMASK.
+ */
+static void
+radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                   const struct radv_image_transition *t, VkImageLayout src_layout,
+                                   VkImageLayout dst_layout, unsigned src_queue_mask, unsigned dst_queue_mask,
+                                   const VkImageSubresourceRange *range)
+{
+   assert(cmd_buffer->qf != RADV_QUEUE_TRANSFER);
+
+   if (t->init) {
+      radv_init_color_image_metadata(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask, range);
+      return;
+   }
+
+   if (t->color.dcc_decompress) {
       radv_decompress_dcc(cmd_buffer, image, range);
-   } else if (needs_fmask_decompress) {
+   } else if (t->color.fmask_decompress) {
       /* MSAA images with DCC and CMASK might have been fast-cleared and might require a FCE but
        * FMASK_DECOMPRESS can't eliminate DCC fast clears. Only GFX10 is affected because it has few
        * restrictions related to comp-to-single.
@@ -16914,18 +16917,18 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
          radv_fast_clear_eliminate(cmd_buffer, image, range);
 
       radv_fmask_decompress(cmd_buffer, image, range);
-   } else if (needs_fce) {
+   } else if (t->color.fce) {
       radv_fast_clear_eliminate(cmd_buffer, image, range);
    }
 
-   if (needs_fmask_color_expand)
+   if (t->color.fmask_color_expand)
       radv_fmask_color_expand(cmd_buffer, image, dst_layout, range, dst_queue_mask);
 
-   if (needs_dcc_retile)
+   if (t->color.dcc_retile)
       radv_retile_dcc(cmd_buffer, image);
 }
 
-static unsigned
+unsigned
 radv_transition_queue_family_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
                                   enum radv_queue_family qf)
 {
@@ -16947,36 +16950,36 @@ radv_handle_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   enum radv_queue_family src_qf = vk_queue_to_radv(pdev, src_family_index);
-   enum radv_queue_family dst_qf = vk_queue_to_radv(pdev, dst_family_index);
+   const enum radv_queue_family src_qf = vk_queue_to_radv(pdev, src_family_index);
+   const enum radv_queue_family dst_qf = vk_queue_to_radv(pdev, dst_family_index);
+
+   assert(cmd_buffer->qf != RADV_QUEUE_TRANSFER);
+
    if (image->exclusive && src_family_index != dst_family_index) {
       /* This is an acquire or a release operation and there will be
        * a corresponding release/acquire. Do the transition in the
        * most flexible queue. */
-
       assert(src_qf == cmd_buffer->qf || dst_qf == cmd_buffer->qf);
-
-      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER && (src_qf == RADV_QUEUE_GENERAL || dst_qf == RADV_QUEUE_GENERAL ||
-                                                    src_qf == RADV_QUEUE_COMPUTE || dst_qf == RADV_QUEUE_COMPUTE))
-         return;
 
       if (cmd_buffer->qf == RADV_QUEUE_COMPUTE && (src_qf == RADV_QUEUE_GENERAL || dst_qf == RADV_QUEUE_GENERAL))
          return;
    }
 
-   unsigned src_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, src_qf);
-   unsigned dst_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, dst_qf);
+   const unsigned src_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, src_qf);
+   const unsigned dst_queue_mask = radv_transition_queue_family_mask(cmd_buffer, image, dst_qf);
 
    if (src_layout == dst_layout && src_queue_mask == dst_queue_mask)
       return;
 
+   const struct radv_image_transition t =
+      radv_get_image_transition(device, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask, range);
+
    radv_utrace_begin_image_transition(cmd_buffer);
 
    if (image->vk.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) {
-      radv_handle_depth_image_transition(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
-                                         range, sample_locs);
+      radv_handle_depth_image_transition(cmd_buffer, image, &t, src_layout, range, sample_locs);
    } else {
-      radv_handle_color_image_transition(cmd_buffer, image, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
+      radv_handle_color_image_transition(cmd_buffer, image, &t, src_layout, dst_layout, src_queue_mask, dst_queue_mask,
                                          range);
    }
 
@@ -17197,8 +17200,15 @@ radv_barrier(struct radv_cmd_buffer *cmd_buffer, uint32_t dep_count, const VkDep
             dst_stencil_layout = vk_image_layout_stencil_only(dep_info->pImageMemoryBarriers[i].newLayout);
          }
 
-         radv_handle_image_transition_separate(cmd_buffer, image, src_layout, dst_layout, src_stencil_layout,
-                                               dst_stencil_layout, src_qf_index, dst_qf_index, range, sample_locs_info);
+         if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+            radv_transfer_handle_image_transition_separate(cmd_buffer, image, src_layout, dst_layout,
+                                                           src_stencil_layout, dst_stencil_layout, src_qf_index,
+                                                           dst_qf_index, range);
+         } else {
+            radv_handle_image_transition_separate(cmd_buffer, image, src_layout, dst_layout, src_stencil_layout,
+                                                  dst_stencil_layout, src_qf_index, dst_qf_index, range,
+                                                  sample_locs_info);
+         }
       }
    }
 
