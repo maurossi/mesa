@@ -1694,6 +1694,27 @@ tu_bin_is_scaled(struct tu_cmd_buffer *cmd, const struct tu_tile_config *tile)
 }
 
 template <chip CHIP>
+static bool
+tu_use_hw_bin_scaling(struct tu_cmd_buffer *cmd,
+                      const struct tu_tile_config *tile,
+                      const VkOffset2D *fdm_offsets)
+{
+   unsigned layers = MAX2(cmd->state.pass->num_views,
+                          cmd->state.framebuffer->layers);
+
+   if (!cmd->device->physical_device->info->props.has_hw_bin_scaling ||
+       layers > MAX_HW_SCALED_VIEWS)
+      return false;
+
+   if (CHIP >= A8XX) {
+      return tu_bin_is_scaled(cmd, tile) ||
+             (fdm_offsets && !cmd->state.rp.shared_viewport);
+   }
+
+   return !cmd->state.rp.shared_viewport && tu_bin_is_scaled(cmd, tile);
+}
+
+template <chip CHIP>
 static void
 tu_emit_fdm_state(struct tu_cmd_buffer *cmd, struct tu_cs *cs,
                   const struct tu_tile_config *tile, bool bin_scale_en,
@@ -1808,10 +1829,7 @@ tu6_emit_tile_select(struct tu_cmd_buffer *cmd,
                           cmd->state.framebuffer->layers);
    bool bin_is_scaled = tu_bin_is_scaled(cmd, tile);
 
-   bool bin_scale_en =
-      cmd->device->physical_device->info->props.has_hw_bin_scaling &&
-      layers <= MAX_HW_SCALED_VIEWS && !cmd->state.rp.shared_viewport &&
-      bin_is_scaled;
+   bool bin_scale_en = tile->hw_bin_scale;
 
    /* We cannot support LRZ if we cannot use HW bin scaling and the bin is
     * scaled (i.e. less than full resolution)
@@ -4247,6 +4265,9 @@ tu_cmd_render_tiles(struct tu_cmd_buffer *cmd,
                   _tile = tu_calc_tile(cmd, tx1 + tx, ty, pipe,
                                        1u << (slot_row + tx), fdm, fdm_offsets);
                }
+
+               tile->hw_bin_scale =
+                  tu_use_hw_bin_scaling<CHIP>(cmd, tile, fdm_offsets);
 
 #ifdef HAVE_PERFETTO
                if (bin_layout_data) {
@@ -7194,6 +7215,14 @@ tu_emit_subpass_custom_resolve(struct tu_cmd_buffer *cmd)
     */
    if (CHIP >= A7XX) {
       tu7_emit_sysmem_render_begin_regs<CHIP>(cmd, cs);
+
+      /* On a8xx changing *_BIN_FOVEAT while draws from the previous subpass
+       * are still in flight makes some of their fragments in scaled bins go
+       * missing. A by-region dependency only gives us a subpass slice
+       * fence, which isn't enough, so wait for idle.
+       */
+      if (CHIP >= A8XX && cmd->state.pass->has_fdm)
+         tu_cs_emit_wfi(cs);
 
       /* Disable foveation offset here. It's not necessary for custom resolve.
        */

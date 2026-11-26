@@ -64,6 +64,11 @@ struct tu_tile_config {
    VkExtent2D gmem_extent;
 
    VkExtent2D frag_areas[MAX_VIEWS];
+
+   /* Whether the bin is rendered with HW bin scaling (*_BIN_FOVEAT). Only
+    * valid when the tile is rendered.
+    */
+   bool hw_bin_scale;
 };
 
 /* After merging, follow the trail of merged_tile pointers back to the tile

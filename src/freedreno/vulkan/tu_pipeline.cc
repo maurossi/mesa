@@ -2781,6 +2781,13 @@ fdm_apply_viewports(struct tu_cmd_buffer *cmd, struct tu_cs *cs, void *data,
 
    struct vk_viewport_state vp = state->vp;
 
+   /* On a8xx the HW transforms the viewport and scissor when HW bin scaling
+    * is in use. It may not be, e.g. with more than MAX_HW_SCALED_VIEWS
+    * layers, and then we have to scale in SW like on a7xx.
+    */
+   bool hw_transform = CHIP >= A8XX && tile->hw_bin_scale && !binning &&
+                       !state->custom_resolve;
+
    for (unsigned i = 0; i < state->vp.viewport_count; i++) {
       /* Note: If we're using shared scaling, the scale should already be the
        * same across all views, we can pick any view. However the number
@@ -2800,9 +2807,10 @@ fdm_apply_viewports(struct tu_cmd_buffer *cmd, struct tu_cs *cs, void *data,
        */
       VkViewport viewport =
          state->fake_single_viewport ? state->vp.viewports[0] : state->vp.viewports[i];
-      if (frag_area.width == 1 && frag_area.height == 1 &&
-          common_bin_offset.x == bin.offset.x &&
-          common_bin_offset.y == bin.offset.y) {
+      if (hw_transform ||
+          (frag_area.width == 1 && frag_area.height == 1 &&
+           common_bin_offset.x == bin.offset.x &&
+           common_bin_offset.y == bin.offset.y)) {
          vp.viewports[i] = viewport;
          continue;
       }
@@ -2876,14 +2884,6 @@ tu6_emit_viewport_fdm(struct tu_cs *cs, struct tu_cmd_buffer *cmd,
       state.vp.viewport_count = cmd->state.max_fdm_layers;
    unsigned size = tu6_viewport_size<CHIP>(cmd->device, &state.vp, &state.rs);
    tu_cs_begin_sub_stream(&cmd->sub_cs, size, cs);
-   if (CHIP >= A8XX) {
-      if (state.fake_single_viewport) {
-         for (int i = 1; i < state.vp.viewport_count; i++)
-            state.vp.viewports[i] = state.vp.viewports[0];
-      }
-      tu6_emit_viewport<CHIP>(cs, &state.vp, rs);
-      return;
-   }
    tu_create_fdm_bin_patchpoint(cmd, cs, size, TU_FDM_NONE,
                                 fdm_apply_viewports<CHIP>, state);
    cmd->state.rp.shared_viewport |= !cmd->state.per_view_viewport &&
@@ -2952,7 +2952,12 @@ fdm_apply_scissors(struct tu_cmd_buffer *cmd, struct tu_cs *cs, void *data,
 
    struct vk_viewport_state vp = state->vp;
 
-   bool hw_transform = CHIP >= A8XX && !binning && !state->custom_resolve;
+   /* On a8xx the HW transforms the viewport and scissor when HW bin scaling
+    * is in use. It may not be, e.g. with more than MAX_HW_SCALED_VIEWS
+    * layers, and then we have to scale in SW like on a7xx.
+    */
+   bool hw_transform = CHIP >= A8XX && tile->hw_bin_scale && !binning &&
+                       !state->custom_resolve;
 
    for (unsigned i = 0; i < vp.scissor_count; i++) {
       unsigned view = (state->share_scale || views == 1) ? 0 : i;
