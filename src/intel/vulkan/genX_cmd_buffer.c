@@ -92,7 +92,8 @@ convert_pc_to_bits(struct GENX(PIPE_CONTROL) *pc) {
    return bits;
 }
 
-#define anv_debug_dump_pc(pc, reason) \
+#ifndef NDEBUG
+#define anv_debug_dump_pc(pc, reason)     \
    if (INTEL_DEBUG(DEBUG_PIPE_CONTROL)) { \
       struct log_stream *stream = mesa_log_streami(); \
       mesa_log_stream_printf(stream, "pc : emit PC=( "); \
@@ -100,6 +101,9 @@ convert_pc_to_bits(struct GENX(PIPE_CONTROL) *pc) {
       mesa_log_stream_printf(stream, ") reason: %s\n", reason); \
       mesa_log_stream_destroy(stream); \
    }
+#else
+#define anv_debug_dump_pc(pc, reason)
+#endif
 
 static inline void
 fill_state_base_addr(struct anv_cmd_buffer *cmd_buffer,
@@ -2264,6 +2268,7 @@ genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
       bits |= ANV_PIPE_END_OF_PIPE_SYNC_BIT;
       bits &= ~ANV_PIPE_NEEDS_END_OF_PIPE_SYNC_BIT;
 
+#ifndef NDEBUG
       if (INTEL_DEBUG(DEBUG_PIPE_CONTROL) && bits) {
          struct log_stream *stream = mesa_log_streami();
          mesa_log_stream_printf(stream, "acc: add ");
@@ -2271,6 +2276,7 @@ genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
          mesa_log_stream_printf(stream, "reason: Ensure flushes done before invalidate\n");
          mesa_log_stream_destroy(stream);
       }
+#endif
    }
 
    /* Project: SKL / Argument: LRI Post Sync Operation [23]

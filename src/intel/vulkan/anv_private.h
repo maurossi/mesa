@@ -7430,8 +7430,10 @@ anv_cmd_buffer_dirty_descriptors(struct anv_cmd_buffer* cmd_buffer,
                                  const char* reason)
 {
    cmd_buffer->state.descriptors_dirty |= stages;
+#ifndef NDEBUG
    if (ANV_DEBUG(DESCRIPTOR_DIRTY))
       anv_cmd_buffer_descriptor_buffer_debug(cmd_buffer, stages, reason);
+#endif
 }
 
 static inline void
@@ -7440,8 +7442,10 @@ anv_cmd_buffer_dirty_gfx(struct anv_cmd_buffer* cmd_buffer,
                          const char* reason)
 {
    cmd_buffer->state.gfx.dirty |= flags;
+#ifndef NDEBUG
    if (ANV_DEBUG(GFX_DIRTY))
       anv_cmd_buffer_gfx_debug(cmd_buffer, flags, reason);
+#endif
 }
 
 static inline void
@@ -7450,8 +7454,10 @@ anv_gfx_hw_state_pack_dirty(struct anv_gfx_dynamic_state *hw_state,
                             const char* reason)
 {
    BITSET_SET(hw_state->pack_dirty, state);
+#ifndef NDEBUG
    if (ANV_DEBUG(GFX_HW_STATE_DIRTY))
       anv_gfx_hw_state_pack_dirty_debug(hw_state, state, reason);
+#endif
 }
 
 static inline void
@@ -7468,11 +7474,13 @@ anv_add_pending_pipe_bits(struct anv_cmd_buffer* cmd_buffer,
       if (cmd_buffer->batch.pc_reasons_count < ARRAY_SIZE(cmd_buffer->batch.pc_reasons))
          cmd_buffer->batch.pc_reasons[cmd_buffer->batch.pc_reasons_count++] = reason;
    }
+#ifndef NDEBUG
    if (INTEL_DEBUG(DEBUG_PIPE_CONTROL)) {
       anv_cmd_buffer_pending_pipe_debug(cmd_buffer,
                                         src_stages, dst_stages, bits,
                                         reason);
    }
+#endif
 }
 
 struct anv_performance_configuration_intel {

@@ -646,6 +646,7 @@ uint32_t genX(compute_walker2_get_stack_id_control_value)(const struct anv_devic
 
 #if GFX_VERx10 >= 200
 
+#ifndef NDEBUG
 #define anv_dump_rsc_stage(stream, stage) do {                          \
       u_foreach_bit(bit, stage) {                                       \
          switch(1 << bit) {                                             \
@@ -684,6 +685,7 @@ uint32_t genX(compute_walker2_get_stack_id_control_value)(const struct anv_devic
          }                                                              \
       }                                                                 \
    } while (0)
+
 
 #define anv_dump_rsc_barrier_body(body, reason) do {                    \
       if (!INTEL_DEBUG(DEBUG_PIPE_CONTROL))                             \
@@ -731,5 +733,12 @@ uint32_t genX(compute_walker2_get_stack_id_control_value)(const struct anv_devic
                                                                         \
       mesa_log_stream_destroy(stream);                                  \
    } while (0)
+
+#else
+
+#define anv_dump_rsc_stage(stream, stage)
+#define anv_dump_rsc_barrier_body(body, reason)
+
+#endif /* NDEBUG */
 
 #endif /* GFX_VERx10 >= 200 */
