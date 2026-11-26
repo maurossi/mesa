@@ -9,6 +9,7 @@
 
 #include "ac_cmdbuf_sdma.h"
 
+#include "tools/radv_sqtt.h"
 #include "radv_formats.h"
 #include "radv_image.h"
 
@@ -66,8 +67,6 @@ void radv_sdma_fill_memory(const struct radv_device *device, struct radv_cmd_str
 bool radv_sdma_supports_image(const struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
                               VkImageLayout image_layout, const VkImageSubresourceLayers *subresource, bool to_image);
 
-void radv_sdma_emit_nop(const struct radv_device *device, struct radv_cmd_stream *cs);
-
 void radv_sdma_clear_hiz(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                          const VkImageSubresourceRange *range, uint32_t value);
 
@@ -82,11 +81,8 @@ void radv_sdma_write_fence(const struct radv_device *device, struct radv_cmd_str
 void radv_sdma_write_timestamp(const struct radv_device *device, struct radv_cmd_stream *cs, uint32_t num_queries,
                                uint64_t va, uint32_t stride);
 
-void radv_transfer_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
-                                                    VkImageLayout src_layout, VkImageLayout dst_layout,
-                                                    VkImageLayout src_stencil_layout, VkImageLayout dst_stencil_layout,
-                                                    uint32_t src_family_index, uint32_t dst_family_index,
-                                                    const VkImageSubresourceRange *range);
+void radv_transfer_barrier(struct radv_cmd_buffer *cmd_buffer, uint32_t dep_count, const VkDependencyInfo *dep_infos,
+                           enum rgp_barrier_reason reason);
 
 void radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_stream *cs,
                                    struct radv_image *image, const VkImageSubresourceRange *range, bool value);

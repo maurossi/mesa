@@ -715,6 +715,73 @@ struct radv_image_transition radv_get_image_transition(const struct radv_device 
 unsigned radv_transition_queue_family_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
                                            enum radv_queue_family qf);
 
+struct radv_barrier_info {
+   VkPipelineStageFlags2 src_stage_mask;
+   VkPipelineStageFlags2 dst_stage_mask;
+   enum ac_barrier_flags src_flush_bits;
+   enum ac_barrier_flags dst_flush_bits;
+   bool has_image_transitions;
+};
+
+struct radv_barrier_info radv_get_barrier_info(struct radv_cmd_buffer *cmd_buffer, uint32_t dep_count,
+                                               const VkDependencyInfo *dep_infos);
+
+void radv_gang_barrier(struct radv_cmd_buffer *cmd_buffer, VkPipelineStageFlags2 src_stage_mask,
+                       VkPipelineStageFlags2 dst_stage_mask);
+
+struct radv_image_barrier_layouts {
+   VkImageLayout src_layout;
+   VkImageLayout dst_layout;
+   VkImageLayout src_stencil_layout;
+   VkImageLayout dst_stencil_layout;
+   uint32_t src_qf_index;
+   uint32_t dst_qf_index;
+};
+
+/**
+ * Return the depth/color and stencil layouts and the queue family indices of an image memory barrier.
+ */
+static inline struct radv_image_barrier_layouts
+radv_get_image_barrier_layouts(const VkImageMemoryBarrier2 *barrier)
+{
+   const VkImageSubresourceRange *range = &barrier->subresourceRange;
+   struct radv_image_barrier_layouts l = {
+      .src_layout = barrier->oldLayout,
+      .dst_layout = barrier->newLayout,
+      .src_stencil_layout = VK_IMAGE_LAYOUT_UNDEFINED,
+      .dst_stencil_layout = VK_IMAGE_LAYOUT_UNDEFINED,
+      .src_qf_index = barrier->srcQueueFamilyIndex,
+      .dst_qf_index = barrier->dstQueueFamilyIndex,
+   };
+
+   /* The src and dst queue family indices may contrain arbitrary values
+    * that should be ignored if they are equal. For example, see
+    * VUID-VkBufferMemoryBarrier-buffer-09095 (Vulkan spec 1.4.313).
+    *
+    *   If buffer was created with a sharing mode of
+    *   VK_SHARING_MODE_EXCLUSIVE, and srcQueueFamilyIndex and
+    *   dstQueueFamilyIndex are not equal, srcQueueFamilyIndex must be
+    *   VK_QUEUE_FAMILY_EXTERNAL, VK_QUEUE_FAMILY_FOREIGN_EXT, or a valid
+    *   queue family
+    */
+   if (l.src_qf_index == l.dst_qf_index) {
+      l.src_qf_index = VK_QUEUE_FAMILY_IGNORED;
+      l.dst_qf_index = VK_QUEUE_FAMILY_IGNORED;
+   }
+
+   if (range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      l.src_layout = vk_image_layout_depth_only(barrier->oldLayout);
+      l.dst_layout = vk_image_layout_depth_only(barrier->newLayout);
+   }
+
+   if (range->aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) {
+      l.src_stencil_layout = vk_image_layout_stencil_only(barrier->oldLayout);
+      l.dst_stencil_layout = vk_image_layout_stencil_only(barrier->newLayout);
+   }
+
+   return l;
+}
+
 struct radv_aspect_transition {
    VkImageSubresourceRange range;
    VkImageLayout src_layout;

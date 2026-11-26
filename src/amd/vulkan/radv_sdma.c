@@ -205,7 +205,7 @@ radv_sdma_get_surf(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *
    return info;
 }
 
-void
+static void
 radv_sdma_emit_nop(const struct radv_device *device, struct radv_cmd_stream *cs)
 {
    radeon_check_space(device->ws, cs->b, 1);
@@ -1105,7 +1105,7 @@ radv_transfer_handle_image_transition(struct radv_cmd_buffer *cmd_buffer, struct
    radv_utrace_end_image_transition(cmd_buffer);
 }
 
-void
+static void
 radv_transfer_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                                VkImageLayout src_layout, VkImageLayout dst_layout,
                                                VkImageLayout src_stencil_layout, VkImageLayout dst_stencil_layout,
@@ -1120,4 +1120,57 @@ radv_transfer_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffe
       radv_transfer_handle_image_transition(cmd_buffer, image, aspects[i].src_layout, aspects[i].dst_layout,
                                             src_family_index, dst_family_index, &aspects[i].range);
    }
+}
+
+void
+radv_transfer_barrier(struct radv_cmd_buffer *cmd_buffer, uint32_t dep_count, const VkDependencyInfo *dep_infos,
+                      enum rgp_barrier_reason reason)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   assert(cmd_buffer->qf == RADV_QUEUE_TRANSFER);
+
+   radv_describe_barrier_start(cmd_buffer, reason);
+
+   const struct radv_barrier_info info = radv_get_barrier_info(cmd_buffer, dep_count, dep_infos);
+
+   cmd_buffer->state.flush_bits |= info.src_flush_bits;
+
+   radv_gang_barrier(cmd_buffer, info.src_stage_mask, 0);
+
+   bool inside_meta_op = cmd_buffer->state.meta.inside_meta_op;
+   if (!inside_meta_op)
+      radv_meta_begin(cmd_buffer);
+
+   for (uint32_t dep_idx = 0; dep_idx < dep_count; dep_idx++) {
+      const VkDependencyInfo *dep_info = &dep_infos[dep_idx];
+
+      for (uint32_t i = 0; i < dep_info->imageMemoryBarrierCount; i++) {
+         const VkImageMemoryBarrier2 *barrier = &dep_info->pImageMemoryBarriers[i];
+         VK_FROM_HANDLE(radv_image, image, barrier->image);
+         const struct radv_image_barrier_layouts l = radv_get_image_barrier_layouts(barrier);
+
+         radv_transfer_handle_image_transition_separate(cmd_buffer, image, l.src_layout, l.dst_layout,
+                                                        l.src_stencil_layout, l.dst_stencil_layout, l.src_qf_index,
+                                                        l.dst_qf_index, &barrier->subresourceRange);
+      }
+   }
+
+   if (!inside_meta_op)
+      radv_meta_end(cmd_buffer);
+
+   radv_gang_barrier(cmd_buffer, 0, info.dst_stage_mask);
+
+   /* Wait for all pending work on ACE if necessary. */
+   if (cmd_buffer->gang.cs && radv_flush_gang_follower_semaphore(cmd_buffer))
+      radv_wait_gang_follower(cmd_buffer);
+
+   /* SDMA NOP packet waits for all pending SDMA operations to complete.  Note that GFX9+ is
+    * supposed to have RAW dependency tracking, but it's buggy so we can't rely on it for now.
+    */
+   radv_sdma_emit_nop(device, cmd_buffer->cs);
+
+   cmd_buffer->state.flush_bits |= info.dst_flush_bits;
+
+   radv_describe_barrier_end(cmd_buffer);
 }
