@@ -1358,6 +1358,11 @@ VkResult anv_CreateDevice(
    if (device->info->ver > 9)
       BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_PMA_FIX);
 
+   if (!device->physical->uses_efficient_64bit) {
+      BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_FS_COLOR_MAP);
+      BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_FS_COLOR_OFFSET);
+   }
+
    BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_14024997852);
 
    device->queue_count = 0;
