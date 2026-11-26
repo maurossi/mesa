@@ -16711,43 +16711,13 @@ radv_init_cmask(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, co
 uint32_t
 radv_init_fmask(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, const VkImageSubresourceRange *range)
 {
-   static const uint32_t fmask_clear_values[4] = {
-      0, /* unused */
-      FMASK_2xMSAA_EXPANDED,
-      FMASK_4xMSAA_EXPANDED,
-      FMASK_8xMSAA_EXPANDED,
-   };
-   uint32_t log2_samples = util_logbase2(image->vk.samples);
-   uint32_t value = fmask_clear_values[log2_samples];
+   const uint32_t fmask_initial_value = radv_get_fmask_initial_value(image);
    struct radv_barrier_data barrier = {0};
 
    barrier.layout_transitions.init_mask_ram = 1;
    radv_describe_layout_transition(cmd_buffer, &barrier);
 
-   return radv_clear_fmask(cmd_buffer, image, range, value);
-}
-
-static bool
-radv_image_need_dcc_fixup(const struct radv_device *device, const struct radv_image *image, uint32_t *dcc_fixup_offset)
-{
-   const struct radv_physical_device *pdev = radv_device_physical(device);
-
-   if (pdev->info.gfx_level != GFX8)
-      return false;
-
-   /* Compute the size of all fast clearable DCC levels. */
-   for (unsigned i = 0; i < image->planes[0].surface.num_meta_levels; i++) {
-      const struct legacy_surf_dcc_level *dcc_level = &image->planes[0].surface.u.legacy.color.dcc_level[i];
-      unsigned dcc_fast_clear_size = dcc_level->dcc_slice_fast_clear_size * image->vk.array_layers;
-
-      if (!dcc_fast_clear_size)
-         break;
-
-      *dcc_fixup_offset = dcc_level->dcc_offset + dcc_fast_clear_size;
-   }
-
-   /* Initialize the mipmap levels without DCC. */
-   return *dcc_fixup_offset != image->planes[0].surface.meta_size;
+   return radv_clear_fmask(cmd_buffer, image, range, fmask_initial_value);
 }
 
 static uint32_t
@@ -16795,8 +16765,6 @@ radv_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
                                const VkImageSubresourceRange *range)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   bool need_dcc_init = false, need_metadata_init = false, need_dcc_metadata_init = false;
-   uint32_t dcc_init_value = 0;
    uint32_t flush_bits = 0;
 
    /* Transitioning from LAYOUT_UNDEFINED layout not everyone is
@@ -16806,62 +16774,34 @@ radv_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
                                                          VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0, image, range);
 
    if (radv_image_has_cmask(image)) {
-      static const uint32_t cmask_clear_values[4] = {
-         CMASK_NOAA_COLOR_EXPANDED, CMASK_2xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED,
-         CMASK_4xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED, CMASK_8xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED};
-      uint32_t log2_samples = util_logbase2(image->vk.samples);
+      const uint32_t cmask_initial_value = radv_get_cmask_initial_value(image);
 
-      flush_bits |= radv_init_cmask(cmd_buffer, image, range, cmask_clear_values[log2_samples]);
+      flush_bits |= radv_init_cmask(cmd_buffer, image, range, cmask_initial_value);
    }
 
    if (radv_image_has_fmask(image)) {
       flush_bits |= radv_init_fmask(cmd_buffer, image, range);
    }
 
-   if (radv_dcc_enabled(image, range->baseMipLevel)) {
-      dcc_init_value = DCC_UNCOMPRESSED; /* Fully expanded mode. */
+   const struct radv_color_metadata_init init =
+      radv_image_get_color_metadata_init(device, image, src_layout, dst_layout, dst_queue_mask, range);
 
-      if (radv_layout_dcc_compressed(device, image, range->baseMipLevel, dst_layout, dst_queue_mask)) {
-         dcc_init_value = DCC_CLEAR_0000;
-      }
-
-      need_dcc_init = true;
-   }
-
-   if (radv_image_has_cmask(image) || radv_dcc_enabled(image, range->baseMipLevel)) {
-      need_metadata_init = true;
-   }
-
-   if (radv_dcc_enabled(image, range->baseMipLevel) && radv_image_use_dcc_predication(device, image)) {
-      need_dcc_metadata_init = true;
-   }
-
-   /* Skip redundant operations when the image is already zero-initialized. */
-   if (src_layout == VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
-      uint32_t dcc_fixup_offset = 0;
-
-      need_dcc_init = dcc_init_value != DCC_CLEAR_0000 || radv_image_need_dcc_fixup(device, image, &dcc_fixup_offset);
-      if (dcc_init_value == DCC_UNCOMPRESSED)
-         need_dcc_metadata_init = false;
-      need_metadata_init = false;
-   }
-
-   if (need_dcc_init) {
-      flush_bits |= radv_init_dcc(cmd_buffer, image, range, dcc_init_value);
+   if (init.dcc) {
+      flush_bits |= radv_init_dcc(cmd_buffer, image, range, init.dcc_value);
 
       if (radv_image_has_display_dcc(image))
-         flush_bits |= radv_init_display_dcc(cmd_buffer, image, dcc_init_value);
+         flush_bits |= radv_init_display_dcc(cmd_buffer, image, init.dcc_value);
    }
 
-   if (need_metadata_init) {
+   if (init.clear_metadata) {
       radv_update_fce_metadata(cmd_buffer, image, range, false);
 
       uint32_t color_values[2] = {0};
       radv_set_color_clear_metadata(cmd_buffer, image, range, color_values);
    }
 
-   if (need_dcc_metadata_init) {
-      radv_update_dcc_metadata(cmd_buffer, image, range, dcc_init_value != DCC_UNCOMPRESSED);
+   if (init.dcc_metadata) {
+      radv_update_dcc_metadata(cmd_buffer, image, range, init.dcc_value != DCC_UNCOMPRESSED);
    }
 
    cmd_buffer->state.flush_bits |= flush_bits;

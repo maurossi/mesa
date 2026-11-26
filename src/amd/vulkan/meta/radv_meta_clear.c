@@ -1192,17 +1192,15 @@ uint32_t
 radv_clear_fmask(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, const VkImageSubresourceRange *range,
                  uint32_t value)
 {
-   uint64_t fmask_offset = image->planes[0].surface.fmask_offset;
-   unsigned slice_size = image->planes[0].surface.fmask_slice_size;
-   uint64_t size;
+   const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+   uint64_t fmask_offset, fmask_size;
 
    /* MSAA images do not support mipmap levels. */
    assert(range->baseMipLevel == 0 && vk_image_subresource_level_count(&image->vk, range) == 1);
 
-   fmask_offset += slice_size * range->baseArrayLayer;
-   size = slice_size * vk_image_subresource_layer_count(&image->vk, range);
+   radv_image_get_fmask_clear_range(image, range->baseArrayLayer, layer_count, &fmask_offset, &fmask_size);
 
-   return radv_fill_image(cmd_buffer, image, fmask_offset, size, value);
+   return radv_fill_image(cmd_buffer, image, fmask_offset, fmask_size, value);
 }
 
 uint32_t
@@ -1210,43 +1208,21 @@ radv_clear_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, con
                uint32_t value)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   const struct radv_physical_device *pdev = radv_device_physical(device);
    uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
    uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
    uint32_t flush_bits = 0;
 
    for (uint32_t l = 0; l < level_count; l++) {
-      uint64_t dcc_offset = image->planes[0].surface.meta_offset;
-      uint32_t level = range->baseMipLevel + l;
-      uint64_t size;
+      uint64_t dcc_offset, dcc_size;
 
-      if (pdev->info.gfx_level >= GFX10) {
-         /* DCC for mipmaps+layers is currently disabled. */
-         dcc_offset += image->planes[0].surface.meta_slice_size * range->baseArrayLayer +
-                       image->planes[0].surface.u.gfx9.meta_levels[level].offset;
-         size = image->planes[0].surface.u.gfx9.meta_levels[level].size * layer_count;
-      } else if (pdev->info.gfx_level == GFX9) {
-         /* Mipmap levels and layers aren't implemented. */
-         assert(level == 0);
-         size = image->planes[0].surface.meta_size;
-      } else {
-         const struct legacy_surf_dcc_level *dcc_level = &image->planes[0].surface.u.legacy.color.dcc_level[level];
-
-         /* If dcc_fast_clear_size is 0 (which might happens for
-          * mipmaps) the fill buffer operation below is a no-op.
-          * This can only happen during initialization as the
-          * fast clear path fallbacks to slow clears if one
-          * level can't be fast cleared.
-          */
-         dcc_offset += dcc_level->dcc_offset + dcc_level->dcc_slice_fast_clear_size * range->baseArrayLayer;
-         size = dcc_level->dcc_slice_fast_clear_size * vk_image_subresource_layer_count(&image->vk, range);
-      }
+      radv_image_get_dcc_clear_range(device, image, range->baseMipLevel + l, range->baseArrayLayer, layer_count,
+                                     &dcc_offset, &dcc_size);
 
       /* Do not clear this level if it can't be compressed. */
-      if (!size)
+      if (!dcc_size)
          continue;
 
-      flush_bits |= radv_fill_image(cmd_buffer, image, dcc_offset, size, value);
+      flush_bits |= radv_fill_image(cmd_buffer, image, dcc_offset, dcc_size, value);
    }
 
    return flush_bits;
@@ -1491,11 +1467,11 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
        */
       for (uint32_t layer = 0; layer < layer_count; layer++) {
          for (uint32_t l = 0; l < level_count; l++) {
-            uint32_t level = range->baseMipLevel + l;
-            uint64_t htile_offset = image->planes[0].surface.meta_offset +
-                                    image->planes[0].surface.meta_slice_size * (range->baseArrayLayer + layer) +
-                                    image->planes[0].surface.u.gfx9.meta_levels[level].offset;
-            uint32_t size = image->planes[0].surface.u.gfx9.meta_levels[level].size;
+            const uint32_t level = range->baseMipLevel + l;
+            uint64_t htile_offset, size;
+
+            radv_image_get_htile_clear_range(device, image, false, level, range->baseArrayLayer + layer, 1,
+                                             &htile_offset, &size);
 
             /* Do not clear this level if HTILE is disabled for it. */
             if (!size)
@@ -1507,9 +1483,10 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
          }
       }
    } else {
-      uint64_t size = image->planes[0].surface.meta_slice_size * layer_count;
-      uint64_t htile_offset =
-         image->planes[0].surface.meta_offset + image->planes[0].surface.meta_slice_size * range->baseArrayLayer;
+      uint64_t htile_offset, size;
+
+      radv_image_get_htile_clear_range(device, image, true, 0, range->baseArrayLayer, layer_count, &htile_offset,
+                                       &size);
 
       flush_bits =
          clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
