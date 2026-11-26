@@ -958,7 +958,7 @@ radv_get_htile_fast_clear_value(const struct radv_device *device, const struct r
 #define RADV_HTILE_PRESERVE_ALL_FIELDS                                                                                 \
    (RADV_HTILE_PRESERVE_Z_COMPRESSION | RADV_HTILE_PRESERVE_HIZ_RANGE | RADV_HTILE_PRESERVE_STENCIL_COMPRESSION)
 
-uint32_t
+static uint32_t
 radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, VkImageAspectFlags aspects,
                     enum radv_meta_htile_preserve_flags preserve)
 {
@@ -1413,16 +1413,38 @@ radv_clear_dcc_comp_to_single(struct radv_cmd_buffer *cmd_buffer, struct radv_im
                                                      VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, NULL);
 }
 
+static bool
+radv_htile_clear_zrange_precision_wa(const struct radv_device *device, const struct radv_image *image,
+                                     const VkImageSubresourceRange *range, enum radv_meta_htile_preserve_flags flags)
+{
+   return range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT && !(flags & RADV_HTILE_PRESERVE_HIZ_RANGE) &&
+          flags & RADV_HTILE_DYNAMIC_ZRANGE_PRECISION && radv_image_has_tc_compat_zrange_metadata(device, image) &&
+          radv_tc_compat_htile_enabled(image, range->baseMipLevel);
+}
+
+/**
+ * Return whether clearing HTILE requires a read-modify-write, ie. it can't be done with a plain fill.
+ */
+bool
+radv_htile_clear_needs_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
+                           const VkImageSubresourceRange *range, enum radv_meta_htile_preserve_flags flags)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   if (radv_htile_clear_zrange_precision_wa(device, image, range, flags))
+      return true;
+
+   return radv_get_htile_mask(cmd_buffer, image, range->aspectMask, flags & ~RADV_HTILE_DYNAMIC_ZRANGE_PRECISION) !=
+          UINT32_MAX;
+}
+
 uint32_t
 radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image,
                      const VkImageSubresourceRange *range, uint32_t value, enum radv_meta_htile_preserve_flags flags)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   const bool zrange_precision_wa =
-      range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT && !(flags & RADV_HTILE_PRESERVE_HIZ_RANGE) &&
-      flags & RADV_HTILE_DYNAMIC_ZRANGE_PRECISION && radv_image_has_tc_compat_zrange_metadata(device, image) &&
-      radv_tc_compat_htile_enabled(image, range->baseMipLevel);
+   const bool zrange_precision_wa = radv_htile_clear_zrange_precision_wa(device, image, range, flags);
    const bool preserve_cleared_tiles_zrange =
       flags & RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES && !(flags & RADV_HTILE_PRESERVE_HIZ_RANGE);
    const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
@@ -1440,8 +1462,7 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
    if (!htile_mask)
       return 0;
 
-   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER &&
-                         (htile_mask != UINT32_MAX || zrange_precision_wa || preserve_cleared_tiles_zrange);
+   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER;
 
    /* Invalidate the VMEM cache for read-modify-write HTILE clears because HTILE could be cached in VMEM
     * from previous such clears, causing VMEM loads to return stale values. This happens when HTILE bits

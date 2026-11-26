@@ -907,7 +907,7 @@ radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
       radv_sdma_update_dcc_metadata(device, cs, image, range, init.dcc_value != DCC_UNCOMPRESSED);
 }
 
-static void
+void
 radv_sdma_clear_htile(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                       const VkImageSubresourceRange *range, uint32_t value)
 {
@@ -994,9 +994,11 @@ radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
          }
       }
    } else {
+      const enum radv_meta_htile_preserve_flags preserve_flags = all_layers ? 0 : RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;
+
       assert(radv_htile_enabled(image, range->baseMipLevel));
 
-      if (all_layers && radv_get_htile_mask(cmd_buffer, image, range->aspectMask, 0) == UINT32_MAX) {
+      if (!radv_htile_clear_needs_rmw(cmd_buffer, image, range, preserve_flags)) {
          radv_sdma_clear_htile(device, cs, image, range, radv_get_htile_initial_value(device, image));
       } else {
          /* Initializing only one aspect of a depth/stencil image requires a read-modify-write of

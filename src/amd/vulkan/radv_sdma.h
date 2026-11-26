@@ -96,6 +96,9 @@ void radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer,
 void radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_stream *cs,
                                    struct radv_image *image, const VkImageSubresourceRange *range, bool value);
 
+void radv_sdma_clear_htile(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                           const VkImageSubresourceRange *range, uint32_t value);
+
 void radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                          const VkImageSubresourceRange *range, uint32_t value);
 
