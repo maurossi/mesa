@@ -1355,6 +1355,12 @@ VkResult anv_CreateDevice(
       BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_18019816803);
    if (!intel_needs_workaround(device->info, 14018283232))
       BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_14018283232);
+   if (!intel_needs_workaround(device->info, 18038825448))
+      BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_18038825448);
+   if (!intel_needs_workaround(device->info, 14024997852))
+      BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_14024997852);
+   if (!intel_needs_workaround(device->info, 18019110168))
+      BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_WA_18019110168);
    if (device->info->ver > 9)
       BITSET_CLEAR(device->gfx_dirty_state, ANV_GFX_STATE_PMA_FIX);
 
