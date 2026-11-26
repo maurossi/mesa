@@ -1842,6 +1842,9 @@ tu6_emit_tile_select(struct tu_cmd_buffer *cmd,
    if (fdm_offsets && (tile->pos.x == 0 || tile->pos.y == 0))
       disable_lrz = true;
 
+   if (CHIP >= A8XX && fdm_offsets)
+      disable_lrz = true;
+
    /* When using custom resolve we need to re-emit these regs as they are
     * overwritten when switching to sysmem.
     */
