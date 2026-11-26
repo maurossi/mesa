@@ -784,7 +784,7 @@ radv_sdma_write_timestamp(const struct radv_device *device, struct radv_cmd_stre
    assert(cs->b->cdw <= cdw_max);
 }
 
-static void
+void
 radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                               const VkImageSubresourceRange *range, bool value)
 {
@@ -811,7 +811,7 @@ radv_sdma_update_dcc_metadata(const struct radv_device *device, struct radv_cmd_
    assert(cs->b->cdw == cdw_end);
 }
 
-static void
+void
 radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                     const VkImageSubresourceRange *range, uint32_t value)
 {

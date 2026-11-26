@@ -218,9 +218,13 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
           * image also means that DCC is re-initialized to its uncompressed state.
           */
          if (!is_partial_region) {
-            cmd_buffer->state.flush_bits |= radv_clear_dcc(cmd_buffer, image, &range, DCC_UNCOMPRESSED);
-
-            radv_update_dcc_metadata(cmd_buffer, image, &range, false);
+            if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+               radv_sdma_clear_dcc(device, cmd_buffer->cs, image, &range, DCC_UNCOMPRESSED);
+               radv_sdma_update_dcc_metadata(device, cmd_buffer->cs, image, &range, false);
+            } else {
+               cmd_buffer->state.flush_bits |= radv_clear_dcc(cmd_buffer, image, &range, DCC_UNCOMPRESSED);
+               radv_update_dcc_metadata(cmd_buffer, image, &range, false);
+            }
          }
       }
       return;

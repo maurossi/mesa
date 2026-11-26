@@ -564,15 +564,13 @@ radv_decompress_dcc_compute(struct radv_cmd_buffer *cmd_buffer, struct radv_imag
          radv_image_view_finish(&store_iview);
       }
    }
-
-   /* Mark this image as actually being decompressed. */
-   radv_update_dcc_metadata(cmd_buffer, image, subresourceRange, false);
 }
 
 void
 radv_decompress_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                     const VkImageSubresourceRange *subresourceRange)
 {
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER;
    struct radv_barrier_data barrier = {0};
 
@@ -606,6 +604,12 @@ radv_decompress_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image
          radv_meta_gang_compute_end(cmd_buffer);
 
       /* Initialize the DCC metadata as "fully expanded". */
-      cmd_buffer->state.flush_bits |= radv_clear_dcc(cmd_buffer, image, subresourceRange, DCC_UNCOMPRESSED);
+      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+         radv_sdma_clear_dcc(device, cmd_buffer->cs, image, subresourceRange, DCC_UNCOMPRESSED);
+         radv_sdma_update_dcc_metadata(device, cmd_buffer->cs, image, subresourceRange, false);
+      } else {
+         cmd_buffer->state.flush_bits |= radv_clear_dcc(cmd_buffer, image, subresourceRange, DCC_UNCOMPRESSED);
+         radv_update_dcc_metadata(cmd_buffer, image, subresourceRange, false);
+      }
    }
 }
