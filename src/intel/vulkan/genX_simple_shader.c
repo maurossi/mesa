@@ -392,7 +392,8 @@ genX(emit_simpler_shader_init_fragment)(struct anv_simple_shader *state)
    const anv_cmd_dirty_mask_t dirty = ~(ANV_CMD_DIRTY_INDEX_BUFFER |
                                         ANV_CMD_DIRTY_XFB_ENABLE |
                                         ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE |
-                                        ANV_CMD_DIRTY_INDEX_TYPE);
+                                        ANV_CMD_DIRTY_INDEX_TYPE |
+                                        ANV_CMD_DIRTY_INDIRECT_DATA_STRIDE);
    state->cmd_buffer->state.gfx.vb_dirty |= vb_dirty;
    state->cmd_buffer->state.gfx.vb_emitted |= vb_dirty;
    anv_cmd_buffer_dirty_gfx(state->cmd_buffer, dirty, "simple shader");

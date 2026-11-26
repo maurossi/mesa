@@ -379,7 +379,8 @@ genX(emit_so_memcpy_fini)(struct anv_memcpy_state *state,
       anv_cmd_buffer_dirty_gfx(state->cmd_buffer,
                                ~(ANV_CMD_DIRTY_ALL_SHADERS(state->device) |
                                  ANV_CMD_DIRTY_INDEX_BUFFER |
-                                 ANV_CMD_DIRTY_INDEX_TYPE),
+                                 ANV_CMD_DIRTY_INDEX_TYPE |
+                                 ANV_CMD_DIRTY_INDIRECT_DATA_STRIDE),
                                "gpu memcpy");
 
       memcpy(&state->cmd_buffer->state.gfx.urb_cfg, &state->urb_cfg,
