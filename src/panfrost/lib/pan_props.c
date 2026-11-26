@@ -13,6 +13,10 @@
 unsigned
 pan_query_l2_slices(const struct pan_kmod_dev_props *props)
 {
+   if (pan_arch(props->gpu_id) >= 15) {
+      /* L2_SLICES is L2_FEATURES[35:32] minus(1) */
+      return ((props->l2_features >> 32) & 0xF) + 1;
+   }
    /* L2_SLICES is MEM_FEATURES[11:8] minus(1) */
    return ((props->mem_features >> 8) & 0xF) + 1;
 }

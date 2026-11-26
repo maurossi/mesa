@@ -172,6 +172,9 @@ panthor_dev_query_props(struct panthor_kmod_dev *panthor_dev)
    bool has_wide_id = panthor_dev->props.gpu.gpu_id_wide != 0;
    assert(!has_wide_id || panthor_dev->props.gpu.gpu_id == 0);
 
+   bool has_wide_l2_features = panthor_dev->props.gpu.l2_features_wide != 0;
+   assert(!has_wide_l2_features || panthor_dev->props.gpu.l2_features == 0);
+
    *props = (struct pan_kmod_dev_props){
       .gpu_id = has_wide_id ? panthor_dev->props.gpu.gpu_id_wide
                             : panthor_dev->props.gpu.gpu_id,
@@ -182,7 +185,9 @@ panthor_dev_query_props(struct panthor_kmod_dev *panthor_dev)
       .mem_features = panthor_dev->props.gpu.mem_features,
       .mmu_features = panthor_dev->props.gpu.mmu_features,
       .pgsize_bitmap = panthor_dev->props.mmu.page_size_bitmap,
-      .l2_features = panthor_dev->props.gpu.l2_features,
+      .l2_features = has_wide_l2_features
+                        ? panthor_dev->props.gpu.l2_features_wide
+                        : panthor_dev->props.gpu.l2_features,
 
       /* This register does not exist because AFBC is no longer optional. */
       .afbc_features = 0,
