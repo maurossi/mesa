@@ -1852,14 +1852,20 @@ tu6_emit_tile_select(struct tu_cmd_buffer *cmd,
 
    if (bin_scale_en) {
       if (CHIP >= A8XX) {
-         /* We mostly don't need special handling, compared to non-FDM case.
-          * Other than needing to account for bin-merging.
-          */
-         uint32_t sx2 = MIN2(x1 + tiling->tile0.width * tile->sysmem_extent.width,
-                            MAX_VIEWPORT_SIZE);
-         uint32_t sy2 = MIN2(y1 + tiling->tile0.height * tile->sysmem_extent.height,
-                            MAX_VIEWPORT_SIZE);
-         tu6_emit_window_scissor<CHIP>(cs, x1, y1, sx2 - 1, sy2 - 1);
+         if (fdm_offsets && !cmd->state.rp.shared_viewport) {
+            uint32_t width = fb->width + tiling->tile0.width;
+            uint32_t height = fb->height + tiling->tile0.height;
+            tu6_emit_window_scissor<CHIP>(cs, 0, 0, width, height);
+         } else {
+            /* We mostly don't need special handling, compared to non-FDM case.
+             * Other than needing to account for bin-merging.
+             */
+            uint32_t sx2 = MIN2(x1 + tiling->tile0.width * tile->sysmem_extent.width,
+                               MAX_VIEWPORT_SIZE);
+            uint32_t sy2 = MIN2(y1 + tiling->tile0.height * tile->sysmem_extent.height,
+                               MAX_VIEWPORT_SIZE);
+            tu6_emit_window_scissor<CHIP>(cs, x1, y1, sx2 - 1, sy2 - 1);
+         }
       } else {
          /* It seems that the window scissor happens *before*
           * GRAS_BIN_FOVEAT_OFFSET_* is applied to the fragment coordinates,
