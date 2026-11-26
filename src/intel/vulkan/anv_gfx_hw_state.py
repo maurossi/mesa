@@ -72,7 +72,6 @@ ANV_GFX_HW_STATES = [
     'fs_color_map',
     'fs_color_offset',
     'tess_config',
-    'mesh_provoking_vertex',
 ]
 
 HEADER_TEMPLATE = """/*
