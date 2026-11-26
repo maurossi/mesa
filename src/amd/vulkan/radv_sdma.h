@@ -90,6 +90,9 @@ void radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer,
                                              unsigned src_queue_mask, unsigned dst_queue_mask,
                                              const VkImageSubresourceRange *range);
 
+void radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                             VkImageLayout src_layout, const VkImageSubresourceRange *range);
+
 #ifdef __cplusplus
 }
 #endif

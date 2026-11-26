@@ -906,3 +906,117 @@ radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
    if (init.dcc_metadata)
       radv_sdma_update_dcc_metadata(device, cs, image, range, init.dcc_value != DCC_UNCOMPRESSED);
 }
+
+static void
+radv_sdma_clear_htile(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                      const VkImageSubresourceRange *range, uint32_t value)
+{
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+   const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+
+   radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
+
+   if (level_count != image->vk.mip_levels) {
+      for (uint32_t layer = 0; layer < layer_count; layer++) {
+         for (uint32_t l = 0; l < level_count; l++) {
+            const uint32_t level = range->baseMipLevel + l;
+            uint64_t htile_offset, htile_size;
+
+            radv_image_get_htile_clear_range(device, image, false, level, range->baseArrayLayer + layer, 1,
+                                             &htile_offset, &htile_size);
+
+            /* Do not clear this level if HTILE is disabled for it. */
+            if (!htile_size)
+               continue;
+
+            radv_sdma_fill_memory(device, cs, image->bindings[0].addr + htile_offset, htile_size, value);
+         }
+      }
+   } else {
+      uint64_t htile_offset, htile_size;
+
+      radv_image_get_htile_clear_range(device, image, true, 0, range->baseArrayLayer, layer_count, &htile_offset,
+                                       &htile_size);
+
+      radv_sdma_fill_memory(device, cs, image->bindings[0].addr + htile_offset, htile_size, value);
+   }
+}
+
+static void
+radv_sdma_init_ds_clear_metadata(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                                 const VkImageSubresourceRange *range)
+{
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+
+   if (range->aspectMask == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) {
+      const uint64_t va = radv_get_ds_clear_value_va(image, range->baseMipLevel);
+
+      radv_sdma_fill_memory(device, cs, va, 8 * level_count, 0);
+   } else {
+      const uint32_t offset = range->aspectMask == VK_IMAGE_ASPECT_DEPTH_BIT ? 4 : 0;
+
+      for (uint32_t l = 0; l < level_count; l++) {
+         const uint64_t va = radv_get_ds_clear_value_va(image, range->baseMipLevel + l);
+         radv_sdma_fill_memory(device, cs, va + offset, 4, 0);
+      }
+   }
+}
+
+void
+radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                        VkImageLayout src_layout, const VkImageSubresourceRange *range)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+   const bool all_layers =
+      range->baseArrayLayer == 0 && vk_image_subresource_layer_count(&image->vk, range) == image->vk.array_layers;
+   struct radv_cmd_stream *cs = cmd_buffer->cs;
+   struct radv_barrier_data barrier = {0};
+
+   barrier.layout_transitions.init_mask_ram = 1;
+   radv_describe_layout_transition(cmd_buffer, &barrier);
+
+   radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
+
+   if (pdev->info.gfx_level >= GFX12) {
+      const uint32_t hiz_initial_value = radv_gfx12_get_hiz_initial_value();
+
+      assert(radv_image_has_hiz(image));
+
+      radv_sdma_clear_hiz(device, cs, image, range, hiz_initial_value);
+
+      if (radv_image_has_hiz_metadata(image)) {
+         if (all_layers || src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
+            const uint64_t va = radv_get_hiz_metadata_va(image, range->baseMipLevel);
+
+            radv_sdma_fill_memory(device, cs, va, 4 * level_count, all_layers);
+         }
+      }
+   } else {
+      assert(radv_htile_enabled(image, range->baseMipLevel));
+
+      if (all_layers && radv_get_htile_mask(cmd_buffer, image, range->aspectMask, 0) == UINT32_MAX) {
+         radv_sdma_clear_htile(device, cs, image, range, radv_get_htile_initial_value(device, image));
+      } else {
+         /* Initializing only one aspect of a depth/stencil image requires a read-modify-write of
+          * HTILE, and initializing only some layers might require the ZRANGE_PRECISION workaround.
+          * Neither is possible on SDMA, so this uses the ACE gang when needed.
+          */
+         radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, range,
+                                              all_layers ? 0 : RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
+      }
+
+      if (all_layers && src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
+         radv_sdma_init_ds_clear_metadata(device, cs, image, range);
+
+         if (radv_tc_compat_htile_enabled(image, range->baseMipLevel) &&
+             (range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) &&
+             radv_image_has_tc_compat_zrange_metadata(device, image)) {
+            const uint64_t va = radv_get_tc_compat_zrange_va(image, range->baseMipLevel);
+
+            radv_sdma_fill_memory(device, cs, va, 4 * level_count, 0);
+         }
+      }
+   }
+}
