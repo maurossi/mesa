@@ -237,17 +237,12 @@ radv_fill_image(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *ima
    struct radeon_winsys_bo *bo = image->bindings[0].bo;
    const VkAddressCopyFlagsKHR copy_flags = radv_get_copy_flags_from_bo(bo);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
-   uint32_t flush_bits = 0;
 
    radv_cs_add_buffer(device->ws, cs->b, bo);
 
-   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radv_sdma_fill_memory(device, cs, va, size, value);
-   } else {
-      flush_bits = radv_fill_memory_internal(cmd_buffer, image, va, size, value, copy_flags, false);
-   }
+   assert(cmd_buffer->qf == RADV_QUEUE_GENERAL || cmd_buffer->qf == RADV_QUEUE_COMPUTE);
 
-   return flush_bits;
+   return radv_fill_memory_internal(cmd_buffer, image, va, size, value, copy_flags, false);
 }
 
 ALWAYS_INLINE static void
