@@ -1072,7 +1072,7 @@ void genX(CmdExecuteGeneratedCommandsEXT)(
 
       /* Dirty the bits affected by the executed commands */
       if (layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_IB))
-         cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_INDEX_BUFFER;
+         anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_INDEX_BUFFER, "dgc ib");
       if (layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_VB))
           cmd_buffer->state.gfx.vb_dirty |= ~0;
       if (layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_PC))

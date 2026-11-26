@@ -4150,8 +4150,10 @@ genX(BeginCommandBuffer)(
 
          anv_cmd_graphic_state_update_has_uint_rt(gfx);
 
-         cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_RENDER_AREA |
-                                        ANV_CMD_DIRTY_RENDER_TARGETS;
+         anv_cmd_buffer_dirty_gfx(cmd_buffer,
+                                  ANV_CMD_DIRTY_RENDER_AREA |
+                                  ANV_CMD_DIRTY_RENDER_TARGETS,
+                                  "cmd buffer begin");
       }
 
       const VkRenderingAttachmentLocationInfo *att_loc_info =
@@ -4177,7 +4179,9 @@ genX(BeginCommandBuffer)(
 
       if (pBeginInfo->pInheritanceInfo->occlusionQueryEnable) {
          cmd_buffer->state.gfx.n_occlusion_queries = 1;
-         cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE;
+         anv_cmd_buffer_dirty_gfx(cmd_buffer,
+                                  ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE,
+                                  "inherited occlusion queries");
       }
 
       const VkCommandBufferInheritanceDescriptorHeapInfoEXT *heap_info =
@@ -6535,7 +6539,7 @@ void genX(CmdBeginRendering)(
        gfx->render_area.extent.width != pRenderingInfo->renderArea.extent.width ||
        gfx->render_area.extent.height != pRenderingInfo->renderArea.extent.height) {
       gfx->render_area = pRenderingInfo->renderArea;
-      gfx->dirty |= ANV_CMD_DIRTY_RENDER_AREA;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_RENDER_AREA, "begin render");
    }
 
    const bool is_multiview = gfx->view_mask != 0;
@@ -7011,7 +7015,7 @@ void genX(CmdBeginRendering)(
 
    /****** We can now start emitting code to begin the render pass ******/
 
-   gfx->dirty |= ANV_CMD_DIRTY_RENDER_TARGETS;
+   anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_RENDER_TARGETS, "begin render");
 
    /* The Vulkan spec says about vkCmdSetRenderingAttachmentLocations() that :
     *

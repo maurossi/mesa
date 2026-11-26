@@ -129,6 +129,66 @@ anv_cmd_buffer_pending_pipe_debug(struct anv_cmd_buffer *cmd_buffer,
 }
 
 void
+anv_cmd_buffer_gfx_debug(struct anv_cmd_buffer *cmd_buffer,
+                         anv_cmd_dirty_mask_t flags,
+                         const char* reason)
+{
+   struct log_stream *stream = mesa_log_streami();
+
+   mesa_log_stream_printf(stream, "gfx: cmd=%p ", cmd_buffer);
+
+#define DIRTY(name) if (flags & ANV_CMD_DIRTY_##name) mesa_log_stream_printf(stream, #name " ")
+   DIRTY(VS);
+   DIRTY(HS);
+   DIRTY(DS);
+   DIRTY(GS);
+   DIRTY(TASK);
+   DIRTY(MESH);
+   DIRTY(PS);
+   DIRTY(INDEX_BUFFER);
+   DIRTY(INDEX_TYPE);
+   DIRTY(RENDER_AREA);
+   DIRTY(RENDER_TARGETS);
+   DIRTY(XFB_ENABLE);
+   DIRTY(OCCLUSION_QUERY_ACTIVE);
+   DIRTY(INDIRECT_DATA_STRIDE);
+#undef DIRTY
+
+   mesa_log_stream_printf(stream, ": %s\n", reason);
+
+   mesa_log_stream_destroy(stream);
+}
+
+void
+anv_gfx_hw_state_emit_debug(const struct anv_gfx_dynamic_state *hw_state)
+{
+   struct log_stream *stream = mesa_log_streami();
+
+   mesa_log_stream_printf(stream, "gfx: %p emit: ", hw_state);
+
+   unsigned s;
+   BITSET_FOREACH_SET(s, hw_state->emit_dirty, ANV_GFX_STATE_MAX)
+      mesa_log_stream_printf(stream, "%s,", anv_gfx_state_names[s]);
+
+   mesa_log_stream_printf(stream, "\n");
+
+   mesa_log_stream_destroy(stream);
+}
+
+void
+anv_gfx_hw_state_pack_dirty_debug(const struct anv_gfx_dynamic_state *hw_state,
+                                  enum anv_gfx_state_bits state,
+                                  const char* reason)
+{
+   struct log_stream *stream = mesa_log_streami();
+
+   mesa_log_stream_printf(stream, "gfx: %p dirty %s : %s\n",
+                          hw_state, anv_gfx_state_names[state], reason);
+
+   mesa_log_stream_destroy(stream);
+}
+
+void
 anv_dump_pipe_bits(enum anv_pipe_bits bits, struct log_stream *stream)
 {
    if (bits & ANV_PIPE_DEPTH_CACHE_FLUSH_BIT)
@@ -168,68 +228,6 @@ anv_dump_pipe_bits(enum anv_pipe_bits bits, struct log_stream *stream)
       mesa_log_stream_printf(stream, "+ccs_flush ");
    if (bits & ANV_PIPE_RT_BTI_CHANGE)
       mesa_log_stream_printf(stream, "+rt-bti-change ");
-}
-
-const char *
-anv_gfx_state_bit_to_str(enum anv_gfx_state_bits state)
-{
-#define NAME(name) case ANV_GFX_STATE_##name: return #name;
-   switch (state) {
-      NAME(URB);
-      NAME(VF_STATISTICS);
-      NAME(VF_SGVS);
-      NAME(VF_SGVS_2);
-      NAME(VF_SGVS_INSTANCING);
-      NAME(PRIMITIVE_REPLICATION);
-      NAME(MULTISAMPLE);
-      NAME(SBE);
-      NAME(SBE_SWIZ);
-      NAME(SO_DECL_LIST);
-      NAME(VS);
-      NAME(HS);
-      NAME(DS);
-      NAME(GS);
-      NAME(PS);
-      NAME(PS_EXTRA);
-      NAME(SBE_MESH);
-      NAME(CLIP_MESH);
-      NAME(MESH_CONTROL);
-      NAME(MESH_SHADER);
-      NAME(MESH_DISTRIB);
-      NAME(TASK_CONTROL);
-      NAME(TASK_SHADER);
-      NAME(TASK_REDISTRIB);
-      NAME(CLIP);
-      NAME(CC_STATE);
-      NAME(CPS);
-      NAME(DEPTH_BOUNDS);
-      NAME(INDEX_BUFFER);
-      NAME(LINE_STIPPLE);
-      NAME(PS_BLEND);
-      NAME(RASTER);
-      NAME(SAMPLE_MASK);
-      NAME(SAMPLE_PATTERN);
-      NAME(SCISSOR);
-      NAME(SF);
-      NAME(STREAMOUT);
-      NAME(TE);
-      NAME(VERTEX_INPUT);
-      NAME(VF);
-      NAME(VF_TOPOLOGY);
-      NAME(VFG);
-      NAME(VIEWPORT_CC);
-      NAME(VIEWPORT_SF_CLIP);
-      NAME(WM);
-      NAME(WM_DEPTH_STENCIL);
-      NAME(PMA_FIX);
-      NAME(WA_18019816803);
-      NAME(WA_14018283232);
-      NAME(TBIMR_TILE_PASS_INFO);
-      NAME(FS_CONFIG);
-      NAME(TESS_CONFIG);
-      NAME(MESH_PROVOKING_VERTEX);
-   default: UNREACHABLE("invalid state");
-   }
 }
 
 VkResult

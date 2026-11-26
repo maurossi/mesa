@@ -752,8 +752,9 @@ calculate_tile_dimensions(const struct anv_device *device,
       __typeof(hw_state->field) __v = value;                 \
       if (hw_state->field != __v) {                          \
          hw_state->field = __v;                              \
-         BITSET_SET(hw_state->pack_dirty,                    \
-                    ANV_GFX_STATE_##bit);                    \
+         anv_gfx_hw_state_pack_dirty(                        \
+            hw_state, ANV_GFX_STATE_##bit,                   \
+            #field " change");                               \
       }                                                      \
    } while (0)
 #define SET_STAGE(bit, field, value, stage)                  \
@@ -765,8 +766,9 @@ calculate_tile_dimensions(const struct anv_device *device,
       }                                                      \
       if (hw_state->field != __v) {                          \
          hw_state->field = __v;                              \
-         BITSET_SET(hw_state->pack_dirty,                    \
-                    ANV_GFX_STATE_##bit);                    \
+         anv_gfx_hw_state_pack_dirty(                        \
+            hw_state, ANV_GFX_STATE_##bit,                   \
+            #field " change");                               \
       }                                                      \
    } while (0)
 #define SETUP_PROVOKING_VERTEX(bit, cmd, mode)                         \
@@ -1346,7 +1348,7 @@ update_sample_pattern(struct anv_gfx_dynamic_state *hw_state,
     * to standard patterns.
     */
    if (GET(non_standard_sample_pattern))
-      BITSET_SET(hw_state->pack_dirty, ANV_GFX_STATE_SAMPLE_PATTERN);
+      anv_gfx_hw_state_pack_dirty(hw_state, ANV_GFX_STATE_SAMPLE_PATTERN, "non standard sample pattern");
 
    SET(SAMPLE_PATTERN,
        non_standard_sample_pattern,
@@ -2145,8 +2147,9 @@ update_viewports(struct anv_gfx_dynamic_state *hw_state,
          do {                                                           \
             if (hw_state->state.field != sfv.field) {                   \
                hw_state->state.field = sfv.field;                       \
-               BITSET_SET(hw_state->pack_dirty,                         \
-                          ANV_GFX_STATE_##bit);                         \
+               anv_gfx_hw_state_pack_dirty(hw_state,                    \
+                                           ANV_GFX_STATE_##bit,         \
+                                           #state "." #field " change");     \
             }                                                           \
          } while (0)
          SET_VP(VIEWPORT_SF_CLIP, vp_sf_clip.elem[i], ViewportMatrixElementm00);
@@ -2269,7 +2272,8 @@ update_scissors(struct anv_gfx_dynamic_state *hw_state,
    if (BITSET_TEST(hw_state->pack_dirty, ANV_GFX_STATE_SCISSOR) ||
        hw_state->scissor.count < dyn->vp.scissor_count) {
       hw_state->scissor.count = dyn->vp.scissor_count;
-      BITSET_SET(hw_state->pack_dirty, ANV_GFX_STATE_SCISSOR);
+      anv_gfx_hw_state_pack_dirty(hw_state, ANV_GFX_STATE_SCISSOR,
+                                  "scissor count increase");
    }
 }
 
@@ -2481,7 +2485,7 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_VI) ||
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_VI_BINDINGS_VALID) ||
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_VI_BINDING_STRIDES))
-      BITSET_SET(hw_state->pack_dirty, ANV_GFX_STATE_VERTEX_INPUT);
+      anv_gfx_hw_state_pack_dirty(hw_state, ANV_GFX_STATE_VERTEX_INPUT, "vertex input change");
 
 #if GFX_VER >= 11
    if (device->vk.enabled_extensions.KHR_fragment_shading_rate &&
@@ -2584,7 +2588,7 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
 
    if ((gfx->dirty & ANV_CMD_DIRTY_INDEX_BUFFER) ||
        (gfx->dirty & ANV_CMD_DIRTY_INDEX_TYPE))
-      BITSET_SET(hw_state->pack_dirty, ANV_GFX_STATE_INDEX_BUFFER);
+      anv_gfx_hw_state_pack_dirty(hw_state, ANV_GFX_STATE_INDEX_BUFFER, "index change");
 
 #if GFX_VERx10 >= 125
    if (gfx->dirty & ANV_CMD_DIRTY_PRERASTER_SHADERS ||
@@ -4255,6 +4259,9 @@ genX(cmd_buffer_flush_gfx_hw_state)(struct anv_cmd_buffer *cmd_buffer)
                 gfx->dyn_state.emit_dirty,
                 device->gfx_dirty_state);
    }
+
+   if (ANV_DEBUG(GFX_HW_STATE_DIRTY))
+      anv_gfx_hw_state_emit_debug(hw_state);
 
    /**
     * Put potential workarounds here if you need to reemit an instruction

@@ -395,7 +395,7 @@ genX(emit_simpler_shader_init_fragment)(struct anv_simple_shader *state)
                                         ANV_CMD_DIRTY_INDEX_TYPE);
    state->cmd_buffer->state.gfx.vb_dirty |= vb_dirty;
    state->cmd_buffer->state.gfx.vb_emitted |= vb_dirty;
-   state->cmd_buffer->state.gfx.dirty |= dirty;
+   anv_cmd_buffer_dirty_gfx(state->cmd_buffer, dirty, "simple shader");
    state->cmd_buffer->state.gfx.emitted |= dirty;
    /* We're reprogramming push constants and also
     * Wa_22011440098/Wa_18022330953 force us to reprogram */

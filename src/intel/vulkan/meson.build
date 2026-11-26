@@ -120,6 +120,29 @@ idep_anv_drirc = declare_dependency(
   link_with : libanv_drirc,
 )
 
+libanv_gfx_hw_state_files = custom_target(
+  'libanv_gfx_hw_state',
+  input : ['anv_gfx_hw_state.py'],
+  output : ['anv_gfx_hw_state.c', 'anv_gfx_hw_state.h'],
+  command : [prog_python, '@INPUT0@',
+             '--code', '@OUTPUT0@',
+             '--header', '@OUTPUT1@'],
+)
+
+libanv_gfx_hw_state = static_library(
+  'libanv_gfx_hw_state',
+  libanv_gfx_hw_state_files,
+  include_directories : [
+    inc_include, inc_src, inc_intel,
+  ],
+  c_args : anv_flags,
+  gnu_symbol_visibility : 'hidden')
+
+idep_anv_gfx_hw_state = declare_dependency(
+  sources : libanv_gfx_hw_state_files[1],
+  link_with : libanv_gfx_hw_state,
+)
+
 libanv_per_hw_ver_libs = []
 anv_per_hw_ver_files = files(
   'genX_blorp_exec.c',
@@ -161,7 +184,7 @@ foreach _gfx_ver : ['90', '110', '120', '125', '200', '300', '350']
       idep_vulkan_runtime_headers, idep_mesautil,
       idep_intel_dev, idep_intel_driver_ds_headers,
       idep_intel_shaders, idep_intel_blorp,
-      idep_anv_drirc,
+      idep_anv_drirc, idep_anv_gfx_hw_state,
     ],
   )
 endforeach
@@ -266,6 +289,7 @@ anv_deps = [
   idep_intel_blorp,
   idep_mda,
   idep_anv_drirc,
+  idep_anv_gfx_hw_state,
   idep_metrics_library_intel,
 ]
 

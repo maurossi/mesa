@@ -376,10 +376,11 @@ genX(emit_so_memcpy_fini)(struct anv_memcpy_state *state,
       /* Add the flagged instructions as emitted */
       BITSET_OR(hw_state->emitted, hw_state->emitted, hw_state->emit_dirty);
 
-      state->cmd_buffer->state.gfx.dirty |=
-         ~(ANV_CMD_DIRTY_ALL_SHADERS(state->device) |
-           ANV_CMD_DIRTY_INDEX_BUFFER |
-           ANV_CMD_DIRTY_INDEX_TYPE);
+      anv_cmd_buffer_dirty_gfx(state->cmd_buffer,
+                               ~(ANV_CMD_DIRTY_ALL_SHADERS(state->device) |
+                                 ANV_CMD_DIRTY_INDEX_BUFFER |
+                                 ANV_CMD_DIRTY_INDEX_TYPE),
+                               "gpu memcpy");
 
       memcpy(&state->cmd_buffer->state.gfx.urb_cfg, &state->urb_cfg,
              sizeof(struct intel_urb_config));

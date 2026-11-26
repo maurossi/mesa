@@ -19,6 +19,8 @@ static const struct debug_control debug_control[] = {
    { "shader-hash",               ANV_DEBUG_SHADER_HASH},
    { "shader-print",              ANV_DEBUG_SHADER_PRINT},
    { "skip-disk-cache",           ANV_DEBUG_SKIP_DISK_CACHE},
+   { "gfx-dirty",                 ANV_DEBUG_GFX_DIRTY},
+   { "gfx-hw-state-dirty",        ANV_DEBUG_GFX_HW_STATE_DIRTY},
    { NULL,    0 }
 };
 

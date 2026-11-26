@@ -1013,6 +1013,10 @@ Anvil(ANV) driver environment variables
     Print out what dirties descriptors
   ``experimental``
     Enable experimental features
+  ``gfx-dirty``
+    Print out what dirties the graphics state
+  ``gfx-hw-state-dirty``
+    Print out what dirties HW instructions and their reemission
   ``no-gpl``
     Disables `VK_EXT_graphics_pipeline_library` support
   ``no-sparse``

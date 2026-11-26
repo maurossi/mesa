@@ -2134,7 +2134,8 @@ cmd_buffer_set_indirect_stride(struct anv_cmd_buffer *cmd_buffer,
    if (gfx_state->indirect_data_stride != stride) {
       gfx_state->indirect_data_stride = aligned ? 0 : stride;
       gfx_state->indirect_data_stride_set = !aligned;
-      gfx_state->dirty |= ANV_CMD_DIRTY_INDIRECT_DATA_STRIDE;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_INDIRECT_DATA_STRIDE,
+                               "indirect data stride");
    }
 #endif
 
@@ -2559,7 +2560,7 @@ void genX(CmdBeginTransformFeedback2EXT)(
    }
 
    cmd_buffer->state.gfx.xfb_enabled = true;
-   cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_XFB_ENABLE;
+   anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_XFB_ENABLE, "begin xfb");
 }
 
 void genX(CmdEndTransformFeedback2EXT)(
@@ -2613,7 +2614,7 @@ end_xfb:
    trace_intel_end_xfb(&cmd_buffer->trace);
 
    cmd_buffer->state.gfx.xfb_enabled = false;
-   cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_XFB_ENABLE;
+   anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_XFB_ENABLE, "xfb end");
 }
 
 #if GFX_VERx10 >= 125

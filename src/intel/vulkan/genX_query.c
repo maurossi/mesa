@@ -1504,7 +1504,7 @@ void genX(CmdBeginQueryIndexedEXT)(
    switch (pool->vk.query_type) {
    case VK_QUERY_TYPE_OCCLUSION:
       cmd_buffer->state.gfx.n_occlusion_queries++;
-      cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE, "begin query");
       emit_ps_depth_count(cmd_buffer, anv_address_add(query_addr, 8));
       break;
 
@@ -1758,7 +1758,7 @@ void genX(CmdEndQueryIndexedEXT)(
       emit_ps_depth_count(cmd_buffer, anv_address_add(query_addr, 16));
       emit_query_pc_availability(cmd_buffer, query_addr, true);
       cmd_buffer->state.gfx.n_occlusion_queries--;
-      cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE, "end query");
       break;
 
    case VK_QUERY_TYPE_PRIMITIVES_GENERATED_EXT:

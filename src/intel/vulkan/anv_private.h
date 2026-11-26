@@ -116,6 +116,7 @@
 #include "vk_meta.h"
 
 #include "anv_drirc.h"
+#include "anv_gfx_hw_state.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -1897,6 +1898,8 @@ enum anv_debug {
    ANV_DEBUG_EXPERIMENTAL               = BITFIELD_BIT(11),
    ANV_DEBUG_DGC_DUMP                   = BITFIELD_BIT(12),
    ANV_DEBUG_SKIP_DISK_CACHE            = BITFIELD_BIT(13),
+   ANV_DEBUG_GFX_DIRTY                  = BITFIELD_BIT(14),
+   ANV_DEBUG_GFX_HW_STATE_DIRTY         = BITFIELD_BIT(15),
 };
 
 extern enum anv_debug anv_debug;
@@ -2005,85 +2008,6 @@ anv_device_upload_nir(struct anv_device *device,
 
 nir_shader *
 anv_ensure_fp64_shader(struct anv_device *device);
-
-/**
- * This enum tracks the various HW instructions that hold graphics state
- * needing to be reprogrammed. Some instructions are grouped together as they
- * pretty much need to be emitted together (like 3DSTATE_URB_*).
- *
- * Not all bits apply to all platforms. We build a dirty state based on
- * enabled extensions & generation on anv_device.
- */
-enum anv_gfx_state_bits {
-   /* Pipeline states */
-   ANV_GFX_STATE_URB, /* All legacy stages, including mesh */
-   ANV_GFX_STATE_VF_STATISTICS,
-   ANV_GFX_STATE_VF_SGVS,
-   ANV_GFX_STATE_VF_SGVS_2,
-   ANV_GFX_STATE_VF_SGVS_VI, /* 3DSTATE_VERTEX_ELEMENTS for sgvs elements */
-   ANV_GFX_STATE_VF_SGVS_INSTANCING, /* 3DSTATE_VF_INSTANCING for sgvs elements */
-   ANV_GFX_STATE_VF_COMPONENT_PACKING,
-   ANV_GFX_STATE_PRIMITIVE_REPLICATION,
-   ANV_GFX_STATE_SBE,
-   ANV_GFX_STATE_SBE_SWIZ,
-   ANV_GFX_STATE_SO_DECL_LIST,
-   ANV_GFX_STATE_VS,
-   ANV_GFX_STATE_HS,
-   ANV_GFX_STATE_DS,
-   ANV_GFX_STATE_GS,
-   ANV_GFX_STATE_PS,
-   ANV_GFX_STATE_SBE_MESH,
-   ANV_GFX_STATE_CLIP_MESH,
-   ANV_GFX_STATE_MESH_CONTROL,
-   ANV_GFX_STATE_MESH_SHADER,
-   ANV_GFX_STATE_MESH_DISTRIB,
-   ANV_GFX_STATE_TASK_CONTROL,
-   ANV_GFX_STATE_TASK_SHADER,
-   ANV_GFX_STATE_TASK_REDISTRIB,
-   /* Dynamic states */
-   ANV_GFX_STATE_BLEND_STATE,
-   ANV_GFX_STATE_CLIP,
-   ANV_GFX_STATE_CC_STATE,
-   ANV_GFX_STATE_CPS,
-   ANV_GFX_STATE_DEPTH_BOUNDS,
-   ANV_GFX_STATE_INDEX_BUFFER,
-   ANV_GFX_STATE_LINE_STIPPLE,
-   ANV_GFX_STATE_MULTISAMPLE,
-   ANV_GFX_STATE_PS_BLEND,
-   ANV_GFX_STATE_RASTER,
-   ANV_GFX_STATE_SAMPLE_MASK,
-   ANV_GFX_STATE_SAMPLE_PATTERN,
-   ANV_GFX_STATE_SCISSOR,
-   ANV_GFX_STATE_SF,
-   ANV_GFX_STATE_STREAMOUT,
-   ANV_GFX_STATE_TE,
-   ANV_GFX_STATE_VERTEX_INPUT,
-   ANV_GFX_STATE_VF,
-   ANV_GFX_STATE_VF_TOPOLOGY,
-   ANV_GFX_STATE_VFG,
-   ANV_GFX_STATE_VIEWPORT_CC,
-   ANV_GFX_STATE_VIEWPORT_SF_CLIP,
-   ANV_GFX_STATE_WM,
-   ANV_GFX_STATE_WM_DEPTH_STENCIL,
-   ANV_GFX_STATE_PS_EXTRA,
-
-   ANV_GFX_STATE_PMA_FIX, /* Fake state to implement workaround */
-   ANV_GFX_STATE_WA_18019816803, /* Fake state to implement workaround */
-   ANV_GFX_STATE_WA_14018283232, /* Fake state to implement workaround */
-   ANV_GFX_STATE_WA_18038825448, /* Fake state to implement workaround */
-   ANV_GFX_STATE_WA_14024997852, /* Fake state to implement workaround */
-   ANV_GFX_STATE_WA_18019110168, /* Fake state to implement workaround */
-   ANV_GFX_STATE_TBIMR_TILE_PASS_INFO,
-   ANV_GFX_STATE_FS_CONFIG,
-   ANV_GFX_STATE_FS_COLOR_MAP,
-   ANV_GFX_STATE_FS_COLOR_OFFSET,
-   ANV_GFX_STATE_TESS_CONFIG,
-   ANV_GFX_STATE_MESH_PROVOKING_VERTEX,
-
-   ANV_GFX_STATE_MAX,
-};
-
-const char *anv_gfx_state_bit_to_str(enum anv_gfx_state_bits state);
 
 enum anv_coarse_pixel_state {
    ANV_COARSE_PIXEL_STATE_UNKNOWN,
@@ -7487,6 +7411,19 @@ anv_cmd_buffer_descriptor_buffer_debug(struct anv_cmd_buffer *cmd_buffer,
                                        VkPipelineStageFlags2 stages,
                                        const char* reason);
 
+void
+anv_cmd_buffer_gfx_debug(struct anv_cmd_buffer *cmd_buffer,
+                         anv_cmd_dirty_mask_t flags,
+                         const char* reason);
+
+void
+anv_gfx_hw_state_emit_debug(const struct anv_gfx_dynamic_state *hw_state);
+
+void
+anv_gfx_hw_state_pack_dirty_debug(const struct anv_gfx_dynamic_state *hw_state,
+                                  enum anv_gfx_state_bits state,
+                                  const char* reason);
+
 static inline void
 anv_cmd_buffer_dirty_descriptors(struct anv_cmd_buffer* cmd_buffer,
                                  VkPipelineStageFlags2 stages,
@@ -7495,6 +7432,26 @@ anv_cmd_buffer_dirty_descriptors(struct anv_cmd_buffer* cmd_buffer,
    cmd_buffer->state.descriptors_dirty |= stages;
    if (ANV_DEBUG(DESCRIPTOR_DIRTY))
       anv_cmd_buffer_descriptor_buffer_debug(cmd_buffer, stages, reason);
+}
+
+static inline void
+anv_cmd_buffer_dirty_gfx(struct anv_cmd_buffer* cmd_buffer,
+                         anv_cmd_dirty_mask_t flags,
+                         const char* reason)
+{
+   cmd_buffer->state.gfx.dirty |= flags;
+   if (ANV_DEBUG(GFX_DIRTY))
+      anv_cmd_buffer_gfx_debug(cmd_buffer, flags, reason);
+}
+
+static inline void
+anv_gfx_hw_state_pack_dirty(struct anv_gfx_dynamic_state *hw_state,
+                            enum anv_gfx_state_bits state,
+                            const char* reason)
+{
+   BITSET_SET(hw_state->pack_dirty, state);
+   if (ANV_DEBUG(GFX_HW_STATE_DIRTY))
+      anv_gfx_hw_state_pack_dirty_debug(hw_state, state, reason);
 }
 
 static inline void

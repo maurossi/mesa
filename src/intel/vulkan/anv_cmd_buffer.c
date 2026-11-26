@@ -967,7 +967,8 @@ void anv_CmdBindIndexBuffer3KHR(
 
    if (cmd_buffer->state.gfx.index_type != pInfo->indexType) {
       cmd_buffer->state.gfx.index_type = pInfo->indexType;
-      cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_INDEX_TYPE;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_INDEX_TYPE,
+                               "index type change");
    }
 
    vk_cmd_set_index_buffer_type(&cmd_buffer->vk, pInfo->indexType);
@@ -982,7 +983,8 @@ void anv_CmdBindIndexBuffer3KHR(
                     VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) ?
                    ISL_SURF_USAGE_PROTECTED_BIT : 0) |
                   ISL_SURF_USAGE_INDEX_BUFFER_BIT);
-      cmd_buffer->state.gfx.dirty |= ANV_CMD_DIRTY_INDEX_BUFFER;
+      anv_cmd_buffer_dirty_gfx(cmd_buffer, ANV_CMD_DIRTY_INDEX_BUFFER,
+                               "index buffer change");
    }
 }
 
@@ -1576,6 +1578,8 @@ bind_graphics_shaders(struct anv_cmd_buffer *cmd_buffer,
 #undef diff_var_state_stage
 
    gfx->base->binding_mode = ANV_SHADER_BINDING_MODE_UNKNOWN;
+
+   anv_cmd_dirty_mask_t stages_dirty = 0;
    uint8_t dynamic_descriptors[MAX_SETS] = {};
    for (uint32_t s = 0; s < ANV_GRAPHICS_SHADER_STAGE_COUNT; s++) {
       struct anv_shader *shader = new_shaders[s];
@@ -1600,7 +1604,7 @@ bind_graphics_shaders(struct anv_cmd_buffer *cmd_buffer,
       }
 
       if (gfx->shaders[s] != shader)
-         gfx->dirty |= mesa_stage_to_dirty_bit[s];
+         stages_dirty |= mesa_stage_to_dirty_bit[s];
       else
          continue;
 
@@ -1711,6 +1715,8 @@ bind_graphics_shaders(struct anv_cmd_buffer *cmd_buffer,
 
       gfx->shaders[s] = shader;
    }
+
+   anv_cmd_buffer_dirty_gfx(cmd_buffer, stages_dirty, "shader bind");
 
 #undef diff_fix_state
 #undef diff_var_state
