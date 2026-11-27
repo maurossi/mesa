@@ -1113,12 +1113,21 @@ update_ps_extra_wm(struct anv_gfx_dynamic_state *hw_state,
    SET(PS_EXTRA, ps_extra.PixelShaderIsPerCoarsePixel, uses_coarse_pixel);
 #endif
 #if GFX_VERx10 >= 125
-   /* TODO: We should only require this when the last geometry shader uses a
-    *       fragment shading rate that is not constant.
+   /* ATSM PRMs, Volume 2d: Command Reference: Structures,
+    * 3DSTATE_PS_EXTRA_BODY, Enable PS dependency on CPsize change :
+    *
+    *   "This bit must be set when:
+    *      - per-primitive CPsize is used
+    *      - Overlapping viewports with different CPsize"
+    *
+    * We always replicate the same value across all viewports (see
+    * genX(init_cps_device_state)), so we only check for the last
+    * pre-rasterization shader writing the primitive shading rate.
     */
+   const struct intel_vue_map *vue_map = get_gfx_last_vue_map(gfx);
    SET(PS_EXTRA, ps_extra.EnablePSDependencyOnCPsizeChange,
-       intel_needs_workaround(device->info, 16030144090) ?
-       is_per_sample : uses_coarse_pixel);
+       (intel_needs_workaround(device->info, 16030144090) ? is_per_sample : false) ||
+       (vue_map->slots_valid & VARYING_BIT_PRIMITIVE_SHADING_RATE));
 #endif
 
    SET(WM, wm.BarycentricInterpolationMode,
