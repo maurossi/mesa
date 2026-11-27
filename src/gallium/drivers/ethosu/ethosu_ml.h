@@ -388,4 +388,11 @@ ethosu_is_feature_map_in_io(const struct ethosu_feature_map *fm)
    return true;
 }
 
+static inline bool
+ethosu_operation_is_matmul(const struct ethosu_operation *operation)
+{
+   return operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION &&
+          operation->ifm2.tensor;
+}
+
 #endif /* ETHOSU_ML_H */

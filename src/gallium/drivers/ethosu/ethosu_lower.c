@@ -3056,6 +3056,51 @@ ethosu_lower_transpose(struct ethosu_subgraph *subgraph,
 }
 
 static void
+ethosu_feature_map_select_row(struct ethosu_feature_map *fm, unsigned row)
+{
+   fm->tiles.addresses[0] += row * fm->stride.y;
+   fm->shape.height = 1;
+   fm->tiles.height_0 = 1;
+   fm->tiles.height_1 = 1;
+}
+
+static void
+ethosu_lower_batch_matmul_u85(struct ethosu_subgraph *subgraph,
+                              const struct pipe_ml_operation *poperation,
+                              const struct ethosu_feature_map *input_fm,
+                              const struct ethosu_feature_map *input2_fm)
+{
+   struct pipe_tensor *output = poperation->output_tensors[0];
+   unsigned batches = output->dims[1];
+   float input_scale = clamp(input_fm->scale);
+   float input2_scale = clamp(input2_fm->scale);
+   double rescale = (double)(input_scale * input2_scale) /
+                    (double)clamp(output->scale);
+   int32_t shift;
+   int32_t scale = ethosu_quantize_scale(rescale, &shift, false);
+
+   for (unsigned batch = 0; batch < batches; batch++) {
+      struct ethosu_operation operation;
+
+      operation_set_defaults(&operation);
+      operation.type = ETHOSU_OPERATION_TYPE_CONVOLUTION;
+      operation.ifm = *input_fm;
+      operation.ifm2 = *input2_fm;
+      set_feature_map(subgraph, output, &operation.ofm);
+
+      ethosu_feature_map_select_row(&operation.ifm, batch);
+      ethosu_feature_map_select_row(&operation.ifm2, batch);
+      ethosu_feature_map_select_row(&operation.ofm, batch);
+
+      operation.conv.scale = scale;
+      operation.conv.shift = shift;
+      set_full_activation_range(&operation);
+
+      ethosu_append_operation(subgraph, &operation);
+   }
+}
+
+static void
 ethosu_lower_batch_matmul(struct ethosu_subgraph *subgraph,
                           const struct pipe_ml_operation *poperation)
 {
@@ -3076,8 +3121,6 @@ ethosu_lower_batch_matmul(struct ethosu_subgraph *subgraph,
    struct ethosu_feature_map product_fm = {0};
    struct ethosu_feature_map output_fm = {0};
    float product_scale = input->scale * input2->scale;
-
-   product_tensor = ethosu_add_internal_tensor(subgraph, product_shape, 4);
 
    set_feature_map(subgraph, input, &input_fm);
    if (input2->data)
@@ -3105,6 +3148,14 @@ ethosu_lower_batch_matmul(struct ethosu_subgraph *subgraph,
 
       input2_fm = input2_transposed_fm;
    }
+
+   if (!ethosu_ml_device(subgraph->base.device)->is_u65) {
+      ethosu_lower_batch_matmul_u85(subgraph, poperation, &input_fm,
+                                    &input2_fm);
+      return;
+   }
+
+   product_tensor = ethosu_add_internal_tensor(subgraph, product_shape, 4);
 
    /* Select one right-hand matrix column with a strided feature map. */
    input2_fm.shape.height = batches;
@@ -3773,7 +3824,8 @@ ethosu_encode_weights(struct ethosu_subgraph *subgraph)
 
    util_dynarray_foreach (&subgraph->operations, struct ethosu_operation,
                           operation) {
-      if (operation->type != ETHOSU_OPERATION_TYPE_CONVOLUTION)
+      if (operation->type != ETHOSU_OPERATION_TYPE_CONVOLUTION ||
+          ethosu_operation_is_matmul(operation))
          continue;
 
       if (operation->reuses_coefs) {

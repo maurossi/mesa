@@ -695,12 +695,13 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
    bool is_depthwise = operation->conv.depthwise;
    bool is_elementwise = (operation->type == ETHOSU_OPERATION_TYPE_ELTWISE);
    bool is_convolution = (operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION);
+   bool is_matmul = ethosu_operation_is_matmul(operation);
    bool is_equal_depth_op = is_elementwise || is_pooling || is_depthwise;
    bool is_sparse = operation->conv.weight_sparse;
 
    /* Determine if we should use kernel-first (part-kernel) scheduling for convolutions */
    bool is_part_kernel = false;
-   if (is_convolution) {
+   if (is_convolution && !is_matmul) {
       struct ethosu_block ifm_shape = operation->ifm.shape;
       int k = operation->kernel.width * operation->kernel.height;
       int s = is_sparse ? 10 : 5;
@@ -781,6 +782,10 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
 
    struct ethosu_block ofm_shape = operation->ofm.shape;
    struct ethosu_block ifm_shape = operation->ifm.shape;
+
+   if (operation->ifm2.tensor &&
+       block_elements(operation->ifm2.shape) > block_elements(ifm_shape))
+      ifm_shape = operation->ifm2.shape;
 
    common.ifm_block_depth = ifm_block_depth;
 
@@ -889,7 +894,12 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
                   ifm_fetch *= full_blocks_d;
                }
 
-               float relative_cost = (ifm_fetch + weight_fetch) / ofm_elements;
+               float relative_cost;
+               if (is_matmul)
+                  relative_cost = (float)ofm_elements /
+                                  (height * width * depth);
+               else
+                  relative_cost = (ifm_fetch + weight_fetch) / ofm_elements;
 
                /* Bias for encompassing entire IFM */
                if (ifm_shape.width * ifm_shape.height * ifm_shape.depth <
@@ -907,7 +917,8 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
                      float coverage = (float)(ifm_shape.width * ifm_shape.height) /
                                       MAX2(coverage_w * coverage_h, 1);
 
-                     if (coverage <= best_coverage && (height <= 4 && width <= 4)) {
+                     if (coverage <= best_coverage &&
+                         ((height <= 4 && width <= 4) || is_matmul)) {
                         best_coverage = coverage;
                         choose_this = true;
                      }

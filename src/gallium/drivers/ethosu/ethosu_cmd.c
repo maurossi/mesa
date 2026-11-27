@@ -37,6 +37,15 @@ enum ethosu_microblock {
 static bool
 eltwise_has_ifm2(struct ethosu_operation *operation);
 
+static void
+emit_ifm2_precision(struct ethosu_subgraph *subgraph,
+                    struct ethosu_operation *operation,
+                    bool has_scalar);
+
+static void
+emit_ifm2(struct ethosu_subgraph *subgraph,
+          struct ethosu_operation *operation, bool has_scalar);
+
 static bool
 ethosu_ensure_cmdstream(struct ethosu_subgraph *subgraph)
 {
@@ -364,6 +373,8 @@ emit_ofm_precision(struct ethosu_subgraph *subgraph, struct ethosu_operation *op
        operation->type == ETHOSU_OPERATION_TYPE_ELTWISE) {
       if (!operation->ofm_scale_per_channel)
          prec |= NPU_SET_OFM_PRECISION_SCALE_MODE(1);
+   } else if (ethosu_operation_is_matmul(operation)) {
+      prec |= NPU_SET_OFM_PRECISION_SCALE_MODE(1);
    }
 
    if (ethosu_ml_device(subgraph->base.device)->is_u65)
@@ -573,7 +584,9 @@ emit_common(struct ethosu_subgraph *subgraph, struct ethosu_operation *operation
    if (operation->type != ETHOSU_OPERATION_TYPE_ELTWISE)
       emit_kernel(subgraph, operation);
 
-   if (operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION) {
+   if (ethosu_operation_is_matmul(operation)) {
+      EMIT0(NPU_SET_WEIGHT_FORMAT, 0);
+   } else if (operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION) {
       emit_weights(subgraph, operation);
       emit_biases(subgraph, operation);
    }
@@ -599,6 +612,11 @@ emit_convolution(struct ethosu_subgraph *subgraph, struct ethosu_operation *oper
       EMIT1(NPU_SET_OFM_SCALE, NPU_SET_OFM_SCALE_SHIFT(operation->conv.shift), operation->conv.scale);
 
    emit_common(subgraph, operation, false);
+
+   if (ethosu_operation_is_matmul(operation)) {
+      emit_ifm2_precision(subgraph, operation, false);
+      emit_ifm2(subgraph, operation, false);
+   }
 
    emit_block_config(subgraph, operation);
    if (ethosu_ml_device(subgraph->base.device)->is_u65)
@@ -1221,6 +1239,8 @@ emit_operation_code(struct ethosu_subgraph *subgraph, struct ethosu_operation *o
 
       if (operation->conv.depthwise)
          EMIT0(NPU_OP_DEPTHWISE, 0x0);
+      else if (ethosu_operation_is_matmul(operation))
+         EMIT0(NPU_OP_CONV, NPU_OP_CONV_WEIGHTS_IFM2(1));
       else
          EMIT0(NPU_OP_CONV, 0x0);
 
