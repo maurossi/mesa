@@ -329,30 +329,8 @@ emit_ves_vf_instancing(struct anv_batch *batch,
    const uint32_t elements = inputs_read >> VERT_ATTRIB_GENERIC0;
    const uint32_t elements_double = double_inputs_read >> VERT_ATTRIB_GENERIC0;
 
-   for (uint32_t i = 0; i < shader->vs.input_elements; i++) {
-      /* The SKL docs for VERTEX_ELEMENT_STATE say:
-       *
-       *    "All elements must be valid from Element[0] to the last valid
-       *    element. (I.e. if Element[2] is valid then Element[1] and
-       *    Element[0] must also be valid)."
-       *
-       * The SKL docs for 3D_Vertex_Component_Control say:
-       *
-       *    "Don't store this component. (Not valid for Component 0, but can
-       *    be used for Component 1-3)."
-       *
-       * So we can't just leave a vertex element blank and hope for the best.
-       * We have to tell the VF hardware to put something in it; so we just
-       * store a bunch of zero.
-       *
-       * TODO: Compact vertex elements so we never end up with holes.
-       */
-      memcpy(&vertex_element_dws[i * 2],
-             device->physical->gfx_default.empty_vs_input,
-             sizeof(device->physical->gfx_default.empty_vs_input));
-   }
-
-   u_foreach_bit(a, vi->attributes_valid & elements) {
+   uint64_t slots_written = 0;
+   u_foreach_bit64(a, vi->attributes_valid & elements) {
       enum isl_format format = anv_get_vbo_format(
          device->physical, vi->attributes[a].format);
       assume(format < ISL_NUM_FORMATS);
@@ -376,6 +354,31 @@ emit_ves_vf_instancing(struct anv_batch *batch,
       GENX(VERTEX_ELEMENT_STATE_pack)(NULL,
                                       &vertex_element_dws[slot * 2],
                                       &element);
+
+      slots_written |= BITFIELD64_BIT(slot);
+   }
+
+   const uint64_t unwritten_slots =
+      BITFIELD64_MASK(shader->vs.input_elements) & ~slots_written;
+   u_foreach_bit(s, unwritten_slots) {
+      /* The SKL docs for VERTEX_ELEMENT_STATE say:
+       *
+       *    "All elements must be valid from Element[0] to the last valid
+       *    element. (I.e. if Element[2] is valid then Element[1] and
+       *    Element[0] must also be valid)."
+       *
+       * The SKL docs for 3D_Vertex_Component_Control say:
+       *
+       *    "Don't store this component. (Not valid for Component 0, but can
+       *    be used for Component 1-3)."
+       *
+       * So we can't just leave a vertex element blank and hope for the best.
+       * We have to tell the VF hardware to put something in it; so we just
+       * store a bunch of zero.
+       */
+      memcpy(&vertex_element_dws[s * 2],
+             device->physical->gfx_default.empty_vs_input,
+             sizeof(device->physical->gfx_default.empty_vs_input));
    }
 
    u_foreach_bit(a, vi->attributes_valid & elements) {
