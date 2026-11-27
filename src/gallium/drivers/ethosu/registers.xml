@@ -132,7 +132,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    </reg32>
    <reg32 offset="0x114" name="NPU_SET_OFM_PRECISION">
       <bitfield name="round_mode" low="14" high="15" type="uint"/>
-      <bitfield name="reserved1" low="9" high="13" type="uint"/>
+      <bitfield name="transpose" low="11" high="13" type="uint"/>
+      <bitfield name="reserved1" low="9" high="10" type="uint"/>
       <bitfield name="scale_mode" low="8" high="8" type="uint"/>
       <bitfield name="format" low="6" high="7" type="uint"/>
       <bitfield name="reserved0" low="3" high="5" type="uint"/>
