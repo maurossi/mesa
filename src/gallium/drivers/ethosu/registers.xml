@@ -41,7 +41,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <bitfield name="mask" low="0" high="15" type="uint"/>
    </reg32>
    <reg32 offset="0x2" name="NPU_OP_CONV">
-      <bitfield name="reserved0" low="0" high="15" type="uint"/>
+      <bitfield name="reserved0" low="1" high="15" type="uint"/>
+      <bitfield name="weights_ifm2" low="0" high="0" type="uint"/>
    </reg32>
    <reg32 offset="0x3" name="NPU_OP_DEPTHWISE">
       <bitfield name="reserved0" low="0" high="15" type="uint"/>
