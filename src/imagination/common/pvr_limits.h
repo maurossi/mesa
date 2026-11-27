@@ -90,6 +90,8 @@
 
 #define PVR_MAX_USER_PLANES 8U
 
+#define PVR_BUFFER_VIEW_WIDTH 8192U
+
 /* We need one RenderTarget per supported MSAA mode as each render target
  * contains state that is dependent on the sample count of the render that is
  * rendering to it.

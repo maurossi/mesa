@@ -10,6 +10,7 @@
  * \brief USC internal shader generation.
  */
 
+#include "hwdef/rogue_hw_defs.h"
 #include "hwdef/rogue_hw_utils.h"
 #include "nir/nir.h"
 #include "nir/nir_builder.h"
@@ -134,14 +135,14 @@ pco_shader *pvr_usc_eot(pco_ctx *ctx,
             }
          }
 
-         /* We can burst up to 1024 dwords at a time. */
-         unsigned num_loads = DIV_ROUND_UP(data_size, 1024);
+         unsigned num_loads = DIV_ROUND_UP(data_size, ROGUE_MAX_REG_BURST_LEN);
          unsigned scale = rogue_usc_indexed_pixel_output_index_scale(dev_info);
          for (unsigned l = 0; l < num_loads; ++l) {
-            unsigned offset = l * 1024;
+            unsigned offset = l * ROGUE_MAX_REG_BURST_LEN;
             unsigned idx_offset = offset / scale;
             bool last_load = l == (num_loads - 1);
-            unsigned range = last_load ? data_size - offset : 1024;
+            unsigned range = last_load ? data_size - offset
+                                       : ROGUE_MAX_REG_BURST_LEN;
 
             nir_flush_tile_buffer_pco(
                &b,
@@ -150,7 +151,7 @@ pco_shader *pvr_usc_eot(pco_ctx *ctx,
                .base = idx_offset,
                .range = range);
 
-            tile_buffer_addr += 1024 * sizeof(uint32_t);
+            tile_buffer_addr += ROGUE_MAX_REG_BURST_LEN * sizeof(uint32_t);
          }
       }
 
@@ -408,10 +409,10 @@ static nir_def *pack_int_value(nir_builder *b,
    if (bits != bits_16) {
       src = nir_format_pack_uint(b, src, bits, src_num_components);
    } else {
-      src =
-         nir_vec2(b,
-                  nir_format_pack_uint(b, nir_channels(b, src, 0x3), bits, 2),
-                  nir_format_pack_uint(b, nir_channels(b, src, 0xc), bits, 2));
+      src = nir_vec2(
+         b,
+         nir_format_pack_uint(b, nir_channels(b, src, 0b0011), bits, 2),
+         nir_format_pack_uint(b, nir_channels(b, src, 0b1100), bits, 2));
    }
 
    if (!pick_component)
@@ -499,16 +500,16 @@ pvr_uscgen_tq_frag_pack(nir_builder *b,
 
    case PVR_TRANSFER_PBE_PIXEL_SRC_F16F16:
       return nir_vec2(b,
-                      nir_pack_half_2x16(b, nir_channels(b, src, 0x3)),
-                      nir_pack_half_2x16(b, nir_channels(b, src, 0xc)));
+                      nir_pack_half_2x16(b, nir_channels(b, src, 0b0011)),
+                      nir_pack_half_2x16(b, nir_channels(b, src, 0b1100)));
    case PVR_TRANSFER_PBE_PIXEL_SRC_U16NORM:
       return nir_vec2(b,
-                      nir_pack_unorm_2x16(b, nir_channels(b, src, 0x3)),
-                      nir_pack_unorm_2x16(b, nir_channels(b, src, 0xc)));
+                      nir_pack_unorm_2x16(b, nir_channels(b, src, 0b0011)),
+                      nir_pack_unorm_2x16(b, nir_channels(b, src, 0b1100)));
    case PVR_TRANSFER_PBE_PIXEL_SRC_S16NORM:
       return nir_vec2(b,
-                      nir_pack_snorm_2x16(b, nir_channels(b, src, 0x3)),
-                      nir_pack_snorm_2x16(b, nir_channels(b, src, 0xc)));
+                      nir_pack_snorm_2x16(b, nir_channels(b, src, 0b0011)),
+                      nir_pack_snorm_2x16(b, nir_channels(b, src, 0b1100)));
    case PVR_TRANSFER_PBE_PIXEL_SRC_F16_U8:
       return nir_pack_unorm_4x8(b, src);
 

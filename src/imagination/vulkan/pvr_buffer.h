@@ -18,6 +18,7 @@
 #include "vk_buffer_view.h"
 
 #include "pvr_common.h"
+#include "pvr_limits.h"
 
 /* Amount of padding required for VkBuffers to ensure we don't read beyond
  * a page boundary.
@@ -34,8 +35,6 @@ struct pvr_buffer {
    /* Device address the buffer is mapped to in device virtual address space */
    pvr_dev_addr_t dev_addr;
 };
-
-#define PVR_BUFFER_VIEW_WIDTH 8192U
 
 struct pvr_buffer_view {
    struct vk_buffer_view vk;

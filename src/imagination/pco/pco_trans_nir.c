@@ -809,8 +809,8 @@ static pco_instr *trans_flush_tile_buffer(trans_ctx *tctx,
 
    pco_ref burst_len = pco_ref_new_ssa32(tctx->func);
    unsigned range = nir_intrinsic_range(intr);
-   assert(range <= 1024);
-   if (range == 1024)
+   assert(range <= ROGUE_MAX_REG_BURST_LEN);
+   if (range == ROGUE_MAX_REG_BURST_LEN)
       range = 0;
 
    pco_movi32(&tctx->b, burst_len, pco_ref_imm32(range));

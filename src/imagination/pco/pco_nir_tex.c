@@ -20,6 +20,7 @@
 #include "pco_internal.h"
 #include "pco_usclib.h"
 #include "pvr_iface.h"
+#include "pvr_limits.h"
 #include "util/macros.h"
 
 #include <assert.h>
@@ -534,10 +535,10 @@ static bool lower_tex(nir_builder *b, nir_tex_instr *tex, void *cb_data)
 
       tex->sampler_dim = GLSL_SAMPLER_DIM_2D;
       params.sampler_dim = tex->sampler_dim;
-      tex_srcs[nir_tex_src_coord] =
-         nir_vec2(b,
-                  nir_umod_imm(b, tex_srcs[nir_tex_src_coord], 8192),
-                  nir_udiv_imm(b, tex_srcs[nir_tex_src_coord], 8192));
+      tex_srcs[nir_tex_src_coord] = nir_vec2(
+         b,
+         nir_umod_imm(b, tex_srcs[nir_tex_src_coord], PVR_BUFFER_VIEW_WIDTH),
+         nir_udiv_imm(b, tex_srcs[nir_tex_src_coord], PVR_BUFFER_VIEW_WIDTH));
    } else if (data->common.image_2d_view_of_3d && tex->op != nir_texop_lod &&
               tex->sampler_dim == GLSL_SAMPLER_DIM_2D && !tex->is_array) {
       tex->sampler_dim = GLSL_SAMPLER_DIM_3D;
@@ -770,7 +771,8 @@ static bool lower_tex(nir_builder *b, nir_tex_instr *tex, void *cb_data)
        */
 
       nir_def *pck_info = nir_channel(b, tex_meta, PCO_IMAGE_META_PCK_INFO);
-      nir_def *is_unorm = nir_ubitfield_extract_imm(b, pck_info, 8, 1);
+      nir_def *is_unorm =
+         nir_ubitfield_extract_imm(b, pck_info, PVR_PCK_INFO_UNORM_OFFSET, 1);
       is_unorm = nir_ine_imm(b, is_unorm, 0);
 
       comparator = nir_bcsel(b, is_unorm, nir_fsat(b, comparator), comparator);
@@ -1391,8 +1393,8 @@ lower_image(nir_builder *b, nir_intrinsic_instr *intr, void *cb_data)
    if (image_dim == GLSL_SAMPLER_DIM_BUF) {
       image_dim = GLSL_SAMPLER_DIM_2D;
       coords = nir_vec2(b,
-                        nir_umod_imm(b, coords, 8192),
-                        nir_udiv_imm(b, coords, 8192));
+                        nir_umod_imm(b, coords, PVR_BUFFER_VIEW_WIDTH),
+                        nir_udiv_imm(b, coords, PVR_BUFFER_VIEW_WIDTH));
    }
    /* Special case; lower image cube to arrayed 2d textures. */
    else if (image_dim == GLSL_SAMPLER_DIM_CUBE) {

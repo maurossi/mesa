@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "hwdef/rogue_hw_defs.h"
 #include "libcl.h"
 #include "compiler/libcl/libcl_vk.h"
 
@@ -204,7 +205,8 @@ load_store_sr(uint block_size_dw,
       while (size_remaining_dw) {
          uint burst_len = size_remaining_dw;
          if (size_remaining_dw > block_size_dw)
-            burst_len = block_size_dw == 1024 ? 0 : block_size_dw;
+            burst_len = 
+               block_size_dw == ROGUE_MAX_REG_BURST_LEN ? 0 : block_size_dw;
 
          if (store) {
             nir_dma_st_shregs_pco(store_addr, burst_len, offset, true);
