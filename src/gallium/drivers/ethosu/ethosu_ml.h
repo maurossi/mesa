@@ -50,6 +50,13 @@ enum ethosu_activation_storage {
    ETHOSU_ACTIVATION_STORAGE_NONE = 3,
 };
 
+enum ethosu_activation_transpose {
+   ETHOSU_ACTIVATION_TRANSPOSE_HWC = 0,
+   ETHOSU_ACTIVATION_TRANSPOSE_WHC = 1,
+   ETHOSU_ACTIVATION_TRANSPOSE_HCW = 2,
+   ETHOSU_ACTIVATION_TRANSPOSE_CWH = 7,
+};
+
 enum ethosu_operation_type {
    ETHOSU_OPERATION_TYPE_NONE,
    ETHOSU_OPERATION_TYPE_CONVOLUTION,
@@ -393,6 +400,43 @@ ethosu_operation_is_matmul(const struct ethosu_operation *operation)
 {
    return operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION &&
           operation->ifm2.tensor;
+}
+
+static inline enum ethosu_transpose_type
+ethosu_operation_transpose(const struct ethosu_operation *operation)
+{
+   if (operation->type != ETHOSU_OPERATION_TYPE_POOLING)
+      return ETHOSU_TRANSPOSE_NONE;
+
+   return operation->pooling.transpose;
+}
+
+static inline struct ethosu_block
+ethosu_transpose_block(struct ethosu_block block,
+                       enum ethosu_transpose_type transpose)
+{
+   switch (transpose) {
+   case ETHOSU_TRANSPOSE_NONE:
+      break;
+   case ETHOSU_TRANSPOSE_HEIGHT_WIDTH:
+      SWAP(block.height, block.width);
+      break;
+   case ETHOSU_TRANSPOSE_WIDTH_DEPTH:
+      SWAP(block.width, block.depth);
+      break;
+   case ETHOSU_TRANSPOSE_HEIGHT_DEPTH:
+      SWAP(block.height, block.depth);
+      break;
+   }
+
+   return block;
+}
+
+static inline struct ethosu_block
+ethosu_untransposed_ofm_shape(const struct ethosu_operation *operation)
+{
+   return ethosu_transpose_block(operation->ofm.shape,
+                                 ethosu_operation_transpose(operation));
 }
 
 #endif /* ETHOSU_ML_H */

@@ -3686,15 +3686,6 @@ ethosu_prepare_feature_maps(struct ethosu_subgraph *subgraph)
    return required_sizes;
 }
 
-static enum ethosu_transpose_type
-ethosu_operation_transpose(const struct ethosu_operation *operation)
-{
-   if (operation->type != ETHOSU_OPERATION_TYPE_POOLING)
-      return ETHOSU_TRANSPOSE_NONE;
-
-   return operation->pooling.transpose;
-}
-
 static unsigned
 ethosu_transpose_split_count(const struct ethosu_operation *transpose)
 {
@@ -4378,10 +4369,12 @@ ethosu_lower_graph(struct ethosu_subgraph *subgraph,
    if (DBG_ENABLED(ETHOSU_DBG_DUMP_LOWERING))
       ethosu_dump_operations(subgraph, "ethosu_prepare_feature_maps");
 
-   ethosu_split_transposes(subgraph);
+   if (ethosu_ml_device(subgraph->base.device)->is_u65) {
+      ethosu_split_transposes(subgraph);
 
-   if (DBG_ENABLED(ETHOSU_DBG_DUMP_LOWERING))
-      ethosu_dump_operations(subgraph, "ethosu_split_transposes");
+      if (DBG_ENABLED(ETHOSU_DBG_DUMP_LOWERING))
+         ethosu_dump_operations(subgraph, "ethosu_split_transposes");
+   }
 
    ethosu_search_block_configs(subgraph);
 

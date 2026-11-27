@@ -656,8 +656,9 @@ find_ublock(struct ethosu_operation *operation, bool is_part_kernel)
       }
 
       /* Minimum waste is better than aspect correct */
-      struct ethosu_block tmp = block_round_away(operation->ofm.shape, ublk);
-      int waste = block_elements(tmp) - block_elements(operation->ofm.shape);
+      struct ethosu_block ofm_shape = ethosu_untransposed_ofm_shape(operation);
+      struct ethosu_block tmp = block_round_away(ofm_shape, ublk);
+      int waste = block_elements(tmp) - block_elements(ofm_shape);
       DBG("UBLOCK: ublock %ux%ux%u: tmp=%ux%ux%u waste=%d\n",
           ublk.width, ublk.height, ublk.depth,
           tmp.width, tmp.height, tmp.depth, waste);
@@ -730,6 +731,11 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
    common.ofm_block_max.width = 128;  /* TODO: Get from screen */
    common.ofm_block_max.height = 128; /* TODO: Get from screen */
    common.ofm_block_max.depth = 1024; /* TODO: Get from screen */
+   common.ofm_block_max =
+      ethosu_transpose_block(common.ofm_block_max,
+                             ethosu_operation_transpose(operation));
+   assert(ethosu_operation_transpose(operation) == ETHOSU_TRANSPOSE_NONE ||
+          operation->ofm.tensor->layout == ETHOSU_LAYOUT_NHWC);
    common.ublock = ofm_ublock;
    common.granule.width = ofm_ublock.width;
    common.granule.height = ofm_ublock.height;
@@ -780,7 +786,7 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
 
    /* Handle regular convolutions and memory-copy pooling - Full block search */
 
-   struct ethosu_block ofm_shape = operation->ofm.shape;
+   struct ethosu_block ofm_shape = ethosu_untransposed_ofm_shape(operation);
    struct ethosu_block ifm_shape = operation->ifm.shape;
 
    if (operation->ifm2.tensor &&
