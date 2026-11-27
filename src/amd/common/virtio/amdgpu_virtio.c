@@ -539,6 +539,19 @@ amdvgpu_va_range_alloc(amdvgpu_device_handle dev,
                                  flags);
 }
 
+int
+amdvgpu_va_range_query(amdvgpu_device_handle dev,
+                       enum amdgpu_gpu_va_range va_range_type,
+                       uint64_t *start, uint64_t *end)
+{
+   if (va_range_type != amdgpu_gpu_va_range_general)
+      return -EINVAL;
+
+   *start = dev->dev_info.virtual_address_offset;
+   *end = dev->dev_info.virtual_address_max;
+   return 0;
+}
+
 bool amdvgpu_has_vm_always_valid(amdvgpu_device_handle dev)
 {
    return dev->vdev->caps.u.amdgpu.has_vm_always_valid;

@@ -1016,6 +1016,10 @@ int ac_drm_va_range_free(amdgpu_va_handle va_range_handle)
 int ac_drm_va_range_query(ac_drm_device *dev, enum amdgpu_gpu_va_range type, uint64_t *start,
                           uint64_t *end)
 {
+#ifdef HAVE_AMDGPU_VIRTIO
+   if (dev->is_virtio)
+      return amdvgpu_va_range_query(dev->vdev, type, start, end);
+#endif
    return amdgpu_va_range_query(dev->adev, type, start, end);
 }
 

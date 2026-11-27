@@ -70,6 +70,13 @@ amdvgpu_va_range_alloc(amdvgpu_device_handle dev,
                        uint64_t *va_base_allocated,
                        amdgpu_va_handle *va_range_handle,
                        uint64_t flags);
+
+int
+amdvgpu_va_range_query(amdvgpu_device_handle dev,
+                       enum amdgpu_gpu_va_range va_range_type,
+                       uint64_t *start,
+                       uint64_t *end);
+
 int amdvgpu_cs_query_fence_status(amdvgpu_device_handle dev,
                                   uint32_t ctx,
                                   uint32_t ip_type,
