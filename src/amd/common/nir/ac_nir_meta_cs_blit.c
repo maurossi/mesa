@@ -20,6 +20,11 @@
  *    on older generations if a wave doesn't cover a whole 256B block.
  * 3. image_sample_lz with nearest_filtering has 2x lower throughput than image_load. (with
  *    the exception of chips with has_point_sample_accel)
+ * 4. When neither src nor dst is cached, setting ACCESS_NON_TEMPORAL for dst is always faster,
+ *    while setting it for src hurts performance. The heuristic is that if the destination region
+ *    is close to or greater than the last level cache size, the dst access should be non-temporal.
+ *    If MALL is present, the backend should apply the flag to MALL as well because that gives
+ *    the most benefit.
  *
  * To eliminate those limitations:
  * - All loads and stores must be in a VMEM clause.
@@ -478,6 +483,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       PRINT(log_samples);
       PRINT(clear_sample0_only);
       PRINT(resolve_mode);
+      PRINT(dst_non_temporal);
       PRINT(num_scaled_coords);
       PRINT(x_clamp_to_edge);
       PRINT(y_clamp_to_edge);
@@ -1101,7 +1107,8 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
                                      nir_channel(&b, coord_dst[index], num_dst_coords - 1),
                                      color[index], zero_coord,
                                      .image_dim = img_dst->type->sampler_dimensionality,
-                                     .image_array = img_dst->type->sampler_array);
+                                     .image_array = img_dst->type->sampler_array,
+                                     .access = key->dst_non_temporal ? ACCESS_NON_TEMPORAL : 0);
          }
       }
 
@@ -1112,14 +1119,16 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
       foreach_pixel_in_lane(dst_samples_per_lane, sample, x, y, z, i) {
          if (key->format_is_96bit) {
             nir_store_global(&b, color[i], global_addr_dst[i],
-                             .access = ACCESS_CAN_REORDER | ACCESS_NON_READABLE,
+                             .access = ACCESS_CAN_REORDER | ACCESS_NON_READABLE |
+                                       (key->dst_non_temporal ? ACCESS_NON_TEMPORAL : 0),
                              .align_mul = 4);
          } else {
             nir_bindless_image_store(&b, img_dst_desc, coord_dst[i],
                                      nir_channel(&b, coord_dst[i], num_dst_coords - 1),
                                      src_samples_per_lane > 1 ? color[i] : color[i / dst_samples_per_lane], zero_coord,
                                      .image_dim = img_dst->type->sampler_dimensionality,
-                                     .image_array = img_dst->type->sampler_array);
+                                     .image_array = img_dst->type->sampler_array,
+                                     .access = key->dst_non_temporal ? ACCESS_NON_TEMPORAL : 0);
          }
       }
    }
@@ -1135,7 +1144,8 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
          foreach_pixel_in_lane(1, sample, x, y, z, i) {
             nir_bindless_image_store(&b, fmask_dst_desc, coord_dst[i], zero_coord, zero, zero_coord,
                                      .image_dim = fmask_dst->type->sampler_dimensionality,
-                                     .image_array = fmask_dst->type->sampler_array);
+                                     .image_array = fmask_dst->type->sampler_array,
+                                     .access = key->dst_non_temporal ? ACCESS_NON_TEMPORAL : 0);
          }
       } else {
          /* Store FMASK that was loaded from src or identity. */
@@ -1162,7 +1172,8 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
             nir_bindless_image_store(&b, fmask_dst_desc, coord_dst[i * dst_samples_per_lane],
                                      zero_coord, value, zero_coord,
                                      .image_dim = fmask_dst->type->sampler_dimensionality,
-                                     .image_array = fmask_dst->type->sampler_array);
+                                     .image_array = fmask_dst->type->sampler_array,
+                                     .access = key->dst_non_temporal ? ACCESS_NON_TEMPORAL : 0);
          }
       }
    }
@@ -2100,6 +2111,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    key.copy_physical_samples = blit->copy_physical_samples;
    key.dst_is_rgb5 = d.max_dst_chan_size <= 6 &&
                      !util_format_is_pure_integer(blit->dst.format);
+   key.dst_non_temporal = debug_get_bool_option("AC_CS_BLIT_DST_NON_TEMPORAL", blit->dst_non_temporal);
    key.last_dst_channel = key.format_is_96bit ? 0 : util_format_get_last_component(blit->dst.format);
 
    bool has_d16 = info->gfx_level >= GFX8 && !key.dst_is_rgb5;
