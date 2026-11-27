@@ -50,7 +50,7 @@ static intptr_t readlink(const char *path, char *buf, size_t bufsiz)
 static char *
 drmGetFormatModifierName(uint64_t modifier)
 {
-   return NULL;
+   return strdup("");
 }
 #else
 #include <xf86drm.h>

@@ -74,7 +74,7 @@
 static char *
 drmGetFormatModifierName(uint64_t modifier)
 {
-   return NULL;
+   return strdup("");
 }
 
 #else
