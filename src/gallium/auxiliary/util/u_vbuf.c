@@ -1173,7 +1173,7 @@ get_upload_offset_size(struct u_vbuf *mgr,
       return false;
 
    unsigned instance_div = velem->instance_divisor;
-   *offset = vb->buffer_offset + velem->src_offset;
+   *offset = velem->src_offset;
 
    if (!velem->src_stride) {
       /* Constant attrib. */
@@ -1227,7 +1227,7 @@ u_vbuf_upload_buffers(struct u_vbuf *mgr,
             continue;
 
          struct pipe_vertex_buffer *real_vb = &mgr->real_vertex_buffer[index];
-         const uint8_t *ptr = mgr->vertex_buffer[index].buffer.user;
+         const uint8_t *ptr = (const uint8_t *)vb->buffer.user + vb->buffer_offset;
          struct pipe_resource *releasebuf = NULL;
 
          real_vb->buffer.resource = NULL;
@@ -1291,7 +1291,8 @@ u_vbuf_upload_buffers(struct u_vbuf *mgr,
       assert(start < end);
 
       real_vb = &mgr->real_vertex_buffer[i];
-      ptr = mgr->vertex_buffer[i].buffer.user;
+      ptr = (const uint8_t *)mgr->vertex_buffer[i].buffer.user +
+            mgr->vertex_buffer[i].buffer_offset;
 
       real_vb->buffer.resource = NULL;
       u_upload_data(mgr->pipe->stream_uploader,
