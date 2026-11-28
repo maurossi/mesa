@@ -78,5 +78,5 @@
     GPU_VERSION: nvk-ad107
     FDO_CI_CONCURRENT: 32
     RUNNER_FARM_LOCATION: keywords
-    CI_TRON_DUT_SETUP_TAGS: nvidia:codename:AD107
+    CI_TRON_DUT_SETUP_TAGS: nvidia:codename:AD107,nvidia:codename:AD107
     GPU_FIRMWARE_KEEP_PATH_REGEX: '(lib/(modules|firmware/nvidia/(ga|ad)10\d)/.*)'
