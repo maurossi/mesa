@@ -3043,6 +3043,43 @@ v3dX(cmd_buffer_emit_draw_indexed)(struct v3dv_cmd_buffer *cmd_buffer,
    }
 }
 
+/* The indirect draw packets store the stride between records in 8 bits,
+ * in units of 4 bytes.
+ */
+#define V3D_MAX_INDIRECT_STRIDE (255 * 4)
+
+struct v3dv_indirect_draw_split {
+   uint32_t packets;
+   uint32_t draws_per_packet;
+   uint32_t stride;
+};
+
+static struct v3dv_indirect_draw_split
+get_indirect_draw_split(uint32_t draw_count, uint32_t stride,
+                        uint32_t record_size)
+{
+   /* stride is ignored for a single draw, so it can hold any value. */
+   if (draw_count == 1)
+      stride = record_size;
+
+   if (stride <= V3D_MAX_INDIRECT_STRIDE) {
+      return (struct v3dv_indirect_draw_split) {
+         .packets = 1,
+         .draws_per_packet = draw_count,
+         .stride = stride,
+      };
+   }
+
+   /* Vulkan allows strides larger than V3D_MAX_INDIRECT_STRIDE. For such
+    * case, we emit one packet per draw.
+    */
+   return (struct v3dv_indirect_draw_split) {
+      .packets = draw_count,
+      .draws_per_packet = 1,
+      .stride = record_size,
+   };
+}
+
 void
 v3dX(cmd_buffer_emit_draw_indirect)(struct v3dv_cmd_buffer *cmd_buffer,
                                     struct v3dv_buffer *buffer,
@@ -3057,16 +3094,23 @@ v3dX(cmd_buffer_emit_draw_indirect)(struct v3dv_cmd_buffer *cmd_buffer,
       &cmd_buffer->vk.dynamic_graphics_state;
    uint32_t hw_prim_type = v3dv_pipeline_primitive(dyn->ia.primitive_topology);
 
-   v3dv_cl_ensure_space_with_branch(
-      &job->bcl, cl_packet_length(INDIRECT_VERTEX_ARRAY_INSTANCED_PRIMS));
-   v3dv_return_if_oom(cmd_buffer, NULL);
+   const struct v3dv_indirect_draw_split split =
+      get_indirect_draw_split(drawCount, stride,
+                              sizeof(VkDrawIndirectCommand));
 
-   cl_emit(&job->bcl, INDIRECT_VERTEX_ARRAY_INSTANCED_PRIMS, prim) {
-      prim.mode = hw_prim_type;
-      prim.number_of_draw_indirect_array_records = drawCount;
-      prim.stride_in_multiples_of_4_bytes = stride >> 2;
-      prim.address = v3dv_cl_address(buffer->mem->bo,
-                                     buffer->mem_offset + offset);
+   for (uint32_t i = 0; i < split.packets; i++) {
+      v3dv_cl_ensure_space_with_branch(
+         &job->bcl, cl_packet_length(INDIRECT_VERTEX_ARRAY_INSTANCED_PRIMS));
+      v3dv_return_if_oom(cmd_buffer, NULL);
+
+      cl_emit(&job->bcl, INDIRECT_VERTEX_ARRAY_INSTANCED_PRIMS, prim) {
+         prim.mode = hw_prim_type;
+         prim.number_of_draw_indirect_array_records = split.draws_per_packet;
+         prim.stride_in_multiples_of_4_bytes = split.stride >> 2;
+         prim.address = v3dv_cl_address(buffer->mem->bo,
+                                        buffer->mem_offset + offset +
+                                        (uint64_t)i * stride);
+      }
    }
 }
 
@@ -3085,18 +3129,25 @@ v3dX(cmd_buffer_emit_indexed_indirect)(struct v3dv_cmd_buffer *cmd_buffer,
    uint32_t hw_prim_type = v3dv_pipeline_primitive(dyn->ia.primitive_topology);
    uint8_t index_type = ffs(cmd_buffer->state.index_buffer.index_size) - 1;
 
-   v3dv_cl_ensure_space_with_branch(
-      &job->bcl, cl_packet_length(INDIRECT_INDEXED_INSTANCED_PRIM_LIST));
-   v3dv_return_if_oom(cmd_buffer, NULL);
+   const struct v3dv_indirect_draw_split split =
+      get_indirect_draw_split(drawCount, stride,
+                              sizeof(VkDrawIndexedIndirectCommand));
 
-   cl_emit(&job->bcl, INDIRECT_INDEXED_INSTANCED_PRIM_LIST, prim) {
-      prim.index_type = index_type;
-      prim.mode = hw_prim_type;
-      prim.enable_primitive_restarts = dyn->ia.primitive_restart_enable;
-      prim.number_of_draw_indirect_indexed_records = drawCount;
-      prim.stride_in_multiples_of_4_bytes = stride >> 2;
-      prim.address = v3dv_cl_address(buffer->mem->bo,
-                                     buffer->mem_offset + offset);
+   for (uint32_t i = 0; i < split.packets; i++) {
+      v3dv_cl_ensure_space_with_branch(
+         &job->bcl, cl_packet_length(INDIRECT_INDEXED_INSTANCED_PRIM_LIST));
+      v3dv_return_if_oom(cmd_buffer, NULL);
+
+      cl_emit(&job->bcl, INDIRECT_INDEXED_INSTANCED_PRIM_LIST, prim) {
+         prim.index_type = index_type;
+         prim.mode = hw_prim_type;
+         prim.enable_primitive_restarts = dyn->ia.primitive_restart_enable;
+         prim.number_of_draw_indirect_indexed_records = split.draws_per_packet;
+         prim.stride_in_multiples_of_4_bytes = split.stride >> 2;
+         prim.address = v3dv_cl_address(buffer->mem->bo,
+                                        buffer->mem_offset + offset +
+                                        (uint64_t)i * stride);
+      }
    }
 }
 
