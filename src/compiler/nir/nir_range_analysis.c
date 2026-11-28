@@ -1431,6 +1431,10 @@ process_fp_query(struct analysis_state *state, struct analysis_query *aq, void *
 fp_class_mask
 nir_analyze_fp_class(nir_fp_analysis_state *fp_state, const nir_def *def)
 {
+   fp_class_mask result;
+   if (fp_lookup(fp_state, def->index, &result))
+      return result;
+
    struct fp_query query_alloc[64];
    fp_class_mask result_alloc[64];
 
@@ -1448,7 +1452,6 @@ nir_analyze_fp_class(nir_fp_analysis_state *fp_state, const nir_def *def)
 
    push_fp_query(&state, def);
 
-   fp_class_mask result;
    perform_analysis(&state, &ops, &result);
 
    return result;
