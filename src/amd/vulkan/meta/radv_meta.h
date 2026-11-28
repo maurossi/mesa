@@ -336,6 +336,7 @@ struct radv_meta_cs_blit_info {
    VkResolveModeFlagBits resolve_mode;
    VkResolveModeFlagBits stencil_resolve_mode;
 
+   bool is_attachment_clear;
    bool linear_filter;
 
    /* If false, DCC decompression and disablement won't be done if DCC formats are incompatible. */

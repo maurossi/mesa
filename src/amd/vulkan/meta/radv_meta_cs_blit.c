@@ -1295,6 +1295,8 @@ get_reduced_dst_needs_metadata_consistent_codepath(struct radv_cmd_buffer *cmd_b
    const struct radv_image *dst_image = info->dst_image;
    const unsigned dst_queue_mask = radv_image_queue_family_mask(dst_image, cmd_buffer->qf);
 
+   assert(!info->is_attachment_clear || !info->dst_needs_metadata_consistent_codepath);
+
    /* GFX12 doesn't have non-coherent compression metadata between shaders and CB/DB. */
    if (pdev->info.gfx_level >= GFX12)
       return false;
@@ -1307,11 +1309,237 @@ get_reduced_dst_needs_metadata_consistent_codepath(struct radv_cmd_buffer *cmd_b
                RADV_FMASK_COMPRESSION_NONE));
 }
 
-static bool
-should_use_compute(const struct radv_physical_device *pdev, const struct radv_meta_cs_blit_info *info,
-                   const ac_cs_blit_description *blit, const struct radv_meta_cs_blit_region *region)
+struct blit_perf_info {
+   uint64_t conservative_mem_footprint;
+   uint64_t real_mem_footprint;
+   uint64_t last_level_cache_size;
+   unsigned dst_bpe_mask;
+   unsigned max_layers;
+   unsigned num_regions;
+   bool dst_has_linear_or_3d_tiling;
+};
+
+static void
+get_blit_perf_info(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_blit_info *info,
+                   ac_cs_blit_description *blit, bool dst_needs_metadata_consistent_codepath,
+                   struct blit_perf_info *out)
 {
-   /* TODO: Return true in cases where this is faster. We can only get here if a draw-based option exists. */
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const struct radv_image *dst_image = info->dst_image;
+   const bool is_clear = !info->src_image;
+
+   memset(out, 0, sizeof(*out));
+
+   /* Gather blit_perf_info. */
+   for (unsigned r = 0; r < info->num_regions; r++) {
+      const struct radv_meta_cs_blit_region *region = &info->regions[r];
+
+      /* This is only needed to get radeon_surf. */
+      get_formats_aspects_surfaces(info, region, BITFIELD_BIT(ffs(region->dst_aspect) - 1), NULL, NULL, NULL, blit);
+
+      const unsigned dst_bpe_main = region->dst_aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT ? blit->dst.surf->bpe : 0;
+      const unsigned dst_bpe_stencil = region->dst_aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? 1 : 0;
+      const unsigned src_bpe_sum = is_clear
+                                      ? 0
+                                      : (region->src_aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT ? blit->src.surf->bpe : 0) +
+                                           (region->src_aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? 1 : 0);
+
+      out->real_mem_footprint += (uint64_t)region->dst_extent.x * region->dst_extent.y * region->dst_extent.z *
+                                 (dst_bpe_main + dst_bpe_stencil) * dst_image->vk.samples;
+
+      if (!is_clear) {
+         out->real_mem_footprint += (uint64_t)abs(region->src_extent.x) * abs(region->src_extent.y) *
+                                    abs(region->src_extent.z) * src_bpe_sum * info->src_image->vk.samples;
+      }
+
+      out->dst_bpe_mask |= dst_bpe_main | dst_bpe_stencil;
+      out->max_layers = MAX2(out->max_layers, region->dst_extent.z);
+      out->dst_has_linear_or_3d_tiling |= blit->dst.surf->is_linear || blit->dst.surf->block256B_extent.depth > 1;
+   }
+
+   out->conservative_mem_footprint = out->real_mem_footprint;
+   out->num_regions = info->num_regions;
+
+   if (dst_needs_metadata_consistent_codepath) {
+      /* Codepath selection must be the same for all commands touching the same subresource.
+       *
+       * This only considers plane 0 because we can't make different decisions for different planes because
+       * callers process either all regions (aspects) with compute or all regions with draws.
+       */
+      const unsigned main_bpe =
+         dst_image->vk.aspects & ~VK_IMAGE_ASPECT_STENCIL_BIT ? dst_image->planes[0].surface.bpe : 0;
+      const unsigned stencil_bpe = dst_image->vk.aspects & VK_IMAGE_ASPECT_STENCIL_BIT ? 1 : 0;
+
+      out->conservative_mem_footprint = 0;
+
+      /* Conservatively count only level 0, expecting only level 0 to be cleared/copied/resolved.
+       * We can't use radeon_surf::surf_size because that can have large padding for tiling.
+       */
+      const uint64_t num_samples =
+         (uint64_t)dst_image->vk.extent.width * dst_image->vk.extent.height *
+         (dst_image->vk.image_type == VK_IMAGE_TYPE_3D ? dst_image->vk.extent.depth : dst_image->vk.array_layers) *
+         dst_image->vk.samples;
+
+      /* We can't add the source image because it can be different for each command, so double the size
+       * as if the source image was the same size as the destination. This only impacts transfer ops.
+       */
+      out->conservative_mem_footprint += num_samples * (main_bpe + stencil_bpe) * 2;
+
+      out->dst_bpe_mask |= main_bpe | stencil_bpe;
+      out->max_layers = MAX2(dst_image->vk.array_layers, dst_image->vk.extent.depth);
+      out->num_regions = 1;
+      out->dst_has_linear_or_3d_tiling |=
+         dst_image->planes[0].surface.is_linear || dst_image->planes[0].surface.block256B_extent.depth > 1;
+   }
+
+   out->last_level_cache_size =
+      pdev->info.l3_cache_size_mb ? (uint64_t)pdev->info.l3_cache_size_mb << 20 : pdev->info.l2_cache_size;
+
+   assert(out->last_level_cache_size);
+}
+
+static bool
+is_compute_faster(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_blit_info *info,
+                  const struct blit_perf_info *perf_info, bool dst_needs_metadata_consistent_codepath)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const struct radv_image *dst_image = info->dst_image;
+   const unsigned dst_queue_mask = radv_image_queue_family_mask(dst_image, cmd_buffer->qf);
+   /* We can't select different codepaths for clears, copies, and resolves if the caller always expects the same
+    * codepath. Assume everything is a copy in that case, which seems to work best.
+    */
+   const bool is_clear = !dst_needs_metadata_consistent_codepath && !info->src_image;
+   const bool is_resolve = !dst_needs_metadata_consistent_codepath && !is_clear && info->src_image->vk.samples > 1 &&
+                           dst_image->vk.samples == 1;
+   const uint64_t mem_footprint = perf_info->conservative_mem_footprint;
+   const uint64_t cache_size = perf_info->last_level_cache_size;
+   const unsigned dst_bpe_mask = perf_info->dst_bpe_mask;
+
+   /* HTILE has many cases where it can be faster with compute, but it can also be slower if some region-specific
+    * factors are ignored. Compute is faster in more cases than not, so let's use it.
+    */
+   if (dst_needs_metadata_consistent_codepath) {
+      assert(info->dst_layout == info->dst_stencil_layout);
+
+      if (radv_layout_is_htile_compressed(device, dst_image, 0, info->dst_layout, dst_queue_mask))
+         return true;
+   }
+
+   /* Linear and 3D-tiled destinations are always faster with compute. */
+   if (perf_info->dst_has_linear_or_3d_tiling)
+      return true;
+
+   if (perf_info->num_regions * (is_resolve ? 1 : perf_info->max_layers) >= 16 && mem_footprint < cache_size / 4)
+      return true;
+
+   /* Z/S decompression is slow for dst, but it only hurts resolves. */
+   if (is_resolve && dst_zs_needs_render_decompression(cmd_buffer, info))
+      return false;
+
+   /* The following heuristics are based on a spreadsheet generated by gpu-ratemeter scripts.
+    *
+    * How the get the XLSX file:
+    * - Open "umr --gui" and set the profile_peak power profile in the Power tab.
+    * - Run gpu-ratemeter/radv_run_imgbw_codepaths.py --output-dir $dir -- \
+    *          -llc-size=$(max(last level cache size, 1M)) -exec-size=$(if slow chip, set 64-128M, else remove)
+    * - Run gpu-ratemeter/radv_merge_imgbw_csv.py $dir file.xlsx
+    * - Open the file e.g. in Google Sheets. (it doesn't display correctly in LibreOffice)
+    *
+    * Interpreting the results is very nuanced. There are several runtime variables that affect performance that
+    * we can't predict in the driver:
+    * - cache state (i.e. do we get cache hits or cache misses)
+    * - compression level (MSAA, DCC, Z/S)
+    * - whether clears are followed by draws (attachment clear performance is always measured with draws after clears)
+    *
+    * Different cache state, compression levels, and presence of draws can produce completely different results and
+    * it may look like it's impossible to select the codepath optimally because both draws and compute can be faster
+    * in different combinations of those runtime variables.
+    */
+   if (pdev->info.gfx_level >= GFX12) {
+      /* Verified: Navi48
+       * Most clears and resolves and all copies use compute.
+       */
+      if (is_resolve) {
+         if (mem_footprint > cache_size &&
+             ((dst_bpe_mask == 2 && info->src_image->vk.samples == 8) ||
+              (dst_bpe_mask == 4 && info->src_image->vk.samples >= 4) || dst_bpe_mask & (8 | 16)))
+            return false;
+      } else if (is_clear && perf_info->max_layers <= 8) {
+         /* Small draw-based clears are faster, but only if there are normal draws after them.
+          * This only applies to attachment clears, not image clears.
+          */
+         if (info->is_attachment_clear) {
+            if ((dst_bpe_mask & 1 && mem_footprint < 512 * 1024) || (dst_bpe_mask & 2 && mem_footprint < 1024 * 1024) ||
+                (dst_bpe_mask & 4 && mem_footprint < 8 * 1024 * 1024) ||
+                (dst_bpe_mask & 8 &&
+                 (mem_footprint < 8 * 1024 * 1024 || (mem_footprint < cache_size && dst_image->vk.samples == 8))) ||
+                (dst_bpe_mask & 16 &&
+                 (mem_footprint < 8 * 1024 * 1024 || (mem_footprint < cache_size && dst_image->vk.samples >= 4))))
+               return false;
+         } else {
+            if (mem_footprint > cache_size && (dst_bpe_mask == 4 || (dst_bpe_mask == 8 && dst_image->vk.samples >= 2) ||
+                                               (dst_bpe_mask == 16 && dst_image->vk.samples >= 4)))
+               return false;
+         }
+      }
+   } else if (pdev->info.gfx_level >= GFX11) {
+      /* Verified: Navi33
+       * Most clears use draws, while almost all resolves and copies use compute.
+       */
+      if (is_clear) {
+         if (info->is_attachment_clear) {
+            if (!(dst_bpe_mask == 1 && dst_image->vk.samples == 1))
+               return false;
+         } else {
+            if (mem_footprint > 256 * 1024 && !(dst_bpe_mask & 1 && dst_image->vk.samples <= 2) &&
+                !(dst_bpe_mask & (2 | 16) && dst_image->vk.samples == 1))
+               return false;
+         }
+      }
+   } else if (pdev->info.gfx_level >= GFX10) {
+      /* Verified: Navi23, Raphael */
+      /* TODO: MSAA copies aren't measured because can_use_fmask_copy almost never succeeds. */
+      if (is_clear) {
+         if (info->is_attachment_clear)
+            return false;
+
+         if (!(dst_bpe_mask == 1) && !(dst_bpe_mask == 2 && mem_footprint < 256 * 1024) &&
+             !(dst_bpe_mask & (4 | 8 | 16) && mem_footprint < 2 * 1024 * 1024))
+            return false;
+      }
+   } else {
+      /* TODO: add heuristics for GFX6-9 */
+      return false;
+   }
+
+   return true;
+}
+
+static bool
+use_dst_non_temporal(const struct radv_physical_device *pdev, const struct radv_meta_cs_blit_info *info,
+                     const struct blit_perf_info *perf_info)
+{
+   const bool is_resolve = info->src_image && info->src_image->vk.samples > 1 && info->dst_image->vk.samples == 1;
+   const bool is_copy = info->src_image && !is_resolve;
+
+   /* Determine whether the destination should use non-temporal access. */
+   if (pdev->info.gfx_level >= GFX10) {
+      /* dst_non_temporal=true can be 2x faster if dst is uncached. We can't predict that, so this is only
+       * a heuristic.
+       *
+       * Verified: Navi23, Raphael, Navi33, Navi48
+       */
+      if (is_resolve)
+         return perf_info->real_mem_footprint >= perf_info->last_level_cache_size / 4;
+
+      if (is_copy)
+         return perf_info->real_mem_footprint >= perf_info->last_level_cache_size / 2;
+   } else {
+      /* TODO: add dst_non_temporal heuristics */
+   }
+
    return false;
 }
 
@@ -1476,24 +1704,18 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
       blit.src.width0 *= 3;
    }
 
-   /* Check eligibility. */
-   for (unsigned r = 0; r < info->num_regions; r++) {
-      const struct radv_meta_cs_blit_region *region = &info->regions[r];
+   /* Apply heuristics. */
+   struct blit_perf_info perf_info;
+   get_blit_perf_info(cmd_buffer, info, &blit, dst_needs_metadata_consistent_codepath, &perf_info);
 
-      u_foreach_bit (dst_aspect_index, region->dst_aspect) {
-         get_formats_aspects_surfaces(info, region, 1 << dst_aspect_index, NULL, NULL, NULL, &blit);
-
-         /* This fails if compute is slower than a draw-based approach or if anything in "blit" is unsupported. */
-         if ((fail_if_slow && !should_use_compute(pdev, info, &blit, region)) ||
-             !ac_should_use_compute_blit(&options, &blit)) {
-            assert(cmd_buffer->qf == RADV_QUEUE_GENERAL);
-            return false;
-         }
-      }
+   if (fail_if_slow && !is_compute_faster(cmd_buffer, info, &perf_info, dst_needs_metadata_consistent_codepath)) {
+      assert(cmd_buffer->qf == RADV_QUEUE_GENERAL);
+      return false;
    }
 
-   blit.fail_if_slow = false;
+   blit.dst_non_temporal = use_dst_non_temporal(pdev, info, &perf_info);
 
+   /* Prepare for execution. */
    STACK_ARRAY(struct radv_cs_blit_region_flags, flags, info->num_regions);
    if (!flags) {
       vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);

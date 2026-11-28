@@ -532,6 +532,7 @@ emit_attachment_compute_clear(struct radv_cmd_buffer *cmd_buffer, const struct r
       .dst_image = image,
       .dst_layout = att->layout,
       .dst_stencil_layout = att->stencil_layout,
+      .is_attachment_clear = true,
       .num_regions = num_regions,
       .regions = regions,
       .clear_value = clearValue,
