@@ -1071,6 +1071,7 @@ get_ac_options(const struct radv_cmd_buffer *cmd_buffer)
       .info = &pdev->info,
       .use_aco = !pdev->use_llvm,
       .print_key = RADV_DEBUG(instance, DUMP_META_SHADERS),
+      .is_compute_queue = cmd_buffer->qf != RADV_QUEUE_GENERAL,
    };
 }
 
