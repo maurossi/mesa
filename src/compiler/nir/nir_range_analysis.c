@@ -2317,6 +2317,12 @@ uint32_t
 nir_unsigned_upper_bound(nir_shader *shader, struct hash_table *range_ht,
                          nir_scalar scalar)
 {
+   scalar = nir_scalar_chase_movs(scalar);
+   if (nir_scalar_is_const(scalar))
+      return nir_scalar_as_uint(scalar);
+   if (nir_scalar_is_alu(scalar) && !unsigned_upper_bound_alu_supported(scalar))
+      return bitmask(scalar.def->bit_size);
+
    struct scalar_query query_alloc[16];
    uint32_t result_alloc[16];
 
@@ -2332,7 +2338,7 @@ nir_unsigned_upper_bound(nir_shader *shader, struct hash_table *range_ht,
    util_dynarray_init_from_stack(&state.query_stack, query_alloc, sizeof(query_alloc));
    util_dynarray_init_from_stack(&state.result_stack, result_alloc, sizeof(result_alloc));
 
-   push_scalar_query(&state, nir_scalar_chase_movs(scalar));
+   push_scalar_query(&state, scalar);
 
    uint32_t result;
    perform_analysis(&state, &ops, &result);
