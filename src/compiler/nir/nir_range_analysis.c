@@ -1954,14 +1954,14 @@ unsigned_upper_bound_alu_supported(nir_scalar scalar)
    case nir_op_u2u8:
    case nir_op_u2u16:
    case nir_op_u2u32:
-      return nir_scalar_chase_alu_src(scalar, 0).def->bit_size <= 32;
+      return nir_src_bit_size(nir_def_as_alu(scalar.def)->src[0].src) <= 32;
    case nir_op_fsat:
    case nir_op_fmul:
    case nir_op_fmul_rtz:
    case nir_op_fmulz:
    case nir_op_f2u32:
    case nir_op_f2i32:
-      return nir_scalar_chase_alu_src(scalar, 0).def->bit_size == 32;
+      return nir_src_bit_size(nir_def_as_alu(scalar.def)->src[0].src) == 32;
    default:
       return false;
    }
@@ -2009,8 +2009,8 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
       return;
 
    if (op == nir_op_bit_count &&
-       nir_scalar_chase_alu_src(q.scalar, 0).def->bit_size > 32) {
-      *result = nir_scalar_chase_alu_src(q.scalar, 0).def->bit_size;
+       nir_src_bit_size(nir_def_as_alu(q.scalar.def)->src[0].src) > 32) {
+      *result = nir_src_bit_size(nir_def_as_alu(q.scalar.def)->src[0].src);
       return;
    }
 
