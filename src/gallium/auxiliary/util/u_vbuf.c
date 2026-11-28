@@ -92,6 +92,7 @@
 #include "util/format/u_format.h"
 #include "util/u_helpers.h"
 #include "util/u_inlines.h"
+#include "util/u_math.h"
 #include "util/u_memory.h"
 #include "util/u_prim_restart.h"
 #include "util/u_screen.h"
@@ -280,7 +281,8 @@ static const struct {
 static inline bool
 u_vbuf_has_per_attrib_alignment(enum pipe_vertex_input_alignment alignment)
 {
-   return alignment == PIPE_VERTEX_INPUT_ALIGNMENT_ELEMENT;
+   return alignment == PIPE_VERTEX_INPUT_ALIGNMENT_ELEMENT ||
+          alignment == PIPE_VERTEX_INPUT_ALIGNMENT_FORMAT_MAX_4BYTE;
 }
 
 void u_vbuf_get_caps(struct pipe_screen *screen, struct u_vbuf_caps *caps,
@@ -988,6 +990,11 @@ u_vbuf_create_vertex_elements(struct u_vbuf *mgr, unsigned count,
          attrib_align = is_packed ?
                         ve->native_format_size[i] :
                         (ve->native_format_size[i] / desc->nr_channels);
+         break;
+      }
+      case PIPE_VERTEX_INPUT_ALIGNMENT_FORMAT_MAX_4BYTE: {
+         unsigned format_align = util_next_power_of_two(ve->native_format_size[i]);
+         attrib_align = MIN2(format_align, 4);
          break;
       }
       }
