@@ -2008,6 +2008,16 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
    if (!unsigned_upper_bound_alu_supported(q.scalar))
       return;
 
+   if (op == nir_op_fsat) {
+      *result = 0x3f800000u;
+      return;
+   }
+
+   if (op == nir_op_b2i8 || op == nir_op_b2i16 || op == nir_op_b2i32) {
+      *result = 1;
+      return;
+   }
+
    if (op == nir_op_bit_count &&
        nir_src_bit_size(nir_def_as_alu(q.scalar.def)->src[0].src) > 32) {
       *result = nir_src_bit_size(nir_def_as_alu(q.scalar.def)->src[0].src);
@@ -2230,19 +2240,11 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
          memcpy(result, &max_f, 4);
       }
       break;
-   case nir_op_fsat:
-      *result = 0x3f800000u;
-      break;
    case nir_op_u2u1:
    case nir_op_u2u8:
    case nir_op_u2u16:
    case nir_op_u2u32:
       *result = MIN2(src[0], max);
-      break;
-   case nir_op_b2i8:
-   case nir_op_b2i16:
-   case nir_op_b2i32:
-      *result = 1;
       break;
    case nir_op_msad_4x8:
       *result = MIN2((uint64_t)src[2] + 4 * 255, UINT32_MAX);
