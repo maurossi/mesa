@@ -41,8 +41,8 @@ struct analysis_query {
 struct analysis_state;
 
 struct analysis_ops {
-   size_t query_size;
-   size_t result_size;
+   unsigned query_size;
+   unsigned result_size;
    uint32_t (*get_key)(struct analysis_query *q);
    bool (*lookup)(void *table, uint32_t key, void *value);
    void (*insert)(void *table, uint32_t key, const void *value);
