@@ -1417,7 +1417,9 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
       .dst_store_fmask = dst_use_fmask_stores(cmd_buffer, info),
       .sample0_only = msaa_color_clear_sample0_only(cmd_buffer, info),
       .format_is_96bit = vk_format_is_96bit(info->dst_image->vk.format),
-      .force_f2f16_rtz = true,
+      /* force_f2f16_rtz decreases perf by up to 13% for MSAA resolves due to forcing FP32 loads and ALU.
+       * This FP16 RTZ quantization is actually a reduction in precision and Vulkan doesn't require it.
+       */
    };
 
    /* 96-bit elements are in dword units. */
