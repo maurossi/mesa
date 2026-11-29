@@ -1701,6 +1701,21 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    }
 
+   /* Get env var overrides. */
+   const unsigned bytes_per_lane_override = debug_get_num_option("AC_CS_BLIT_BPL", 0);
+
+   if (bytes_per_lane_override && debug_get_num_option("AC_CS_BLIT_BPL_BPE", d.dst_bpe) == d.dst_bpe) {
+      bytes_per_lane = MAX2(bytes_per_lane_override,
+                            d.dst_bpe * (info->compiler_info.has_fmask ? d.effective_dst_samples : 1));
+   }
+
+   wave_size = debug_get_num_option("AC_CS_BLIT_WAVE_SIZE", wave_size);
+
+   if (wave_size != 64 && (info->gfx_level <= GFX9 || wave_size != 32)) {
+      fprintf(stderr, "%s: invalid wave_size = %u\n", __func__, wave_size);
+      abort();
+   }
+
    assert(util_is_power_of_two_nonzero(bytes_per_lane));
    assert(util_is_power_of_two_nonzero(d.dst_bpe));
    assert(util_is_power_of_two_nonzero(d.effective_dst_samples));
