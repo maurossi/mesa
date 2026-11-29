@@ -49,7 +49,8 @@ ac_create_resolve_ps(const struct ac_ps_resolve_options *options,
 typedef union {
    struct {
       /* Workgroup settings. */
-      uint8_t log_num_waves:2; /* The workgroup size is 64 << log_num_waves. */
+      bool wave32:1;
+      uint8_t log_num_waves:2; /* The workgroup size is wave_size << log_num_waves. */
       uint8_t invoc_dim:2; /* How many components of local invocation IDs are non-zero: 1-3 */
       uint8_t wg_dim:2; /* How many components of workgroup IDs are non-zero: 1-3 */
       bool has_start_xyz:1;

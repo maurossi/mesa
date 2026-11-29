@@ -31,7 +31,9 @@
  * - image_load is used for non-scaled blits and scaled point-sampled blits instead of
  *   image_sample_lz, and clamp_to_edge is emulated by the shader. Only scaled blits with linear
  *   filtering use image_sample_lz.
- * - The workgroup size is between 1 and 4 waves running as wave64 to get optimal wave launch rate.
+ * - The workgroup size is between 2 and 4 waves on GFX7-9 to get faster compute wave launch rate
+ *   there, and it's 1 for all other generations. On RDNA, wave32 or wave64 is selected, whichever
+ *   is faster for each BPE and sample count combination.
  * - Waves usually store one or multiple 256B blocks. Individual lanes can store more than 1 pixel
  *   in certain configurations.
  * - Each 256B block intersecting the destination area is usually owned by only 1 wave. (there are
@@ -47,11 +49,11 @@
  *   1. The dispatch logic first selects the number of bytes each lane should store ("bytes_per_lane").
  *      If that's more than 1 pixel per lane, the dimensions of the lane tile are determined, which
  *      can be 2x1, 1x2, or even 1x2x2, which is the footprint of one lane in the destination area.
- *      It can even be less than 1 pixel if there are multiple samples, in which case the samples
- *      are divided among multiple lanes.
+ *      On GPUs that don't support FMASK, it can even be less than 1 pixel if there are multiple
+ *      samples, in which case the samples are divided among multiple lanes.
  *   2. The next level of pixel grouping is "tile_size", which is one 256B block or the closest block
  *      size that exists, and the block can be further reshaped for linear<->tiled copies. If one
- *      block doesn't cover enough invocations to fill wave64, the wave is filled with multiple
+ *      block doesn't cover enough invocations to fill a whole wave, the wave is filled with multiple
  *      spatially-adjacent 256B blocks.
  *   3. Finally, determine the workgroup size, which is between 1 and 4 waves. However, setting
  *      the workgroup size larger than a wave shouldn't change the determined wave dimensions, which
@@ -76,12 +78,13 @@
  *   tiles that are a compromise between the source and destination tiling, e.g. (64B, 4) and
  *   (64B, 2, 2).
  *
- * MSAA copies copy FMASK together with color samples and they copy only the color samples
- * referenced by FMASK.
+ * If copy_physical_samples=true, MSAA copies copy FMASK together with color samples and they copy
+ * only the color samples referenced by FMASK.
  *
  * Scaled blits are also supported. The caller is expected to bind the source image as a combined
- * image+sampler with unnormalized coordinates and clamp-to-edge. Scaled MSAA copies and resolves
- * are unsupported.
+ * image+sampler with unnormalized coordinates and clamp-to-edge only if linear filtering is enabled.
+ * Nearest filtering uses image loads from a storage image. Scaled MSAA copies and resolves are
+ * unsupported.
  *
  * This also supports 96-bit (RGB32) formats as follows:
  * - Only 96-bit -> 96-bit clears and copies are supported.
@@ -455,6 +458,7 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
          fprintf(f, "Internal shader: compute_blit\n");
 
 #define PRINT(field) print_shader_key_field(f, "key." #field, key->field)
+      PRINT(wave32);
       PRINT(log_num_waves);
       PRINT(invoc_dim);
       PRINT(wg_dim);
@@ -529,14 +533,16 @@ ac_create_blit_cs(const ac_cs_blit_options *options, const ac_cs_blit_key *key)
    const bool has_src_image = !key->is_clear && !key->src_is_sampler;
    const bool has_dst_fmask = key->dst_store_fmask;
 
+   b.shader->info.api_subgroup_size = key->wave32 ? 32 : 64;
+   b.shader->info.min_subgroup_size = b.shader->info.api_subgroup_size;
+   b.shader->info.max_subgroup_size = b.shader->info.api_subgroup_size;
+
    /* The workgroup size varies depending on the tiling layout and blit dimensions. */
    b.shader->info.workgroup_size_variable = true;
-   b.shader->info.cs.num_invocations_per_variable_workgroup = 64 << key->log_num_waves;
+   b.shader->info.cs.num_invocations_per_variable_workgroup =
+      b.shader->info.api_subgroup_size << key->log_num_waves;
    b.shader->info.cs.user_data_components_amd = get_num_user_data_terms(key);
 
-   b.shader->info.api_subgroup_size = 64;
-   b.shader->info.min_subgroup_size = 64;
-   b.shader->info.max_subgroup_size = 64;
 
    nir_variable *img_src = NULL, *img_dst = NULL, *fmask_dst = NULL;
    nir_deref_instr *img_src_deref = NULL, *img_dst_deref = NULL, *fmask_dst_deref = NULL;
@@ -1336,7 +1342,7 @@ get_derived_info(const ac_cs_blit_description *blit, ac_cs_blit_derived_info *ou
 }
 
 static unsigned
-get_workgroup_size(const ac_cs_blit_options *options)
+get_workgroup_size(const ac_cs_blit_options *options, unsigned wave_size)
 {
    if (options->info->gfx_level >= GFX7 && options->info->gfx_level <= GFX9) {
       /* Compute wave launch is slower with single-wave workgroups. On compute queues, the wave
@@ -1349,7 +1355,7 @@ get_workgroup_size(const ac_cs_blit_options *options)
          return 128;
    }
 
-   return 64;
+   return wave_size;
 }
 
 static bool
@@ -1548,9 +1554,9 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
 
    assert(boxes_are_supported(blit));
 
-   /* Determine bytes per lane, which is the main tunable. */
-   /* TODO: retune everything with RADV, especially MSAA copies on GFX10.3 */
+   /* Determine the number of bytes that each lane stores and wave size. */
    unsigned bytes_per_lane = d.dst_bpe;
+   unsigned wave_size = 64;
 
    if (info->gfx_level >= GFX11) {
       if (d.is_resolve) {
@@ -1956,7 +1962,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    height /= lane_tile.y;
    depth /= lane_tile.z;
 
-   /* Determine the wave dimensions for 64 invocations. */
+   /* Determine the wave dimensions. */
    uvec3 wave_dim = {
       tile_size.x / lane_tile.x,
       tile_size.y / lane_tile.y,
@@ -1975,10 +1981,10 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    assert(util_is_power_of_two_nonzero(wave_dim.y));
    assert(util_is_power_of_two_nonzero(wave_dim.z));
 
-   unsigned num_waves = wave_dim.x * wave_dim.y * wave_dim.z / 64;
+   unsigned num_waves = wave_dim.x * wave_dim.y * wave_dim.z / wave_size;
 
    if (num_waves > 1) {
-      /* If the workgroup size is more than 64 invocations, reduce it. */
+      /* If wave_dim exceeds the wave size, reduce it. */
       while (num_waves > 1) {
          if (wave_dim.z > 1) {
             wave_dim.z /= 2;
@@ -1996,8 +2002,8 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
          }
       }
    } else if (!num_waves) {
-      /* If the workgroup size is less than 64 invocations, make it larger. */
-      unsigned num_blocks_per_wave = 64 / (wave_dim.x * wave_dim.y * wave_dim.z);
+      /* If wave_dim is less than the wave size, make it larger. */
+      unsigned num_blocks_per_wave = wave_size / (wave_dim.x * wave_dim.y * wave_dim.z);
 
       /* Try to enlarge it in the dimensions where we have enough pixels to process to minimize
        * no-op invocations.
@@ -2032,7 +2038,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
       }
    }
 
-   assert(wave_dim.x * wave_dim.y * wave_dim.z == 64);
+   assert(wave_dim.x * wave_dim.y * wave_dim.z == wave_size);
 
    /* Discard empty waves due to the start_x/y/z shift. */
    width -= start_x - start_x % wave_dim.x;
@@ -2044,7 +2050,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    start_z %= wave_dim.z;
 
    /* Finally, determine the workgroup size. (as described at the beginning of the file) */
-   unsigned num_waves_per_wg = get_workgroup_size(options) / 64;
+   unsigned num_waves_per_wg = get_workgroup_size(options, wave_size) / wave_size;
    uvec3 wg_dim = wave_dim;
 
    while (num_waves_per_wg > 1) {
@@ -2091,8 +2097,9 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    ac_cs_blit_key key;
    key.key = 0;
 
+   key.wave32 = wave_size == 32;
    key.is_clear = d.is_clear;
-   key.log_num_waves = util_logbase2(get_workgroup_size(options) / 64);
+   key.log_num_waves = util_logbase2(get_workgroup_size(options, wave_size) / wave_size);
    key.invoc_dim = MIN2(wg_dim.z, depth) > 1 ? 3 : (MIN2(wg_dim.y, height) > 1 ? 2 : 1);
    key.wg_dim = num_wg_dim;
    key.has_start_xyz = start_x || start_y || start_z;
