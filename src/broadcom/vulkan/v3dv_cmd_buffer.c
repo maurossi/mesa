@@ -2340,8 +2340,7 @@ update_gfx_uniform_state(struct v3dv_cmd_buffer *cmd_buffer)
       (dirty & (V3DV_CMD_DIRTY_PIPELINE |
                 V3DV_CMD_DIRTY_PUSH_CONSTANTS |
                 V3DV_CMD_DIRTY_DESCRIPTOR_SETS |
-                V3DV_CMD_DIRTY_VIEW_INDEX |
-                V3DV_CMD_DIRTY_DRAW_ID)) ||
+                V3DV_CMD_DIRTY_VIEW_INDEX)) ||
       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_VP_VIEWPORTS) ||
       (pipeline->blend.use_software &&
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_CB_BLEND_CONSTANTS));
@@ -2354,7 +2353,6 @@ update_gfx_uniform_state(struct v3dv_cmd_buffer *cmd_buffer)
    const bool has_new_push_constants = dirty & V3DV_CMD_DIRTY_PUSH_CONSTANTS;
    const bool has_new_descriptors = dirty & V3DV_CMD_DIRTY_DESCRIPTOR_SETS;
    const bool has_new_view_index = dirty & V3DV_CMD_DIRTY_VIEW_INDEX;
-   const bool has_new_draw_id = dirty & V3DV_CMD_DIRTY_DRAW_ID;
    const bool has_new_blend_constants = (pipeline->blend.use_software &&
       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_CB_BLEND_CONSTANTS));
 
@@ -2425,7 +2423,6 @@ update_gfx_uniform_state(struct v3dv_cmd_buffer *cmd_buffer)
 
    const bool needs_vs_update = has_new_viewport ||
                                 has_new_view_index ||
-                                has_new_draw_id ||
                                 has_new_pipeline ||
                                 has_new_push_constants_vs ||
                                 has_new_descriptors_vs;
@@ -2445,7 +2442,6 @@ update_gfx_uniform_state(struct v3dv_cmd_buffer *cmd_buffer)
    }
 
    cmd_buffer->state.dirty &= ~V3DV_CMD_DIRTY_VIEW_INDEX;
-   cmd_buffer->state.dirty &= ~V3DV_CMD_DIRTY_DRAW_ID;
 
    return true;
 }
@@ -3089,6 +3085,59 @@ v3dv_CmdDraw(VkCommandBuffer commandBuffer,
    cmd_buffer_draw(cmd_buffer, &info);
 }
 
+static void
+cmd_buffer_draw_multi(struct v3dv_cmd_buffer *cmd_buffer,
+                      bool indexed,
+                      uint32_t draw_count,
+                      const void *draws,
+                      uint32_t stride,
+                      uint32_t instance_count,
+                      uint32_t first_instance,
+                      const int32_t *vertex_offset,
+                      uint32_t vertex_count)
+{
+   const struct v3d_device_info *devinfo = &cmd_buffer->device->devinfo;
+   struct v3dv_render_pass *pass = cmd_buffer->state.pass;
+   uint32_t view_mask = pass->multiview_enabled ?
+      pass->subpasses[cmd_buffer->state.subpass_idx].view_mask : 1;
+
+   while (view_mask) {
+      const uint32_t view = u_bit_scan(&view_mask);
+      cmd_buffer_set_view_index(cmd_buffer, pass->multiview_enabled ? view : 0);
+
+      v3dv_cmd_buffer_emit_pre_draw(cmd_buffer, indexed, false, vertex_count);
+
+      /* Update the draw count to properly size the tile state. */
+      cmd_buffer->state.job->draw_count += draw_count - 1;
+
+      const uint8_t *src = draws;
+      for (uint32_t i = 0; i < draw_count; i++, src += stride) {
+         /* V3D 4.2 needs a CLE command between draws to flush a binner FIFO,
+          * see v3dv_cmd_buffer_emit_pre_draw().
+          */
+         if (i > 0 && devinfo->ver == 42)
+            v3d_X(devinfo, cmd_buffer_emit_default_point_size)(cmd_buffer);
+
+         if (indexed) {
+            const VkMultiDrawIndexedInfoEXT *draw = (const void *)src;
+            v3d_X(devinfo, cmd_buffer_emit_draw_indexed)
+               (cmd_buffer, draw->indexCount, instance_count, draw->firstIndex,
+                vertex_offset ? *vertex_offset : draw->vertexOffset, first_instance);
+         } else {
+            const VkMultiDrawInfoEXT *draw = (const void *)src;
+            struct v3dv_draw_info info = {
+               .vertex_count = draw->vertexCount,
+               .instance_count = instance_count,
+               .first_vertex = draw->firstVertex,
+               .first_instance = first_instance,
+            };
+            v3d_X(devinfo, cmd_buffer_emit_draw)(cmd_buffer, &info);
+         }
+         v3dv_return_if_oom(cmd_buffer, NULL);
+      }
+   }
+}
+
 VKAPI_ATTR void VKAPI_CALL
 v3dv_CmdDrawMultiEXT(VkCommandBuffer commandBuffer,
                      uint32_t drawCount,
@@ -3103,19 +3152,18 @@ v3dv_CmdDrawMultiEXT(VkCommandBuffer commandBuffer,
 
    V3DV_FROM_HANDLE(v3dv_cmd_buffer, cmd_buffer, commandBuffer);
 
-   uint32_t i = 0;
-   vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride) {
-      cmd_buffer->state.draw_id = i;
-      cmd_buffer->state.dirty |= V3DV_CMD_DIRTY_DRAW_ID;
+   uint32_t vertex_count = 0;
+   const struct v3dv_job *job = cmd_buffer->state.job;
 
-      struct v3dv_draw_info info = {};
-      info.vertex_count = draw->vertexCount;
-      info.instance_count = instanceCount;
-      info.first_instance = firstInstance;
-      info.first_vertex = draw->firstVertex;
-
-      cmd_buffer_draw(cmd_buffer, &info);
+   /* The vertex count only feeds the double-buffer score. */
+   if (job && job->can_use_double_buffer) {
+      uint32_t i = 0;
+      vk_foreach_multi_draw(draw, i, pVertexInfo, drawCount, stride)
+         vertex_count += draw->vertexCount * instanceCount;
    }
+
+   cmd_buffer_draw_multi(cmd_buffer, false, drawCount, pVertexInfo, stride,
+                         instanceCount, firstInstance, NULL, vertex_count);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -3167,32 +3215,19 @@ v3dv_CmdDrawMultiIndexedEXT(VkCommandBuffer commandBuffer,
 
    V3DV_FROM_HANDLE(v3dv_cmd_buffer, cmd_buffer, commandBuffer);
 
-   uint32_t i = 0;
-   vk_foreach_multi_draw_indexed(draw, i, pIndexInfo, drawCount, stride) {
-      uint32_t vertex_count = draw->indexCount * instanceCount;
-      int32_t vertexOffset = pVertexOffset ? *pVertexOffset : draw->vertexOffset;
+   uint32_t vertex_count = 0;
+   const struct v3dv_job *job = cmd_buffer->state.job;
 
-      cmd_buffer->state.draw_id = i;
-      cmd_buffer->state.dirty |= V3DV_CMD_DIRTY_DRAW_ID;
-
-      struct v3dv_render_pass *pass = cmd_buffer->state.pass;
-      if (likely(!pass->multiview_enabled)) {
-         cmd_buffer_set_view_index(cmd_buffer, 0);
-         v3dv_cmd_buffer_emit_pre_draw(cmd_buffer, true, false, vertex_count);
-         v3d_X((&cmd_buffer->device->devinfo), cmd_buffer_emit_draw_indexed)
-            (cmd_buffer, draw->indexCount, instanceCount,
-             draw->firstIndex, vertexOffset, firstInstance);
-         continue;
-      }
-      uint32_t view_mask = pass->subpasses[cmd_buffer->state.subpass_idx].view_mask;
-      while (view_mask) {
-         cmd_buffer_set_view_index(cmd_buffer, u_bit_scan(&view_mask));
-         v3dv_cmd_buffer_emit_pre_draw(cmd_buffer, true, false, vertex_count);
-         v3d_X((&cmd_buffer->device->devinfo), cmd_buffer_emit_draw_indexed)
-            (cmd_buffer, draw->indexCount, instanceCount,
-             draw->firstIndex, vertexOffset, firstInstance);
-      }
+   /* The vertex count only feeds the double-buffer score. */
+   if (job && job->can_use_double_buffer) {
+      uint32_t i = 0;
+      vk_foreach_multi_draw_indexed(draw, i, pIndexInfo, drawCount, stride)
+         vertex_count += draw->indexCount * instanceCount;
    }
+
+   cmd_buffer_draw_multi(cmd_buffer, true, drawCount, pIndexInfo, stride,
+                         instanceCount, firstInstance, pVertexOffset,
+                         vertex_count);
 }
 
 VKAPI_ATTR void VKAPI_CALL

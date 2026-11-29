@@ -286,7 +286,6 @@ enum v3dv_cmd_dirty_bits {
    V3DV_CMD_DIRTY_PUSH_CONSTANTS_UBO        = 1 << 7,
    V3DV_CMD_DIRTY_OCCLUSION_QUERY           = 1 << 8,
    V3DV_CMD_DIRTY_VIEW_INDEX                = 1 << 9,
-   V3DV_CMD_DIRTY_DRAW_ID                   = 1 << 10,
    V3DV_CMD_DIRTY_ALL                       = (1 << 10) - 1,
 };
 

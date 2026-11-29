@@ -490,9 +490,6 @@ struct v3dv_cmd_buffer_state {
    /* Current view index for multiview rendering */
    uint32_t view_index;
 
-   /* Current draw ID for multidraw */
-   uint32_t draw_id;
-
    /* Used to flag OOM conditions during command buffer recording */
    bool oom;
 

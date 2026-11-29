@@ -672,7 +672,10 @@ v3dv_write_uniforms_wg_offsets(struct v3dv_cmd_buffer *cmd_buffer,
          break;
 
       case QUNIFORM_DRAW_ID:
-         cl_aligned_u32(&uniforms, job->cmd_buffer->state.draw_id);
+         /* Shaders can't read Draw ID without shaderDrawParameters, which
+          * we don't expose, so it is always 0.
+          */
+         cl_aligned_u32(&uniforms, 0);
          break;
 
       case QUNIFORM_LINE_WIDTH:
