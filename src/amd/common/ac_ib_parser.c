@@ -35,7 +35,7 @@ int main(int argc, char **argv)
    for (unsigned i = 2; i < argc; i++) {
       const char *filename = argv[i];
 
-      FILE *f = fopen(filename, "r");
+      FILE *f = fopen(filename, "rb");
       if (!f) {
          fprintf(stderr, "Can't open IB: %s\n", filename);
          continue;
