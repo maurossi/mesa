@@ -2237,6 +2237,110 @@ link_shaders(nir_shader *producer, nir_shader *consumer)
    }
 }
 
+/* Gathers the local variables that a buffer index is loaded from. */
+static void
+gather_buffer_pointer_vars(nir_scalar s, struct hash_table_u64 *visited,
+                           struct set *vars)
+{
+   s = nir_scalar_resolved(s.def, s.comp);
+
+   uint64_t key = buffer_index_scalar_key(s);
+   if (_mesa_hash_table_u64_search(visited, key))
+      return;
+   _mesa_hash_table_u64_insert(visited, key, (void *)1);
+
+   nir_instr *instr = nir_def_instr(s.def);
+   switch (instr->type) {
+   case nir_instr_type_alu:
+      if (nir_scalar_alu_op(s) != nir_op_bcsel)
+         return;
+      gather_buffer_pointer_vars(nir_scalar_chase_alu_src(s, 1), visited,
+                                 vars);
+      gather_buffer_pointer_vars(nir_scalar_chase_alu_src(s, 2), visited,
+                                 vars);
+      return;
+
+   case nir_instr_type_phi:
+      nir_foreach_phi_src(src, nir_instr_as_phi(instr)) {
+         gather_buffer_pointer_vars(nir_get_scalar(src->src.ssa, s.comp),
+                                    visited, vars);
+      }
+      return;
+
+   case nir_instr_type_intrinsic: {
+      nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
+      if (intr->intrinsic != nir_intrinsic_load_deref)
+         return;
+
+      nir_deref_instr *deref = nir_src_as_deref(intr->src[0]);
+      nir_variable *var = nir_deref_instr_get_variable(deref);
+      /* A load with a constant index is not lowered to SSA either if the
+       * array has an indirect access somewhere else.
+       */
+      if (var && var->data.mode == nir_var_function_temp)
+         _mesa_set_add(vars, var);
+      return;
+   }
+
+   default:
+      return;
+   }
+}
+
+static bool
+gather_buffer_pointer_vars_instr(nir_builder *b, nir_intrinsic_instr *intr,
+                                 void *data)
+{
+   int src_idx = buffer_access_index_src(intr);
+   if (src_idx < 0)
+      return false;
+
+   struct hash_table_u64 *visited = _mesa_hash_table_u64_create(NULL);
+   gather_buffer_pointer_vars(nir_get_scalar(intr->src[src_idx].ssa, 0),
+                              visited, data);
+   _mesa_hash_table_u64_destroy(visited);
+   return false;
+}
+
+/* With variable pointers a shader can keep pointers to buffers in a local
+ * array and load one of them with an index that is not constant. The buffer
+ * index of the accesses through it is then a value loaded from the array,
+ * and lower_buffer_index_to_address() needs it to be selects and phis of the
+ * indices that were stored. Lower the indirect accesses to those arrays so
+ * they become SSA values, as preprocess_nir() only does it for the arrays of
+ * up to two elements.
+ *
+ * FIXME: check if we should instead remove the 2-element limit on
+ * preprocess_nir() and drop this code if the perf impact isn't too
+ * important.
+ */
+static bool
+lower_buffer_pointer_arrays(nir_shader *shader)
+{
+   bool progress = false;
+
+   /* A pointer that is loaded can have been stored in another array */
+   while (true) {
+      struct set *vars = _mesa_pointer_set_create(NULL);
+      nir_shader_intrinsics_pass(shader, gather_buffer_pointer_vars_instr,
+                                 nir_metadata_all, vars);
+
+      bool lowered = false;
+      if (vars->entries > 0) {
+         NIR_PASS(lowered, shader,
+                  nir_lower_indirect_var_derefs_to_if_else_trees, vars);
+      }
+      _mesa_set_destroy(vars, NULL);
+      if (!lowered)
+         break;
+
+      NIR_PASS(_, shader, nir_lower_vars_to_ssa);
+      progress = true;
+   }
+
+   return progress;
+}
+
 /* vulkan_resource_reindex adds to the array index of a resource index.
  * spirv_to_nir emits it when the array of blocks that is indexed is not a
  * variable, like a pointer to the array that a function takes as a
@@ -2304,6 +2408,8 @@ pipeline_lower_nir(struct v3dv_pipeline *pipeline,
 
    assert(pipeline->shared_data &&
           pipeline->shared_data->maps[p_stage->stage]);
+
+   NIR_PASS(_, p_stage->nir, lower_buffer_pointer_arrays);
 
    /* The resource indices that this leaves without uses must be gone before
     * the pipeline layout adds their blocks to the descriptor maps.
