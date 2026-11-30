@@ -16896,6 +16896,7 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
                                    unsigned dst_queue_mask, const VkImageSubresourceRange *range)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
    bool needs_dcc_decompress = false, needs_dcc_retile = false;
    bool needs_fce = false, needs_fmask_decompress = false, needs_fmask_color_expand = false;
 
@@ -16920,7 +16921,7 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
    if (radv_layout_can_fast_clear(device, image, range->baseMipLevel, src_layout, src_queue_mask) &&
        !radv_layout_can_fast_clear(device, image, range->baseMipLevel, dst_layout, dst_queue_mask)) {
       /* FCE is only required for color images that don't support comp-to-single fast clears. */
-      if (!image->support_comp_to_single)
+      if (pdev->info.gfx_level <= GFX10_3 && !image->support_comp_to_single)
          needs_fce = true;
 
       /* FMASK_DECOMPRESS is only required for color images that don't support TC-compatible CMASK. */
