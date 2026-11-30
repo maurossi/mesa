@@ -698,6 +698,25 @@ buffer_map_index(nir_shader *s, nir_intrinsic_instr *instr, unsigned elem,
                              0);
 }
 
+/* The constants that are buffer map indices are flagged, so
+ * lower_buffer_index_to_address() can tell them from any other constant.
+ */
+#define BUFFER_MAP_INDEX_PASS_FLAG 1
+
+/* Returns a flagged constant with a buffer map index in its first component.
+ * The others are zero.
+ */
+static nir_def *
+buffer_map_index_imm(nir_builder *b, unsigned num_components, unsigned index)
+{
+   nir_load_const_instr *load =
+      nir_load_const_instr_create(b->shader, num_components, 32);
+   load->value[0].u32 = index;
+   load->instr.pass_flags = BUFFER_MAP_INDEX_PASS_FLAG;
+   nir_builder_instr_insert(b, &load->instr);
+   return &load->def;
+}
+
 struct dyn_res_index_leaf_data {
    nir_intrinsic_instr *instr;
    struct lower_pipeline_layout_state *state;
@@ -707,14 +726,17 @@ static nir_def *
 emit_dyn_res_index_leaf(nir_builder *b, unsigned elem, void *_data)
 {
    struct dyn_res_index_leaf_data *data = _data;
-   return nir_imm_int(b, buffer_map_index(b->shader, data->instr, elem,
-                                          data->state));
+   return buffer_map_index_imm(b, 1,
+                               buffer_map_index(b->shader, data->instr, elem,
+                                                data->state));
 }
 
 /* Lowers a resource index with a non-constant array index: selects the
  * index that each element of the binding has with a constant index. The
  * result identifies the block, which is all that a use like a pointer
- * comparison needs. If nothing uses it, DCE removes the select.
+ * comparison needs, and lower_buffer_index_to_address() gets the address of
+ * the buffer from it for the accesses. If nothing uses it, DCE removes the
+ * select.
  */
 static void
 lower_dyn_res_index(nir_builder *b, nir_intrinsic_instr *instr,
@@ -772,7 +794,7 @@ lower_vulkan_resource_index(nir_builder *b,
     * vulkan_load_descriptor return a vec2 providing an index and
     * offset. Our backend compiler only cares about the index part.
     */
-   nir_def_replace(&instr->def, nir_imm_ivec2(b, index, 0));
+   nir_def_replace(&instr->def, buffer_map_index_imm(b, 2, index));
 }
 
 static uint8_t
@@ -1070,6 +1092,249 @@ lower_pipeline_layout_cb(nir_builder *b,
    return progress;
 }
 
+/* Returns the number of the buffer index source of a buffer access, or -1
+ * for any other intrinsic.
+ */
+static int
+buffer_access_index_src(nir_intrinsic_instr *intr)
+{
+   /* Only the compiler creates it (robust buffer access and null
+    * descriptors), after this pass.
+    */
+   assert(intr->intrinsic != nir_intrinsic_get_ubo_size);
+
+   switch (intr->intrinsic) {
+   case nir_intrinsic_load_ubo:
+   case nir_intrinsic_load_ssbo:
+   case nir_intrinsic_store_ssbo:
+   case nir_intrinsic_ssbo_atomic:
+   case nir_intrinsic_ssbo_atomic_swap:
+   case nir_intrinsic_get_ssbo_size:
+      return nir_get_io_index_src_number(intr);
+   default:
+      return -1;
+   }
+}
+
+/* Once the pipeline layout is applied, the buffer index of an access is the
+ * map index of its block: a constant or, with a dynamically indexed array
+ * or with variable pointers, selects and phis of constants.
+ *
+ * The buffer of each access must be known at compile time, and the compiler
+ * takes a buffer index that is not constant for the address of the buffer
+ * (see v3d_nir_set_buffer_address()). So we build the same selects and phis
+ * with the address of each buffer in place of its index and keep a single
+ * access. A size query gets them with the size of each buffer.
+ *
+ * Only the constants that the layout flagged are map indices. Any other
+ * constant that can be selected is a null pointer, and an undef is a pointer
+ * that was never written, like an element of a local array of pointers (see
+ * lower_buffer_pointer_arrays()). The shader can't access either of them.
+ */
+struct buffer_index_tree {
+   nir_intrinsic_instr *access;
+   /* One of the buffers that can be selected, and whether there are others */
+   int64_t index;
+   bool multiple;
+   struct hash_table_u64 *visited;
+   struct hash_table_u64 *values;
+};
+
+static uint64_t
+buffer_index_scalar_key(nir_scalar s)
+{
+   return ((uint64_t)(uintptr_t)s.def << 4) | s.comp;
+}
+
+static bool
+scalar_is_buffer_map_index(nir_scalar s)
+{
+   nir_instr *instr = nir_def_instr(s.def);
+   return instr->type == nir_instr_type_load_const &&
+          instr->pass_flags == BUFFER_MAP_INDEX_PASS_FLAG;
+}
+
+/* Returns whether a buffer index only has selects and phis between the
+ * access and the constants, and gathers the buffers that it can select.
+ */
+static bool
+buffer_index_tree_is_valid(struct buffer_index_tree *tree, nir_scalar s)
+{
+   s = nir_scalar_resolved(s.def, s.comp);
+
+   uint64_t key = buffer_index_scalar_key(s);
+   if (_mesa_hash_table_u64_search(tree->visited, key))
+      return true;
+   _mesa_hash_table_u64_insert(tree->visited, key, (void *)1);
+
+   nir_instr *instr = nir_def_instr(s.def);
+   switch (instr->type) {
+   case nir_instr_type_alu:
+      return nir_scalar_alu_op(s) == nir_op_bcsel &&
+             buffer_index_tree_is_valid(tree, nir_scalar_chase_alu_src(s, 1)) &&
+             buffer_index_tree_is_valid(tree, nir_scalar_chase_alu_src(s, 2));
+
+   case nir_instr_type_phi:
+      nir_foreach_phi_src(src, nir_instr_as_phi(instr)) {
+         if (!buffer_index_tree_is_valid(tree,
+                                         nir_get_scalar(src->src.ssa, s.comp)))
+            return false;
+      }
+      return true;
+
+   case nir_instr_type_load_const:
+      /* A constant that the layout didn't flag is a null pointer, which the
+       * shader can't access.
+       */
+      if (scalar_is_buffer_map_index(s)) {
+         const uint32_t index = nir_scalar_as_uint(s);
+         if (tree->index >= 0 && tree->index != index)
+            tree->multiple = true;
+         tree->index = index;
+      }
+      return true;
+
+   case nir_instr_type_undef:
+      /* A pointer that was never written */
+      return true;
+
+   default:
+      return false;
+   }
+}
+
+/* Builds the selects and phis of a buffer index accepted by
+ * buffer_index_tree_is_valid() with the address or the size of each buffer.
+ */
+static nir_def *
+build_buffer_index_tree(nir_builder *b, struct buffer_index_tree *tree,
+                        nir_scalar s)
+{
+   s = nir_scalar_resolved(s.def, s.comp);
+
+   uint64_t key = buffer_index_scalar_key(s);
+   nir_def *value = _mesa_hash_table_u64_search(tree->values, key);
+   if (value)
+      return value;
+
+   nir_instr *instr = nir_def_instr(s.def);
+   switch (instr->type) {
+   case nir_instr_type_alu: {
+      assert(nir_scalar_alu_op(s) == nir_op_bcsel);
+      nir_def *t = build_buffer_index_tree(b, tree,
+                                           nir_scalar_chase_alu_src(s, 1));
+      nir_def *f = build_buffer_index_tree(b, tree,
+                                           nir_scalar_chase_alu_src(s, 2));
+      b->cursor = nir_after_instr(instr);
+      nir_def *cond = nir_mov_scalar(b, nir_scalar_chase_alu_src(s, 0));
+      value = nir_bcsel(b, cond, t, f);
+      break;
+   }
+
+   case nir_instr_type_phi: {
+      nir_phi_instr *phi = nir_instr_as_phi(instr);
+      nir_phi_instr *value_phi = nir_phi_instr_create(b->shader);
+      nir_def_init(&value_phi->instr, &value_phi->def, 1, 32);
+      /* Cache the phi before visiting its sources, a loop leads back to it */
+      _mesa_hash_table_u64_insert(tree->values, key, &value_phi->def);
+      nir_foreach_phi_src(src, phi) {
+         nir_def *v = build_buffer_index_tree(
+            b, tree, nir_get_scalar(src->src.ssa, s.comp));
+         nir_phi_instr_add_src(value_phi, src->pred, v);
+      }
+      nir_instr_insert(nir_before_block(instr->block), &value_phi->instr);
+      return &value_phi->def;
+   }
+
+   case nir_instr_type_load_const:
+   case nir_instr_type_undef: {
+      /* A null or undefined pointer is never accessed, so any of the
+       * buffers will do for it. There is one: the tree is only built when
+       * the index can select more than one buffer.
+       */
+      assert(tree->index >= 0);
+      const unsigned index = scalar_is_buffer_map_index(s) ?
+         nir_scalar_as_uint(s) : tree->index;
+
+      /* Next to the index, which dominates the sources that use it */
+      b->cursor = nir_after_instr(instr);
+      if (tree->access->intrinsic == nir_intrinsic_get_ssbo_size) {
+         nir_intrinsic_instr *size = nir_instr_as_intrinsic(
+            nir_instr_clone(b->shader, &tree->access->instr));
+         size->src[0] = nir_src_for_ssa(nir_imm_int(b, index));
+         nir_builder_instr_insert(b, &size->instr);
+         value = &size->def;
+      } else {
+         value = v3d_nir_load_buffer_address(
+            b, tree->access->intrinsic == nir_intrinsic_load_ubo,
+            nir_imm_int(b, index));
+      }
+      break;
+   }
+
+   default:
+      UNREACHABLE("rejected by buffer_index_tree_is_valid");
+   }
+
+   _mesa_hash_table_u64_insert(tree->values, key, value);
+   return value;
+}
+
+static bool
+lower_buffer_index_to_address(nir_builder *b, nir_intrinsic_instr *intr,
+                              void *data)
+{
+   bool *unsupported = data;
+
+   int src_idx = buffer_access_index_src(intr);
+   if (src_idx < 0)
+      return false;
+
+   nir_scalar index = nir_scalar_resolved(intr->src[src_idx].ssa, 0);
+   if (nir_scalar_is_const(index))
+      return false;
+
+   struct buffer_index_tree tree = {
+      .access = intr,
+      .index = -1,
+      .visited = _mesa_hash_table_u64_create(NULL),
+   };
+   bool valid = buffer_index_tree_is_valid(&tree, index);
+   _mesa_hash_table_u64_destroy(tree.visited);
+
+   /* The compiler would take an index that we don't understand for the
+    * address of the buffer. No valid shader is known to get here, so assert,
+    * but fail the pipeline in a release build rather than read from a wrong
+    * address.
+    */
+   assert(valid);
+   if (!valid) {
+      *unsupported = true;
+      return false;
+   }
+
+   /* Every pointer that can be accessed is the same buffer: use its index.
+    * If there is none, they are all null or undefined: use the null index.
+    */
+   if (!tree.multiple) {
+      const uint32_t const_index =
+         tree.index >= 0 ? tree.index : V3DV_BUFFER_NULL_INDEX;
+      b->cursor = nir_before_instr(&intr->instr);
+      nir_src_rewrite(&intr->src[src_idx], nir_imm_int(b, const_index));
+      return true;
+   }
+
+   tree.values = _mesa_hash_table_u64_create(NULL);
+   nir_def *value = build_buffer_index_tree(b, &tree, index);
+   _mesa_hash_table_u64_destroy(tree.values);
+
+   if (intr->intrinsic == nir_intrinsic_get_ssbo_size)
+      nir_def_replace(&intr->def, value);
+   else
+      v3d_nir_set_buffer_address(intr, &intr->src[src_idx], value);
+   return true;
+}
+
 static bool
 lower_pipeline_layout_info(nir_shader *shader,
                            struct v3dv_pipeline *pipeline,
@@ -1085,12 +1350,29 @@ lower_pipeline_layout_info(nir_shader *shader,
       .needs_default_sampler_state = false,
    };
 
+   /* lower_pipeline_layout_cb() flags the buffer map indices and
+    * lower_buffer_index_to_address() uses the flags, so nothing else can run
+    * between them.
+    */
+   nir_shader_clear_pass_flags(shader);
+
    progress = nir_shader_instructions_pass(shader, lower_pipeline_layout_cb,
                                            nir_metadata_control_flow,
                                            &state);
 
+   bool unsupported_index = false;
+   progress |= nir_shader_intrinsics_pass(shader,
+                                          lower_buffer_index_to_address,
+                                          nir_metadata_control_flow,
+                                          &unsupported_index);
+   if (unsupported_index) {
+      mesa_loge("v3dv: unsupported buffer index in %s shader",
+                broadcom_shader_stage_name(
+                   mesa_shader_stage_to_broadcom(shader->info.stage)));
+   }
+
    *needs_default_sampler_state = state.needs_default_sampler_state;
-   *unsupported = state.unsupported;
+   *unsupported = state.unsupported || unsupported_index;
 
    return progress;
 }
