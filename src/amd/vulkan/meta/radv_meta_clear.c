@@ -2119,9 +2119,9 @@ radv_cmd_buffer_clear_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRend
 }
 
 static void
-radv_clear_image_layer(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, VkImageLayout image_layout,
-                       const VkImageSubresourceRange *range, VkFormat format, int level, unsigned layer_count,
-                       const VkClearValue *clear_val)
+radv_clear_image_layers(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, VkImageLayout image_layout,
+                        const VkImageSubresourceRange *range, VkFormat format, int level, unsigned layer_count,
+                        const VkClearValue *clear_val)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_image_view iview;
@@ -2149,12 +2149,6 @@ radv_clear_image_layer(struct radv_cmd_buffer *cmd_buffer, struct radv_image *im
                                                 .layerCount = layer_count},
                         },
                         NULL);
-
-   VkClearAttachment clear_att = {
-      .aspectMask = range->aspectMask,
-      .colorAttachment = 0,
-      .clearValue = *clear_val,
-   };
 
    VkClearRect clear_rect = {
       .rect =
@@ -2196,7 +2190,17 @@ radv_clear_image_layer(struct radv_cmd_buffer *cmd_buffer, struct radv_image *im
 
    radv_CmdBeginRendering(radv_cmd_buffer_to_handle(cmd_buffer), &rendering_info);
 
-   emit_clear(cmd_buffer, &clear_att, &clear_rect, 0, NULL, ATT_ZS);
+   if (range->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT) {
+      const VkClearAttachment clear_att = {
+         .aspectMask = range->aspectMask,
+         .colorAttachment = 0,
+         .clearValue = *clear_val,
+      };
+
+      emit_render_color_clear(cmd_buffer, &clear_att, &clear_rect, 0);
+   } else {
+      emit_render_ds_clear(cmd_buffer, clear_val->depthStencil, range->aspectMask, &clear_rect, 0);
+   }
 
    const VkRenderingEndInfoKHR end_info = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_END_INFO_KHR,
@@ -2507,8 +2511,8 @@ radv_cmd_clear_image(VkCommandBuffer commandBuffer, VkImage image_h, VkImageLayo
                                             ? u_minify(image->vk.extent.depth, range->baseMipLevel + l)
                                             : vk_image_subresource_layer_count(&image->vk, range);
 
-            radv_clear_image_layer(cmd_buffer, image, image_layout, range, format, l, layer_count,
-                                   &internal_clear_value);
+            radv_clear_image_layers(cmd_buffer, image, image_layout, range, format, l, layer_count,
+                                    &internal_clear_value);
          }
       }
    }
