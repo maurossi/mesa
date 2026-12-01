@@ -83,11 +83,13 @@ struct amdgpu_buffer_list {
    struct amdgpu_cs_buffer     *buffers;
 };
 
+struct amdgpu_cs;
+
 struct amdgpu_cs_context {
    struct drm_amdgpu_cs_chunk_ib chunk_ib[IB_NUM];
    uint32_t                    *ib_main_addr; /* the beginning of IB before chaining */
 
-   struct amdgpu_winsys *aws;
+   struct amdgpu_cs *acs;
 
    /* Buffers. */
    struct amdgpu_buffer_list   buffer_lists[NUM_BO_LIST_TYPES];
@@ -183,12 +185,6 @@ static inline struct amdgpu_cs_context *
 amdgpu_csc_get_current(struct amdgpu_cs *acs)
 {
    return &acs->csc[acs->current_csc_index];
-}
-
-static inline struct amdgpu_cs_context *
-amdgpu_csc_get_submitted(struct amdgpu_cs *acs)
-{
-   return &acs->csc[!acs->current_csc_index];
 }
 
 static inline void
