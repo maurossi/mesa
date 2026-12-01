@@ -14977,6 +14977,11 @@ radv_bind_graphics_shaders(struct radv_cmd_buffer *cmd_buffer)
 
    const struct radv_shader_object *ps_obj = cmd_buffer->state.shader_objs[MESA_SHADER_FRAGMENT];
    radv_bind_vrs_attachment(cmd_buffer, ps_obj && ps_obj->uses_vrs_attachment);
+
+   /* Set the default depth clip enable mode when the feature isn't enabled. */
+   if (!device->vk.enabled_features.depthClipEnable &&
+       cmd_buffer->state.dynamic.vk.rs.depth_clip_enable != VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP)
+      radv_cmd_set_depth_clip_enable(cmd_buffer, VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP);
 }
 
 /* MUST inline this function to avoid massive perf loss in drawoverhead */
