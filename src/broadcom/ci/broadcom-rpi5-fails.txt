@@ -141,14 +141,6 @@ spec@arb_texture_view@rendering-formats,Crash
 spec@!opengl 3.0@sampler-cube-shadow,Fail
 spec@arb_texture_cube_map_array@arb_texture_cube_map_array-sampler-cube-array-shadow,Fail
 
-# These fail because the shaders use indirect indexing on samplers which we
-# don't support (the GLSL linker fails to link the shaders because of this).
-# If loop unrolling kicks-in for these tests it removes the indirect indexing
-# and the tests pass, but this would just be working around an issue in the
-# tests.
-spec@!opengl 2.0@max-samplers border,Fail
-spec@!opengl 2.0@max-samplers,Fail
-
 # Precision differences between expected and obtained; works if
 # exporting V3D_DEBUG=tmu32.
 spec@oes_texture_view@rendering-formats,Fail

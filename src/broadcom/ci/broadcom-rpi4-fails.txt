@@ -173,14 +173,6 @@ spec@oes_texture_view@rendering-formats@clear GL_RGB10_A2 as GL_RG16F,Fail
 spec@oes_texture_view@rendering-formats@clear GL_RGB10_A2 as GL_RG16I,Fail
 spec@oes_texture_view@rendering-formats@clear GL_RGB10_A2 as GL_RGBA8I,Fail
 
-# These fail because the shaders use indirect indexing on samplers which we
-# don't support (the GLSL linker fails to link the shaders because of this).
-# If loop unrolling kicks-in for these tests it removes the indirect indexing
-# and the tests pass, but this would just be working around an issue in the
-# tests.
-spec@!opengl 2.0@max-samplers,Fail
-spec@!opengl 2.0@max-samplers border,Fail
-
 # Hardware do not support line stipple. In fact, this feature
 # was deprecated/removed in newer OpenGL spec versions. It could be
 # emulated using shaders.
