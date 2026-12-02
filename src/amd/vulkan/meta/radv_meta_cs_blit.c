@@ -153,6 +153,7 @@
 #include "radv_formats.h"
 #include "radv_meta.h"
 #include "radv_sampler.h"
+#include "radv_sdma.h"
 #include "vk_shader_module.h"
 
 #define ZS_ASPECT_BITS (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
@@ -1192,7 +1193,11 @@ transition_images_before(struct radv_cmd_buffer *cmd_buffer, const struct radv_m
          src_range.layerCount = -region->src_extent.z;
       }
 
-      radv_decompress_dcc(cmd_buffer, info->src_image, &src_range);
+      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+         radv_transfer_decompress_dcc(cmd_buffer, info->src_image, &src_range);
+      } else {
+         radv_decompress_dcc(cmd_buffer, info->src_image, &src_range);
+      }
 
       flags->disable_src_dcc = true;
    }

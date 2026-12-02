@@ -211,8 +211,13 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
           * uncompressed byte to DCC. And then it's needed to re-initialize DCC to its uncompressed
           * state after the copy.
           */
-         if (is_partial_region)
-            radv_decompress_dcc(cmd_buffer, image, &range);
+         if (is_partial_region) {
+            if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+               radv_transfer_decompress_dcc(cmd_buffer, image, &range);
+            } else {
+               radv_decompress_dcc(cmd_buffer, image, &range);
+            }
+         }
       } else {
          /* Fixup DCC after a copy on compute, but not for partial copies because decompressing the
           * image also means that DCC is re-initialized to its uncompressed state.
@@ -603,14 +608,20 @@ compute_copy_image_to_memory(struct radv_cmd_buffer *cmd_buffer, VkAddressCopyFl
                                      queue_mask)) {
          radv_describe_barrier_start(cmd_buffer, RGP_BARRIER_UNKNOWN_REASON);
 
-         radv_decompress_dcc(cmd_buffer, image,
-                             &(VkImageSubresourceRange){
-                                .aspectMask = region->imageSubresource.aspectMask,
-                                .baseMipLevel = region->imageSubresource.mipLevel,
-                                .levelCount = 1,
-                                .baseArrayLayer = region->imageSubresource.baseArrayLayer,
-                                .layerCount = vk_image_subresource_layer_count(&image->vk, &region->imageSubresource),
-                             });
+         const VkImageSubresourceRange range = {
+            .aspectMask = region->imageSubresource.aspectMask,
+            .baseMipLevel = region->imageSubresource.mipLevel,
+            .levelCount = 1,
+            .baseArrayLayer = region->imageSubresource.baseArrayLayer,
+            .layerCount = vk_image_subresource_layer_count(&image->vk, &region->imageSubresource),
+         };
+
+         if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+            radv_transfer_decompress_dcc(cmd_buffer, image, &range);
+         } else {
+            radv_decompress_dcc(cmd_buffer, image, &range);
+         }
+
          img_info.disable_compression = true;
 
          radv_describe_barrier_end(cmd_buffer);

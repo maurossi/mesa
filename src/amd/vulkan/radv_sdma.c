@@ -1051,6 +1051,25 @@ radv_transfer_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *
    radv_meta_gang_compute_end(cmd_buffer);
 }
 
+void
+radv_transfer_decompress_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                             const VkImageSubresourceRange *range)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   /* Fallback to compute because DCC decompression on SDMA isn't possible. */
+   if (!radv_meta_gang_compute_begin(cmd_buffer))
+      return;
+
+   radv_decompress_dcc(cmd_buffer, image, range);
+
+   /* Wait on SDMA for the ACE decompression to finish before clearing DCC metadata. */
+   radv_meta_gang_compute_end(cmd_buffer);
+
+   radv_sdma_clear_dcc(device, cmd_buffer->cs, image, range, DCC_UNCOMPRESSED);
+   radv_sdma_update_dcc_metadata(device, cmd_buffer->cs, image, range, false);
+}
+
 static void
 radv_transfer_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                             const struct radv_image_transition *t, VkImageLayout src_layout,
@@ -1067,7 +1086,7 @@ radv_transfer_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, 
     * possible on SDMA, they use the ACE gang.
     */
    if (t->color.dcc_decompress)
-      radv_decompress_dcc(cmd_buffer, image, range);
+      radv_transfer_decompress_dcc(cmd_buffer, image, range);
 
    if (t->color.dcc_retile)
       radv_transfer_retile_dcc(cmd_buffer, image);

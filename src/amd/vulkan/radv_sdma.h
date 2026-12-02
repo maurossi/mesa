@@ -93,6 +93,9 @@ void radv_sdma_clear_htile(const struct radv_device *device, struct radv_cmd_str
 void radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                          const VkImageSubresourceRange *range, uint32_t value);
 
+void radv_transfer_decompress_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                  const VkImageSubresourceRange *range);
+
 #ifdef __cplusplus
 }
 #endif
