@@ -1040,6 +1040,18 @@ radv_transfer_handle_depth_image_transition(struct radv_cmd_buffer *cmd_buffer, 
 }
 
 static void
+radv_transfer_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image)
+{
+   /* Fallback to compute because retiling DCC on SDMA isn't possible. */
+   if (!radv_meta_gang_compute_begin(cmd_buffer))
+      return;
+
+   radv_retile_dcc(cmd_buffer, image);
+
+   radv_meta_gang_compute_end(cmd_buffer);
+}
+
+static void
 radv_transfer_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                             const struct radv_image_transition *t, VkImageLayout src_layout,
                                             VkImageLayout dst_layout, unsigned src_queue_mask, unsigned dst_queue_mask,
@@ -1058,7 +1070,7 @@ radv_transfer_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, 
       radv_decompress_dcc(cmd_buffer, image, range);
 
    if (t->color.dcc_retile)
-      radv_retile_dcc(cmd_buffer, image);
+      radv_transfer_retile_dcc(cmd_buffer, image);
 }
 
 static void

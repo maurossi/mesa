@@ -179,14 +179,11 @@ radv_compute_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *i
 void
 radv_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image)
 {
-   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER;
-
-   if (cmd_buffer->qf != RADV_QUEUE_GENERAL && cmd_buffer->qf != RADV_QUEUE_COMPUTE && !use_gang)
+   if (cmd_buffer->qf != RADV_QUEUE_GENERAL && cmd_buffer->qf != RADV_QUEUE_COMPUTE &&
+       cmd_buffer->qf != RADV_QUEUE_TRANSFER)
       return;
 
-   /* Fallback to compute because retiling DCC on SDMA isn't possible. */
-   if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
-      return;
+   assert(cmd_buffer->qf != RADV_QUEUE_TRANSFER || cmd_buffer->gang.compute_active);
 
    cmd_buffer->state.flush_bits |= radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                                                          VK_ACCESS_2_SHADER_READ_BIT, 0, image, NULL);
@@ -196,7 +193,4 @@ radv_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image)
    cmd_buffer->state.flush_bits |=
       AC_BARRIER_SYNC_CS | radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                                                  VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, NULL);
-
-   if (use_gang)
-      radv_meta_gang_compute_end(cmd_buffer);
 }
