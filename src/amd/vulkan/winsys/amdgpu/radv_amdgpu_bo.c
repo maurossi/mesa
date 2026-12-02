@@ -501,13 +501,16 @@ radv_amdgpu_winsys_virtual_bo_create(struct radeon_winsys *_ws, uint64_t size, u
    if (r) {
       fprintf(stderr, "radv/amdgpu: Failed to reserve a PRT VA region (%d).\n", r);
       result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-      goto error_ranges_alloc;
+      goto error_init_mapping;
    }
 
    radv_amdgpu_log_bo(ws, bo, false);
 
    *out_bo = (struct radeon_winsys_bo *)bo;
    return VK_SUCCESS;
+
+error_init_mapping:
+   radv_amdgpu_virtual_bo_clear_mapping(ws, bo);
 
 error_ranges_alloc:
    ac_drm_va_range_free(va_handle);
