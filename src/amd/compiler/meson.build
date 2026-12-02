@@ -90,6 +90,9 @@ libaco_files = files(
 
 cpp_args_aco = cpp.get_supported_arguments(['-fno-exceptions', '-fno-rtti', '-Wimplicit-fallthrough', '-Wshadow'])
 
+# Avoid losing modifier bits when updating overlapping bitfield helpers.
+cpp_args_aco += cpp.get_supported_arguments(['-fno-strict-aliasing'])
+
 _libaco = static_library(
   'aco',
   [libaco_files, aco_opcodes_c, aco_opcodes_h, aco_builder_h],

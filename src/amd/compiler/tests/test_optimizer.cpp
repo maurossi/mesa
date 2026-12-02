@@ -2363,6 +2363,30 @@ cvt_pk_rtz(Definition def, Builder::Op op1, Builder::Op op2)
       return bld.vop2(aco_opcode::v_cvt_pkrtz_f16_f32, def, op1, op2);
 }
 
+BEGIN_TEST(optimize.vinterp_inreg_pkrtz)
+   //>> v1: %a:v[0], v1: %b:v[1], v1: %c:v[2] = p_startpgm
+   if (!setup_cs("v1 v1 v1", GFX11))
+      return;
+
+   //! v2b: %res0 = p_v_fma_mixlo_f16_rtz %a, %b, %c quad_perm:[2,2,2,2] fi
+   //! p_unit_test 0, %res0
+   Temp tmp = bld.vinterp_inreg(aco_opcode::v_interp_p2_f32_inreg, bld.def(v1), inputs[0],
+                              inputs[1], inputs[2]);
+   writeout(0, cvt_pk_rtz(bld.def(v2b), tmp, tmp));
+
+   //! v2b: %lo = p_v_fma_mixlo_f16_rtz %a, %b, %c quad_perm:[2,2,2,2] fi
+   //! v2b: %hi = p_v_fma_mixlo_f16_rtz %b, %c, %a quad_perm:[2,2,2,2] fi
+   //! v1: %res1 = p_create_vector %lo, %hi
+   //! p_unit_test 1, %res1
+   Temp lo = bld.vinterp_inreg(aco_opcode::v_interp_p2_f32_inreg, bld.def(v1), inputs[0],
+                             inputs[1], inputs[2]);
+   Temp hi = bld.vinterp_inreg(aco_opcode::v_interp_p2_f32_inreg, bld.def(v1), inputs[1],
+                             inputs[2], inputs[0]);
+   writeout(1, cvt_pk_rtz(bld.def(v1), lo, hi));
+
+   finish_opt_test();
+END_TEST
+
 BEGIN_TEST(optimizer.pk_mul_pk_cvt)
    for (unsigned i = GFX9; i <= GFX10; i++) {
       //>> v1: %a:v[0],  v1: %b:v[1] = p_startpgm
