@@ -1044,6 +1044,8 @@ radv_amdgpu_winsys_cs_submit_internal(struct radv_amdgpu_ctx *ctx, int queue_idx
    const unsigned ib_array_size = MIN2(RADV_MAX_IBS_PER_SUBMIT, num_ibs);
 
    STACK_ARRAY(struct radv_amdgpu_cs_ib_info, ibs, ib_array_size);
+   if (!ibs)
+      return VK_ERROR_OUT_OF_HOST_MEMORY;
 
    struct drm_amdgpu_bo_list_entry *handles = NULL;
    unsigned num_handles = 0;
@@ -1468,8 +1470,20 @@ radv_amdgpu_winsys_cs_dump(struct ac_cmdbuf *_cs, FILE *file, const int *trace_i
          ac_gather_context_rolls(file, &ib_dw, &cs->ib_buffers[0].cdw, 1, cs->annotations, &ws->info);
       }
    } else {
-      uint32_t **ibs = dump_ctx_rolls ? malloc(cs->num_ib_buffers * sizeof(uint32_t *)) : NULL;
-      uint32_t *ib_dw_sizes = dump_ctx_rolls ? malloc(cs->num_ib_buffers * sizeof(uint32_t)) : NULL;
+      uint32_t *ib_dw_sizes = NULL;
+      uint32_t **ibs = NULL;
+
+      if (dump_ctx_rolls) {
+         ibs = calloc(cs->num_ib_buffers, sizeof(uint32_t *));
+         if (!ibs)
+            return;
+
+         ib_dw_sizes = calloc(cs->num_ib_buffers, sizeof(uint32_t));
+         if (!ib_dw_sizes) {
+            free(ibs);
+            return;
+         }
+      }
 
       for (unsigned i = 0; i < cs->num_ib_buffers; i++) {
          struct radv_amdgpu_ib *ib = &cs->ib_buffers[i];
@@ -1533,12 +1547,20 @@ radv_amdgpu_winsys_cs_annotate(struct ac_cmdbuf *_cs, const char *annotation)
    struct hash_entry *entry = _mesa_hash_table_search(cs->annotations, _cs->buf + _cs->cdw);
    if (entry) {
       char *old_annotation = entry->data;
-      char *new_annotation = calloc(strlen(old_annotation) + strlen(annotation) + 5, 1);
+      char *new_annotation;
+
+      new_annotation = calloc(strlen(old_annotation) + strlen(annotation) + 5, 1);
+      if (!new_annotation)
+         return;
+
       sprintf(new_annotation, "%s -> %s", old_annotation, annotation);
       free(old_annotation);
       _mesa_hash_table_insert(cs->annotations, _cs->buf + _cs->cdw, new_annotation);
    } else {
-      _mesa_hash_table_insert(cs->annotations, _cs->buf + _cs->cdw, strdup(annotation));
+      char *new_annotation = strdup(annotation);
+      if (!new_annotation)
+         return;
+      _mesa_hash_table_insert(cs->annotations, _cs->buf + _cs->cdw, new_annotation);
    }
 }
 
