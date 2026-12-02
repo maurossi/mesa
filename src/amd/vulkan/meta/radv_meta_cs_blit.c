@@ -635,7 +635,7 @@ static void
 create_iview(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, VkFormat format, unsigned level,
              VkImageAspectFlagBits aspect_mask, VkImageLayout layout, VkImageUsageFlags2KHR usage, bool is_src,
              bool disable_compression, bool fmask_as_storage_image, bool nbc_workaround, unsigned base_layer,
-             struct radv_image_view *iview)
+             bool gfx103_mall_non_temporal, struct radv_image_view *iview)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
@@ -707,6 +707,7 @@ create_iview(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, VkFor
          .fmask_as_storage_image = fmask_as_storage_image,
          .gfx6_bc_1d_workaround = !is_src && pdev->info.gfx_level == GFX6 && image->vk.image_type == VK_IMAGE_TYPE_1D &&
                                   vk_format_is_block_compressed(image->vk.format),
+         .gfx103_mall_non_temporal = gfx103_mall_non_temporal,
       });
 }
 
@@ -972,7 +973,7 @@ execute_cs_blit(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_bl
             create_iview(cmd_buffer, info->src_image, src_format, region->src_level, src_aspect,
                          src_aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? info->src_stencil_layout : info->src_layout,
                          is_sampler ? VK_IMAGE_USAGE_2_SAMPLED_BIT_KHR : VK_IMAGE_USAGE_2_STORAGE_BIT_KHR, is_src,
-                         flags->disable_src_dcc, false, src_nbc_workaround, region->src_offset.z, &iviews[i]);
+                         flags->disable_src_dcc, false, src_nbc_workaround, region->src_offset.z, false, &iviews[i]);
 
             if (is_combined_image_sampler) {
                radv_sampler_init(device, &sampler,
@@ -990,7 +991,8 @@ execute_cs_blit(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_bl
             create_iview(cmd_buffer, info->dst_image, dst_format, region->dst_level, dst_aspect,
                          dst_aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? info->dst_stencil_layout : info->dst_layout,
                          VK_IMAGE_USAGE_2_STORAGE_BIT_KHR, is_src, flags->disable_dst_dcc, i == dst_fmask_binding,
-                         dst_nbc_workaround, region->dst_offset.z, &iviews[i]);
+                         dst_nbc_workaround, region->dst_offset.z, dispatches.dispatches[0].shader_key.dst_non_temporal,
+                         &iviews[i]);
          }
 
          print_view_info(device, is_src ? "src" : "dst", info, region, &iviews[i], !is_sampler);
