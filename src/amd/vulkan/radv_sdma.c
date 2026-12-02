@@ -1029,6 +1029,28 @@ radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
    }
 }
 
+void
+radv_transfer_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                       const VkImageSubresourceRange *range)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   /* Fallback to compute because HTILE decompression on SDMA isn't possible. */
+   if (!radv_meta_gang_compute_begin(cmd_buffer))
+      return;
+
+   radv_decompress_depth_stencil(cmd_buffer, image, range, NULL);
+
+   /* Wait on SDMA for the ACE decompression to finish before clearing HTILE metadata. */
+   radv_meta_gang_compute_end(cmd_buffer);
+
+   if (!radv_meta_decompress_needs_htile_clear(device, image, range->aspectMask, false))
+      return;
+
+   radv_transfer_clear_htile(cmd_buffer, image, range, radv_get_htile_initial_value(device, image),
+                             RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
+}
+
 static void
 radv_transfer_handle_depth_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                             const struct radv_image_transition *t, VkImageLayout src_layout,
@@ -1039,9 +1061,8 @@ radv_transfer_handle_depth_image_transition(struct radv_cmd_buffer *cmd_buffer, 
       return;
    }
 
-   /* HTILE decompression isn't possible on SDMA, this uses the ACE gang. */
    if (t->ds.htile_decompress)
-      radv_decompress_depth_stencil(cmd_buffer, image, range, NULL);
+      radv_transfer_decompress_depth_stencil(cmd_buffer, image, range);
 }
 
 static void

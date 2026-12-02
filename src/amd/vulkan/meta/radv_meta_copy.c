@@ -265,7 +265,11 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
       if (before) {
          if (decompress_before) {
             radv_describe_barrier_start(cmd_buffer, RGP_BARRIER_UNKNOWN_REASON);
-            radv_decompress_depth_stencil(cmd_buffer, image, &range, NULL);
+            if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+               radv_transfer_decompress_depth_stencil(cmd_buffer, image, &range);
+            } else {
+               radv_decompress_depth_stencil(cmd_buffer, image, &range, NULL);
+            }
             radv_describe_barrier_end(cmd_buffer);
          }
       } else if (!decompress_before && (has_hiz || has_stencil_compression)) {

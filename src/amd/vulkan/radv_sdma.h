@@ -92,6 +92,9 @@ void radv_transfer_clear_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_i
                                const VkImageSubresourceRange *range, uint32_t value,
                                enum radv_meta_htile_preserve_flags flags);
 
+void radv_transfer_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                                            const VkImageSubresourceRange *range);
+
 void radv_sdma_clear_dcc(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
                          const VkImageSubresourceRange *range, uint32_t value);
 
