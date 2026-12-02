@@ -239,8 +239,13 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
       /* Expand HiZ to [0,1] because image stores to the Z image have no access to HiZ data. This
        * executes in parallel with the caller's dispatch.
        */
-      if (radv_image_has_hiz(image) && (subresource->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) && !before)
-         radv_expand_hiz_range(cmd_buffer, image, &range);
+      if (radv_image_has_hiz(image) && (subresource->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) && !before) {
+         if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+            radv_sdma_clear_hiz(device, cmd_buffer->cs, image, &range, radv_gfx12_get_hiz_initial_value());
+         } else {
+            radv_expand_hiz_range(cmd_buffer, image, &range);
+         }
+      }
    } else {
       if (!radv_htile_enabled(image, subresource->mipLevel))
          return;

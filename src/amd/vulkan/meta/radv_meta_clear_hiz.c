@@ -7,7 +7,6 @@
 #include "nir/radv_meta_nir.h"
 #include "radv_entrypoints.h"
 #include "radv_meta.h"
-#include "radv_sdma.h"
 
 static void
 radv_compute_clear_hiz(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
@@ -39,19 +38,12 @@ uint32_t
 radv_clear_hiz(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, const VkImageSubresourceRange *range,
                uint32_t value)
 {
-   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   uint32_t flush_bits = 0;
+   assert(cmd_buffer->qf == RADV_QUEUE_GENERAL || cmd_buffer->qf == RADV_QUEUE_COMPUTE);
 
-   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radv_sdma_clear_hiz(device, cmd_buffer->cs, image, range, value);
-   } else {
-      radv_compute_clear_hiz(cmd_buffer, image, range, value);
+   radv_compute_clear_hiz(cmd_buffer, image, range, value);
 
-      flush_bits |= AC_BARRIER_SYNC_CS | radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                                                               VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, range);
-   }
-
-   return flush_bits;
+   return AC_BARRIER_SYNC_CS | radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                                                     VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, range);
 }
 
 void
