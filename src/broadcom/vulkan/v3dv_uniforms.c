@@ -286,6 +286,19 @@ write_ubo_ssbo_uniforms(struct v3dv_cmd_buffer *cmd_buffer,
          index = data;
       }
 
+      /* A buffer pointer that is always null has the null index, which has
+       * no descriptor. A valid shader can't execute an access through it
+       * (i.e. it may only exist in conditional code that is never executed),
+       * but we still need to fill the uniform stream with something, so any
+       * address or size will do.
+       */
+      if (index == V3DV_BUFFER_NULL_INDEX) {
+         cl_aligned_u32(uniforms, 0);
+         return;
+      }
+
+      assert(index < map->num_desc);
+
       struct v3dv_descriptor *descriptor =
          v3dv_descriptor_map_get_descriptor(descriptor_state, map,
                                             pipeline->layout,

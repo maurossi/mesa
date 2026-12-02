@@ -215,6 +215,11 @@ v3dv_descriptor_set_layout_unref(struct v3dv_device *device,
  * FIXME: one alternative would be to allocate the map as big as you need for
  * each descriptor type. That would means more individual allocations.
  */
+/* The buffer index of a null pointer (nir_address_format_32bit_index_offset).
+ * It is not an index of the descriptor map.
+ */
+#define V3DV_BUFFER_NULL_INDEX 0xffffffff
+
 #define DESCRIPTOR_MAP_SIZE MAX3(V3D_MAX_TEXTURE_SAMPLERS +                        \
                                  V3DV_NUM_NO_SAMPLER_IDX,                          \
                                  MAX_UNIFORM_BUFFERS + MAX_INLINE_UNIFORM_BUFFERS, \
