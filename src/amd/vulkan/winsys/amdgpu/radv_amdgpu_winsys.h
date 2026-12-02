@@ -49,7 +49,6 @@ struct radv_amdgpu_winsys {
    bool debug_log_bos;
    bool dump_ibs;
    FILE *bo_history_logfile;
-   bool chain_ib;
    bool debug_vm;
    bool gtt_spill;
    bool always_valid_bos;

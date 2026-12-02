@@ -838,15 +838,11 @@ radv_emit_graphics(struct radv_device *device, struct radv_cmd_stream *cs)
 static void
 radv_init_graphics_state(struct radv_cmd_stream *cs, struct radv_device *device)
 {
-   if (device->gfx_init) {
-      struct radeon_winsys *ws = device->ws;
+   struct radeon_winsys *ws = device->ws;
 
-      ws->cs_execute_ib(cs->b, device->gfx_init, 0, device->gfx_init_size_dw & 0xffff, false);
+   ws->cs_execute_ib(cs->b, device->gfx_init, 0, device->gfx_init_size_dw & 0xffff, false);
 
-      radv_cs_add_buffer(device->ws, cs->b, device->gfx_init);
-   } else {
-      radv_emit_graphics(device, cs);
-   }
+   radv_cs_add_buffer(ws, cs->b, device->gfx_init);
 }
 
 static VkResult

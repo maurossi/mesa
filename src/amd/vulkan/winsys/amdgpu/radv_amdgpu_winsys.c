@@ -251,7 +251,6 @@ radv_amdgpu_winsys_create(int fd, const struct radeon_info *info, const struct r
 
    memcpy(&ws->info, info, sizeof(ws->info));
 
-   ws->chain_ib = options->chain_ib;
    ws->debug_all_bos = options->debug_all_bos;
    ws->debug_log_bos = options->debug_log_bos;
    ws->dump_ibs = options->dump_ibs;

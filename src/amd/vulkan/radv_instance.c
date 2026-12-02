@@ -50,7 +50,6 @@ static const struct debug_control_bitset radv_debug_options[] = {
    OPT1("shaderstats", RADV_DEBUG_DUMP_SHADER_STATS),
    OPT1("nohiz", RADV_DEBUG_NO_HIZ),
    OPT1("allbos", RADV_DEBUG_ALL_BOS),
-   OPT1("noibchaining", RADV_DEBUG_NO_IB_CHAINING),
    OPT1("spirv", RADV_DEBUG_DUMP_SPIRV),
    OPT1("syncshaders", RADV_DEBUG_SYNC_SHADERS),
    OPT1("preoptir", RADV_DEBUG_DUMP_PREOPT_IR),
