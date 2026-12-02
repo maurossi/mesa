@@ -845,8 +845,11 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
 
       cs->ib_mapped = radv_buffer_map(&cs->ws->base, cs->ib_buffer);
       if (!cs->ib_mapped) {
+         cs->ws->base.buffer_destroy(&cs->ws->base, cs->ib_buffer);
+
          cs->base.cdw = 0;
          cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+         radv_amdgpu_restore_last_ib(cs);
          return;
       }
 
