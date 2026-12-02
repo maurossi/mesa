@@ -2417,7 +2417,7 @@ vk_dynamic_graphics_state_copy(struct vk_dynamic_graphics_state *dst,
    /* rasterization_order_access is not dynamic state, so propagate it
     * unconditionally when copying (e.g., secondary command buffer execution).
     */
-   dst->rasterization_order_access |= src->rasterization_order_access;
+   dst->rasterization_order_access = src->rasterization_order_access;
 
 #undef IS_SET_IN_SRC
 #undef MARK_DIRTY
