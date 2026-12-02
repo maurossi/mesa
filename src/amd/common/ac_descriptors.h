@@ -395,6 +395,7 @@ struct ac_fmask_state {
    uint32_t num_storage_samples : 4;
    uint32_t tc_compat_cmask : 1;
    uint32_t fmask_as_integer : 1;
+   uint32_t gfx103_mall_non_temporal : 1;
 };
 
 void
@@ -424,6 +425,7 @@ struct ac_texture_state {
       const struct ac_surf_nbc_view *nbc_view;
       uint32_t uav3d : 1;
       uint32_t upgraded_depth : 1;
+      uint32_t gfx103_mall_non_temporal : 1;
    } gfx10;
 
    uint32_t dcc_enabled : 1;
