@@ -1462,8 +1462,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
    if (!htile_mask)
       return 0;
 
-   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER;
-
    /* Invalidate the VMEM cache for read-modify-write HTILE clears because HTILE could be cached in VMEM
     * from previous such clears, causing VMEM loads to return stale values. This happens when HTILE bits
     * of depth and stencil are cleared separately - when clearing stencil bits, stale depth bits predating
@@ -1473,9 +1471,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
       htile_mask != UINT32_MAX || preserve_cleared_tiles_zrange ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image,
       range);
-
-   if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
-      return 0;
 
    /* If we have 2 clear values and multiple levels, then we need to iterate levels because the clear
     * value selection is per level.
@@ -1513,9 +1508,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
          clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
                      zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, 0) : 0, preserve_cleared_tiles_zrange);
    }
-
-   if (use_gang)
-      radv_meta_gang_compute_end(cmd_buffer);
 
    return flush_bits;
 }

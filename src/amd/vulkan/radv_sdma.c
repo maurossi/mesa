@@ -909,11 +909,25 @@ radv_transfer_init_color_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
 }
 
 void
-radv_sdma_clear_htile(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
-                      const VkImageSubresourceRange *range, uint32_t value)
+radv_transfer_clear_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
+                          const VkImageSubresourceRange *range, uint32_t value,
+                          enum radv_meta_htile_preserve_flags flags)
 {
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
    const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+   struct radv_cmd_stream *cs = cmd_buffer->cs;
+
+   if (radv_htile_clear_needs_rmw(cmd_buffer, image, range, flags)) {
+      /* Fallback to compute because RMW HTILE clear on SDMA isn't possible. */
+      if (!radv_meta_gang_compute_begin(cmd_buffer))
+         return;
+
+      cmd_buffer->state.flush_bits |= radv_clear_htile_rmw(cmd_buffer, image, range, value, flags);
+
+      radv_meta_gang_compute_end(cmd_buffer);
+      return;
+   }
 
    radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
 
@@ -999,16 +1013,7 @@ radv_transfer_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, stru
 
       assert(radv_htile_enabled(image, range->baseMipLevel));
 
-      if (!radv_htile_clear_needs_rmw(cmd_buffer, image, range, preserve_flags)) {
-         radv_sdma_clear_htile(device, cs, image, range, radv_get_htile_initial_value(device, image));
-      } else {
-         /* Initializing only one aspect of a depth/stencil image requires a read-modify-write of
-          * HTILE, and initializing only some layers might require the ZRANGE_PRECISION workaround.
-          * Neither is possible on SDMA, so this uses the ACE gang when needed.
-          */
-         radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, range,
-                                              all_layers ? 0 : RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
-      }
+      radv_transfer_clear_htile(cmd_buffer, image, range, radv_get_htile_initial_value(device, image), preserve_flags);
 
       if (all_layers && src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
          radv_sdma_init_ds_clear_metadata(device, cs, image, range);

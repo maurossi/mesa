@@ -498,10 +498,9 @@ radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_im
                                   VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, 0, image, subresourceRange);
       }
 
-      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER &&
-          !radv_htile_clear_needs_rmw(cmd_buffer, image, subresourceRange, RADV_HTILE_DYNAMIC_ZRANGE_PRECISION)) {
-         radv_sdma_clear_htile(device, cmd_buffer->cs, image, subresourceRange,
-                               radv_get_htile_initial_value(device, image));
+      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+         radv_transfer_clear_htile(cmd_buffer, image, subresourceRange, radv_get_htile_initial_value(device, image),
+                                   RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
       } else {
          cmd_buffer->state.flush_bits |= radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, subresourceRange,
                                                                               RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
