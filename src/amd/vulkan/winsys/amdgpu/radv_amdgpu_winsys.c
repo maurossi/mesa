@@ -255,14 +255,16 @@ radv_amdgpu_winsys_create(int fd, const struct radeon_info *info, const struct r
    ws->debug_log_bos = options->debug_log_bos;
    ws->dump_ibs = options->dump_ibs;
 
+   if (ac_drm_cs_create_syncobj2(ws->dev, 0, &ws->vm_timeline_syncobj)) {
+      result = VK_ERROR_OUT_OF_HOST_MEMORY;
+      goto winsys_fail;
+   }
+
    if (options->dump_bo_history) {
       ws->bo_history_logfile = fopen("/tmp/radv_bo_history.log", "w+");
       if (!ws->bo_history_logfile)
          fprintf(stderr, "radv/amdgpu: Failed to create /tmp/radv_bo_history.log.\n");
    }
-
-   if (ac_drm_cs_create_syncobj2(ws->dev, 0, &ws->vm_timeline_syncobj))
-      goto winsys_fail;
 
    simple_mtx_init(&ws->vm_ioctl_lock, mtx_plain);
 
