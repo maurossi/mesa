@@ -180,6 +180,8 @@ radv_amdgpu_winsys_destroy(struct radeon_winsys *rws)
    if (ws->bo_history_logfile)
       fclose(ws->bo_history_logfile);
 
+   list_for_each_entry_safe (struct radv_amdgpu_winsys_bo_log, bo_log, &ws->log_bo_list, list)
+      free(bo_log);
    u_rwlock_destroy(&ws->log_bo_list_lock);
 
    radv_amdgpu_alloc_tracker_release(ws->alloc_tracker);
