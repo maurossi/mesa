@@ -864,7 +864,7 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
    assert(!r);
 
    if (radv_amdgpu_bo_va_op(ws, kms_handle, 0, size, va, 0, 0, AMDGPU_VA_OP_MAP)) {
-      result = VK_ERROR_UNKNOWN;
+      result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
       goto error_va_map;
    }
 
@@ -953,7 +953,7 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
 
    r = ac_drm_bo_query_info(ws->dev, kms_handle, &info);
    if (r) {
-      vk_result = VK_ERROR_UNKNOWN;
+      vk_result = VK_ERROR_INVALID_EXTERNAL_HANDLE;
       goto error_query;
    }
 
