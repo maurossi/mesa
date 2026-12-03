@@ -1058,11 +1058,6 @@ radv_can_fast_clear_depth(struct radv_cmd_buffer *cmd_buffer, const struct radv_
                           VkImageAspectFlags *valid_aspect, unsigned *max_levels)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   const struct radv_physical_device *pdev = radv_device_physical(device);
-
-   if (pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
-       pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE)
-      return FAST_CLEAR_INVALID_OTHER;
 
    if (!iview || !iview->support_fast_clear)
       return FAST_CLEAR_INVALID_OTHER;
@@ -1747,10 +1742,6 @@ radv_can_fast_clear_color(struct radv_cmd_buffer *cmd_buffer, const struct radv_
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
    uint32_t clear_color[2];
-
-   if (pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
-       pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE)
-      return FAST_CLEAR_INVALID_OTHER;
 
    if (!iview || !iview->support_fast_clear)
       return FAST_CLEAR_INVALID_OTHER;

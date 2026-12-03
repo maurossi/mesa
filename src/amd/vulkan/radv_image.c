@@ -10,6 +10,7 @@
  */
 
 #include "radv_image.h"
+#include "meta/radv_meta.h"
 #include "tools/radv_debug.h"
 #include "tools/radv_rmv.h"
 #include "util/u_atomic.h"
@@ -954,7 +955,9 @@ radv_image_can_fast_clear(const struct radv_device *device, const struct radv_im
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const struct radv_instance *instance = radv_physical_device_instance(pdev);
 
-   if (RADV_DEBUG(instance, NO_FAST_CLEARS))
+   if (RADV_DEBUG(instance, NO_FAST_CLEARS) ||
+       pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
+       pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE)
       return false;
 
    if (vk_format_is_color(image->vk.format)) {
