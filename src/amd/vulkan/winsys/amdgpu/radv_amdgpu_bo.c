@@ -90,11 +90,11 @@ radv_amdgpu_canonicalize_va(uint64_t va)
 }
 
 static uint64_t
-radv_amdgpu_bo_va_size(uint64_t bo_size, uint32_t flags)
+radv_amdgpu_bo_va_size(const struct radv_amdgpu_winsys *ws, uint64_t bo_size, uint32_t flags)
 {
    if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
-      const uint64_t va_padding = 4096;
-      return align64(bo_size, 4096) + va_padding;
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+      return align64(bo_size, va_padding) + va_padding;
    }
 
    return bo_size;
@@ -382,11 +382,13 @@ radv_amdgpu_winsys_bo_destroy(struct radeon_winsys *_ws, struct radeon_winsys_bo
    if (ws->debug_all_bos)
       radv_amdgpu_global_bo_list_del(ws, bo);
 
-   const uint64_t va_size = radv_amdgpu_bo_va_size(bo->base.size, bo->flags);
+   const uint64_t va_size = radv_amdgpu_bo_va_size(ws, bo->base.size, bo->flags);
 
    if (bo->flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
       /* Unmap the VM padding separately because the ioctl can only unmap one mapping at a time. */
-      radv_amdgpu_bo_va_op(ws, bo->bo_handle, 0, 4096, bo->base.va + align64(bo->base.size, 4096), 0, 0,
+      radv_amdgpu_bo_va_op(ws, bo->bo_handle, 0, va_padding, bo->base.va + align64(bo->base.size, va_padding), 0, 0,
                            AMDGPU_VA_OP_UNMAP);
    }
 
@@ -552,7 +554,7 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
 
    assert(!replay_address || (flags & RADEON_FLAG_REPLAYABLE));
 
-   const uint64_t va_size = radv_amdgpu_bo_va_size(size, flags);
+   const uint64_t va_size = radv_amdgpu_bo_va_size(ws, size, flags);
    const uint64_t va_flags = AMDGPU_VA_RANGE_HIGH | (flags & RADEON_FLAG_32BIT ? AMDGPU_VA_RANGE_32_BIT : 0) |
                              (flags & RADEON_FLAG_REPLAYABLE ? AMDGPU_VA_RANGE_REPLAYABLE : 0);
    uint64_t va_gap_size = ws->debug_vm ? MAX2(4 * virt_alignment, 64 * 1024) : 0;
@@ -657,9 +659,11 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
    }
 
    if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
       /* Map the first page of the same BO as read-only after the BO itself. */
-      r = radv_amdgpu_bo_va_op(ws, kms_handle, 0, 4096, va + align64(size, 4096), flags | RADEON_FLAG_READ_ONLY, 0,
-                               AMDGPU_VA_OP_MAP);
+      r = radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(size, va_padding),
+                               flags | RADEON_FLAG_READ_ONLY, 0, AMDGPU_VA_OP_MAP);
       if (r) {
          result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
          goto error_va_map;
