@@ -1230,7 +1230,7 @@ radv_amdgpu_cs_submit_zero(struct radv_amdgpu_ctx *ctx, enum amd_ip_type ip_type
             uint64_t point;
             ret = ac_drm_cs_syncobj_query2(ctx->ws->dev, &sem_info->wait.syncobj[i + sem_info->wait.syncobj_count],
                                            &point, 1, 0);
-            if (!ret && point >= sem_info->wait.points[i])
+            if (!ret && sem_info->wait.points[i] && point >= sem_info->wait.points[i])
                continue;
 
             close(fd);
