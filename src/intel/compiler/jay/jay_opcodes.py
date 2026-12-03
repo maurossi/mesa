@@ -270,7 +270,7 @@ op('dpas', 3, 'u32', Props.NO_MASK, [
 ])
 
 # Pack/unpack multiple sources to/from a single 32-bit def.
-op('slice_repack', 1, 'u32', Props.NO_MASK, [
+op('slice_repack', 1, 'u32', Props.NO_MASK | Props.SHUFFLE, [
    'uint8_t factor_log2',
    'bool unpack',
    'uint8_t index',

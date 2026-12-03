@@ -101,11 +101,6 @@ jay_dst_stride_minmax(jay_shader *shader, jay_inst *I, bool do_max)
       return JAY_STRIDE_4;
    }
 
-   /* SLICE_REPACK assume its operands use 4-byte stride. */
-   if (I->op == JAY_OPCODE_SLICE_REPACK) {
-      return JAY_STRIDE_4;
-   }
-
    /* V/UV types are restricted */
    if (I->op == JAY_OPCODE_SHR_ODD_SUBSPANS_BY_4) {
       return JAY_STRIDE_2;
@@ -158,11 +153,6 @@ jay_src_stride_minmax(jay_shader *shader, jay_inst *I, unsigned s,
    if (jay_src_type(I, s) == JAY_TYPE_BF16) {
       return JAY_STRIDE_2;
    } else if (I->type == JAY_TYPE_BF16 && jay_src_type(I, s) == JAY_TYPE_F32) {
-      return JAY_STRIDE_4;
-   }
-
-   /* SLICE_REPACK assume its operands use 4-byte stride. */
-   if (I->op == JAY_OPCODE_SLICE_REPACK) {
       return JAY_STRIDE_4;
    }
 
