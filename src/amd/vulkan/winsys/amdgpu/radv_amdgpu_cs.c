@@ -813,7 +813,7 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
                             false);
 
       /* Keep pointers for patching later. */
-      uint64_t *ib_va_ptr = (uint64_t *)(cs->base.buf + cs->base.cdw - 3);
+      uint32_t *ib_va_ptr = cs->base.buf + cs->base.cdw - 3;
       uint32_t *ib_size_ptr = cs->base.buf + cs->base.cdw - 1;
 
       /* L2 should typically already be invalidated here, but GFX8 seems to need another L2
@@ -853,7 +853,9 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
       cs->ws->base.cs_add_buffer(&cs->base, cs->ib_buffer);
 
       /* Chain back the trailer (DGC CS) to the newly created one. */
-      *ib_va_ptr = radv_amdgpu_winsys_bo(cs->ib_buffer)->base.va;
+      const uint64_t new_ib_va = radv_amdgpu_winsys_bo(cs->ib_buffer)->base.va;
+      ib_va_ptr[0] = new_ib_va;
+      ib_va_ptr[1] = new_ib_va >> 32;
       cs->ib_size_ptr = ib_size_ptr;
 
       cs->base.buf = (uint32_t *)cs->ib_mapped;
