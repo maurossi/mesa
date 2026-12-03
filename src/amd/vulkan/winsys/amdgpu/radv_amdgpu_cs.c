@@ -1187,6 +1187,9 @@ radv_amdgpu_winsys_cs_submit_internal(struct radv_amdgpu_ctx *ctx, int queue_idx
          ibs[num_submitted_ibs++] = ib;
       }
 
+      /* Only signal the client semaphore if this is the last submit. */
+      sem_info->cs_emit_signal = cs_idx == cs_count;
+
       /* Submit the CS. */
       request.number_of_ibs = num_submitted_ibs;
       result = radv_amdgpu_cs_submit(ctx, &request, sem_info);
