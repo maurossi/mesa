@@ -1394,11 +1394,10 @@ radv_amdgpu_winsys_get_cpu_addr(void *_cs, uint64_t addr, struct ac_addr_info *i
 
       if (addr >= bo->base.va && addr - bo->base.va < bo->base.size) {
          void *map = radv_buffer_map(&cs->ws->base, &bo->base);
-         if (map) {
+         if (map)
             info->cpu_addr = (char *)map + (addr - bo->base.va);
-            info->valid = true;
-            return;
-         }
+         info->valid = true;
+         return;
       }
    }
    u_rwlock_rdlock(&cs->ws->global_bo_list.lock);
@@ -1406,12 +1405,11 @@ radv_amdgpu_winsys_get_cpu_addr(void *_cs, uint64_t addr, struct ac_addr_info *i
       struct radv_amdgpu_winsys_bo *bo = cs->ws->global_bo_list.bos[i];
       if (addr >= bo->base.va && addr - bo->base.va < bo->base.size) {
          void *map = radv_buffer_map(&cs->ws->base, &bo->base);
-         if (map) {
-            u_rwlock_rdunlock(&cs->ws->global_bo_list.lock);
-            info->valid = true;
+         if (map)
             info->cpu_addr = (char *)map + (addr - bo->base.va);
-            return;
-         }
+         info->valid = true;
+         u_rwlock_rdunlock(&cs->ws->global_bo_list.lock);
+         return;
       }
    }
    u_rwlock_rdunlock(&cs->ws->global_bo_list.lock);
