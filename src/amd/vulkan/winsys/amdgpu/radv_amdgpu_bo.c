@@ -954,13 +954,16 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
       goto error_va_map;
    }
 
+   /* VRAM BOs can also have GTT in their preferred heaps (eg. GTT spilling), but they are
+    * VRAM allocations and they must only be accounted once, like in bo_create().
+    */
    if (info.preferred_heap & AMDGPU_GEM_DOMAIN_VRAM) {
       bo->base.vram_no_cpu_access = !!(info.alloc_flags & AMDGPU_GEM_CREATE_NO_CPU_ACCESS);
       bo->base.gfx12_allow_dcc = !!(info.alloc_flags & AMDGPU_GEM_CREATE_GFX12_DCC);
       initial |= RADEON_DOMAIN_VRAM;
-   }
-   if (info.preferred_heap & AMDGPU_GEM_DOMAIN_GTT)
+   } else if (info.preferred_heap & AMDGPU_GEM_DOMAIN_GTT) {
       initial |= RADEON_DOMAIN_GTT;
+   }
 
    bo->bo = result.bo;
    bo->bo_handle = kms_handle;
