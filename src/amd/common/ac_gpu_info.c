@@ -1236,6 +1236,9 @@ void ac_fill_feature_info(struct radeon_info *info, const struct drm_amdgpu_info
       info->has_set_context_pairs_packed = true;
       info->has_set_sh_pairs_packed = info->has_kernelq_reg_shadowing;
    }
+
+   /* AMDGPU allows to attach a syncobj to a VA operation. */
+   info->has_vm_timeline_syncobj_out = info->drm_minor >= 64;
 }
 
 void ac_fill_hw_info(struct radeon_info *info, const struct drm_amdgpu_info_device *device_info)

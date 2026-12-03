@@ -49,7 +49,7 @@ radv_amdgpu_bo_va_op(struct radv_amdgpu_winsys *ws, uint32_t bo_handle, uint64_t
 
    size = align64(size, getpagesize());
 
-   if (bo_flags & RADEON_FLAG_VM_UPDATE_WAIT) {
+   if (ws->info.has_vm_timeline_syncobj_out && (bo_flags & RADEON_FLAG_VM_UPDATE_WAIT)) {
       /* Wait for VM MAP updates when requested instead of delaying the updates at submit time.
        * This is a workaround to mitigate application bugs like use-before-alloc. Note that there is
        * still a very short period of time where the submit could start before the VM MAP updates

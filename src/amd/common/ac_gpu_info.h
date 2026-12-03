@@ -337,6 +337,8 @@ struct radeon_info {
    bool use_display_dcc_with_retile_blit;
    bool gfx12_supports_dcc_write_compress_disable;
 
+   bool has_vm_timeline_syncobj_out;
+
    /* Memory info. */
    uint32_t pte_fragment_size;
    uint32_t gart_page_size;
