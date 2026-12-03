@@ -533,6 +533,20 @@ debian-arm64:
     RUN_MESON_TESTS: "false"  # run by debian-arm64-build-testing
     S3_ARTIFACT_NAME: mesa-arm64-default-${BUILDTYPE}
 
+debian-arm64-ml:
+  extends:
+    - debian-arm64
+  variables:
+    GALLIUM_DRIVERS: "etnaviv"
+    VULKAN_DRIVERS: ""
+    EXTRA_OPTION: >
+      -D valgrind=disabled
+      -D teflon=true
+      -D build-tests=true
+    GALLIUM_ST:
+      -D gallium-rusticl=false
+    S3_ARTIFACT_NAME: mesa-arm64-ml-${BUILDTYPE}
+
 debian-arm64-asan:
   extends:
     - debian-arm64

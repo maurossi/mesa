@@ -203,6 +203,20 @@
         *gallium_core_file_list
       when: manual
 
+# Source file dependencies that may impact any ML test job.
+.ml-manual-rules:
+  extends: .no-auto-retry
+  rules:
+    - !reference [.no_scheduled_pipelines-rules, rules]
+    - !reference [.core-manual-rules, rules]
+    - changes:
+        - src/gallium/frontends/teflon/**/*
+        - src/gallium/frontends/torx/**/*
+      when: manual
+    - changes:
+        *gallium_core_file_list
+      when: manual
+
 # Source file dependencies that may impact any Vulkan driver build or test
 .vulkan-rules:
   rules:

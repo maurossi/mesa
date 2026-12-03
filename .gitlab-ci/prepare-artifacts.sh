@@ -17,6 +17,15 @@ if [ -d install/bin ]; then
   find install/bin -type f -not -name 'pps-producer' -not -name 'amdgpu_list_devices' -delete
 fi
 
+TEFLON_BUILD_DIR=_build/src/gallium/targets/teflon
+if [ -f "$TEFLON_BUILD_DIR/test_teflon" ]; then
+  cp -p "$TEFLON_BUILD_DIR/test_teflon" install/
+  if [ -d "$TEFLON_BUILD_DIR/tests/models" ]; then
+    mkdir -p install/teflon-data
+    cp -Rp "$TEFLON_BUILD_DIR/tests/models" install/teflon-data/
+  fi
+fi
+
 # Delete unused includes from artifacts to save space.
 rm -rf install/include
 rm -f install/lib/*.a

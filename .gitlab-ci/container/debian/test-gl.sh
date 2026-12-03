@@ -65,6 +65,10 @@ DEPS=(
     libvulkan-dev
 )
 
+if [ "$DEBIAN_ARCH" != "armhf" ]; then
+  DEPS+=(libtensorflow-lite-dev)
+fi
+
 apt-get update
 
 apt-get install -y --no-remove "${DEPS[@]}" "${EPHEMERAL[@]}" \

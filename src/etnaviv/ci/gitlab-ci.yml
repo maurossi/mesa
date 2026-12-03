@@ -67,3 +67,14 @@ gc7000-imx8mp-gles2:
   variables:
     DEQP_SUITE: etnaviv-gc7000-r6204
   timeout: 30m
+
+vipnano-a311d-ml:
+  extends:
+    - .lava-arm64-test-ml
+    - .lava-meson-g12b-a311d-khadas-vim3:arm64
+    - .etnaviv-ml-manual-rules
+    - .test-teflon
+  variables:
+    GPU_VERSION: etnaviv-vipnano
+    DEQP_SUITE: etnaviv-ml
+  timeout: 45m

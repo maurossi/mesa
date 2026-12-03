@@ -76,6 +76,7 @@ DEPS=(
     ninja-build
     openssh-server
     pkgconf
+    python3-flatbuffers
     python3-mako
     python3-pil
     python3-pip

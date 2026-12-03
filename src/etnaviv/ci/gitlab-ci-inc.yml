@@ -44,6 +44,18 @@
         *etnaviv_file_list
       when: manual
 
+.etnaviv-ml-manual-rules:
+  stage: etnaviv-nightly
+  extends: .no-auto-retry
+  rules:
+    - !reference [.enforce-hw-jobs-etnaviv-rules, rules]
+    - !reference [.test, rules]
+    - !reference [.collabora-farm-manual-rules, rules]
+    - !reference [.ml-manual-rules, rules]
+    - changes:
+        *etnaviv_file_list
+      when: manual
+
 .austriancoder-ci-tron:
   extends:
     - .ci-tron-b2c-diskless-v1

@@ -20,11 +20,11 @@ include:
 
 variables:
   DEBIAN_BUILD_BASE_TAG: "20261111-sccache"
-  DEBIAN_BUILD_TAG: "20261215-ndk"
+  DEBIAN_BUILD_TAG: "20261216-flatbufpy"
 
   DEBIAN_TEST_BASE_TAG: "20261210-crosvm"
   DEBIAN_TEST_ANDROID_TAG: "20261216-vkcts"
-  DEBIAN_TEST_GL_TAG: "20261216-vkcts"
+  DEBIAN_TEST_GL_TAG: "20261217-tflite-deb"
   DEBIAN_TEST_VIDEO_TAG: "20261103-fluster08"
   DEBIAN_TEST_VK_TAG: "20261216-vkcts"
 
@@ -32,9 +32,9 @@ variables:
 
   FEDORA_X86_64_BUILD_TAG: "20261206-cbindgen"
 
-  KERNEL_TAG: "v7.1-mesa-cb36"
+  KERNEL_TAG: "v7.1-mesa-45e5"
   KERNEL_REPO: "gfx-ci/linux"
-  PKG_REPO_REV: "97bb0298"
+  PKG_REPO_REV: "d73b6085"
   FIRMWARE_TAG: "0cfe64f2"
   FIRMWARE_REPO: "gfx-ci/firmware"
 
