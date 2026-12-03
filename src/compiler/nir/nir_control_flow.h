@@ -132,6 +132,7 @@ nir_cf_node_insert_end(struct exec_list *list, nir_cf_node *node)
 
 typedef struct {
    struct exec_list list;
+   struct exec_list cf_tree_order;
    nir_function_impl *impl; /* for cleaning up if the list is deleted */
 } nir_cf_list;
 

@@ -621,6 +621,7 @@ vtn_new_unstructured_block(struct vtn_builder *b, struct vtn_function *func)
 {
    struct nir_block *n = nir_block_create(func->nir_func->impl);
    exec_list_push_tail(&func->nir_func->impl->body, &n->cf_node.node);
+   exec_list_push_tail(&func->nir_func->impl->cf_tree_order, &n->cf_tree_order);
    n->cf_node.parent = &func->nir_func->impl->cf_node;
    return n;
 }

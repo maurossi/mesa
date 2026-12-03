@@ -193,6 +193,8 @@ split_block_beginning(nir_block *block)
       exec_list_push_tail(&new_block->instr_list, &phi->instr.node);
    }
 
+   exec_node_insert_node_before(&block->cf_tree_order, &new_block->cf_tree_order);
+
    return new_block;
 }
 
@@ -319,6 +321,7 @@ split_block_end(nir_block *block)
       move_successors(block, new_block);
    }
 
+   exec_node_insert_after(&block->cf_tree_order, &new_block->cf_tree_order);
    return new_block;
 }
 
@@ -403,6 +406,14 @@ insert_non_block(nir_block *before, nir_cf_node *node, nir_block *after)
    if (!nir_block_ends_in_jump(before))
       link_block_to_non_block(before, node);
    link_non_block_to_block(node, after);
+
+   nir_block *node_first = nir_cf_node_cf_tree_first(node);
+   before->cf_tree_order.next = &node_first->cf_tree_order;
+   node_first->cf_tree_order.prev = &before->cf_tree_order;
+
+   nir_block *node_last = nir_cf_node_cf_tree_last(node);
+   node_last->cf_tree_order.next = &after->cf_tree_order;
+   after->cf_tree_order.prev = &node_last->cf_tree_order;
 }
 
 /* walk up the control flow tree to find the innermost enclosed loop */
@@ -432,6 +443,9 @@ nir_loop_add_continue_construct(nir_loop *loop)
    replace_pred_succs(header, cont, preheader);
 
    link_blocks(cont, header, NULL);
+
+   nir_block *loop_last_block = nir_loop_last_block(loop);
+   exec_node_insert_after(&loop_last_block->cf_tree_order, &cont->cf_tree_order);
 }
 
 void
@@ -447,6 +461,8 @@ nir_loop_remove_continue_construct(nir_loop *loop)
    nir_block_remove_pred(header, cont);
 
    exec_node_remove(&cont->cf_node.node);
+
+   exec_node_remove(&cont->cf_tree_order);
 }
 
 static void
@@ -581,6 +597,7 @@ stitch_blocks(nir_block *before, nir_block *after)
          remove_phi_src(after->successors[1], after);
       unlink_block_successors(after);
       exec_node_remove(&after->cf_node.node);
+      exec_node_remove(&after->cf_tree_order);
 
       return nir_after_block(before);
    } else {
@@ -594,6 +611,7 @@ stitch_blocks(nir_block *before, nir_block *after)
 
       exec_list_append(&before->instr_list, &after->instr_list);
       exec_node_remove(&after->cf_node.node);
+      exec_node_remove(&after->cf_tree_order);
 
       return last_before_instr ? nir_after_instr(last_before_instr) : nir_before_block(before);
    }
@@ -609,6 +627,7 @@ nir_cf_node_insert(nir_cursor cursor, nir_cf_node *node)
    if (node->type == nir_cf_node_block) {
       nir_block *block = nir_cf_node_as_block(node);
       exec_node_insert_after(&before->cf_node.node, &block->cf_node.node);
+      exec_node_insert_after(&before->cf_tree_order, &block->cf_tree_order);
       block->cf_node.parent = before->cf_node.parent;
       /* stitch_blocks() assumes that any block that ends with a jump has
        * already been setup with the correct successors, so we need to set
@@ -701,6 +720,7 @@ nir_cf_extract(nir_cf_list *extracted, nir_cursor begin, nir_cursor end)
 
    if (nir_cursors_equal(begin, end)) {
       exec_list_make_empty(&extracted->list);
+      exec_list_make_empty(&extracted->cf_tree_order);
       extracted->impl = NULL; /* we shouldn't need this */
       return begin;
    }
@@ -734,6 +754,7 @@ nir_cf_extract(nir_cf_list *extracted, nir_cursor begin, nir_cursor end)
 
    extracted->impl = block_begin->impl;
    exec_list_make_empty(&extracted->list);
+   exec_list_make_empty(&extracted->cf_tree_order);
 
    /* Dominance and other block-related information is toast. */
    nir_progress(true, extracted->impl, nir_metadata_none);
@@ -752,6 +773,10 @@ nir_cf_extract(nir_cf_list *extracted, nir_cursor begin, nir_cursor end)
 
       cf_node = next;
    }
+
+   exec_list_remove_range(&extracted->cf_tree_order,
+                          &block_begin->cf_tree_order,
+                          &block_end->cf_tree_order);
 
    return stitch_blocks(block_before, block_after);
 }
@@ -826,6 +851,8 @@ nir_cf_reinsert(nir_cf_list *cf_list, nir_cursor cursor)
    }
 
    split_block_cursor(cursor, &before, &after);
+
+   exec_node_insert_list_after(&before->cf_tree_order, &cf_list->cf_tree_order);
 
    foreach_list_typed_safe(nir_cf_node, node, node, &cf_list->list) {
       exec_node_remove(&node->node);
@@ -933,12 +960,14 @@ nir_sort_unstructured_blocks(nir_function_impl *impl)
 
    struct exec_list dead_blocks;
    exec_list_move_nodes_to(&impl->body, &dead_blocks);
+   exec_list_make_empty(&impl->cf_tree_order);
 
    for (uint32_t i = 0; i < count; i++) {
       nir_block *block = blocks[i].block;
       exec_node_remove(&block->cf_node.node);
       block->index = i;
       exec_list_push_tail(&impl->body, &block->cf_node.node);
+      exec_list_push_tail(&impl->cf_tree_order, &block->cf_tree_order);
    }
    impl->end_block->index = count;
 

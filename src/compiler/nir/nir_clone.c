@@ -682,6 +682,7 @@ nir_cf_list_clone(nir_cf_list *dst, nir_cf_list *src, nir_cf_node *parent,
                   struct hash_table *remap_table)
 {
    exec_list_make_empty(&dst->list);
+   exec_list_make_empty(&dst->cf_tree_order);
    dst->impl = src->impl;
 
    if (exec_list_is_empty(&src->list))
@@ -700,6 +701,7 @@ nir_cf_list_clone(nir_cf_list *dst, nir_cf_list *src, nir_cf_node *parent,
    nir_block *nblk = nir_block_create(dst->impl);
    nblk->cf_node.parent = parent;
    exec_list_push_tail(&dst->list, &nblk->cf_node.node);
+   exec_list_push_tail(&dst->cf_tree_order, &nblk->cf_tree_order);
 
    clone_cf_list(&state, &dst->list, &src->list);
 

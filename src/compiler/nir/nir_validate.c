@@ -1731,6 +1731,21 @@ validate_block(nir_block *block, validate_state *state)
          }
       }
    }
+
+   nir_block *expected_cf_tree_next, *expected_cf_tree_prev;
+   if (state->impl->structured) {
+      expected_cf_tree_next = nir_block_cf_tree_next(block);
+      expected_cf_tree_prev = nir_block_cf_tree_prev(block);
+   } else {
+      expected_cf_tree_next = (nir_block*) nir_cf_node_next(&block->cf_node);
+      expected_cf_tree_prev = (nir_block*) nir_cf_node_prev(&block->cf_node);
+   }
+   nir_block *actual_cf_tree_next
+      = exec_node_data_next(nir_block, block, cf_tree_order);
+   nir_block *actual_cf_tree_prev
+      = exec_node_data_prev(nir_block, block, cf_tree_order);
+   validate_assert(state, actual_cf_tree_next == expected_cf_tree_next);
+   validate_assert(state, actual_cf_tree_prev == expected_cf_tree_prev);
 }
 
 static void
@@ -2405,6 +2420,8 @@ validate_function_impl(nir_function_impl *impl, validate_state *state)
 
    state->impl = impl;
    state->parent_node = &impl->cf_node;
+
+   exec_list_validate(&impl->cf_tree_order);
 
    exec_list_validate(&impl->locals);
    nir_foreach_function_temp_variable(var, impl) {

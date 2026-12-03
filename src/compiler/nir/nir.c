@@ -686,6 +686,7 @@ nir_function_impl_create_bare(nir_shader *shader)
 
    exec_list_make_empty(&impl->body);
    exec_list_make_empty(&impl->locals);
+   exec_list_make_empty(&impl->cf_tree_order);
    impl->ssa_alloc = 0;
    impl->num_blocks = 0;
    impl->valid_metadata = nir_metadata_none;
@@ -701,6 +702,7 @@ nir_function_impl_create_bare(nir_shader *shader)
    impl->end_block = end_block;
 
    exec_list_push_tail(&impl->body, &start_block->cf_node.node);
+   exec_list_push_tail(&impl->cf_tree_order, &start_block->cf_tree_order);
 
    start_block->successors[0] = end_block;
    nir_block_add_pred(end_block, start_block);
@@ -770,6 +772,9 @@ nir_if_create(nir_function_impl *impl)
    exec_list_make_empty(&if_stmt->else_list);
    exec_list_push_tail(&if_stmt->else_list, &else_stmt->cf_node.node);
    else_stmt->cf_node.parent = &if_stmt->cf_node;
+
+   then->cf_tree_order.next = &else_stmt->cf_tree_order;
+   else_stmt->cf_tree_order.prev = &then->cf_tree_order;
 
    return if_stmt;
 }

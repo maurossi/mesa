@@ -3628,6 +3628,9 @@ typedef struct nir_block {
    struct util_dynarray predecessors;
    nir_block *_preds_storage[2];
 
+   /* Link in list, maintained in source-code order */
+   struct exec_node cf_tree_order;
+
    /*
     * this node's immediate dominator in the dominance tree - set to NULL for
     * the start block and any unreachable blocks.
@@ -4126,6 +4129,9 @@ typedef struct nir_function_impl {
 
    /** list of nir_cf_node */
    struct exec_list body;
+
+   /** list of nir_block */
+   struct exec_list cf_tree_order;
 
    nir_block *end_block;
 

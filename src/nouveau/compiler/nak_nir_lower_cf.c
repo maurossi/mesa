@@ -13,6 +13,7 @@ push_block(nir_builder *b, nir_block *block, bool divergent)
    block->divergent = divergent;
    block->cf_node.parent = &b->impl->cf_node;
    exec_list_push_tail(&b->impl->body, &block->cf_node.node);
+   exec_list_push_tail(&b->impl->cf_tree_order, &block->cf_tree_order);
    b->cursor = nir_after_block(block);
 }
 
