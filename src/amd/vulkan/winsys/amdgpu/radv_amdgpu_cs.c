@@ -412,6 +412,14 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
       return;
    }
 
+   if (!cs->chain_ib && cs->ws->info.max_submitted_ibs[cs->hw_ip] == 1) {
+      /* This IP can't submit more than one IB, the CS can't grow. */
+      fprintf(stderr, "radv/amdgpu: Failed to grow the command buffer, only one IB is allowed for this IP.\n");
+      cs->base.cdw = 0;
+      cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+      return;
+   }
+
    const uint32_t ib_alignment = cs->ws->info.ip[cs->hw_ip].ib_alignment;
 
    cs->ws->base.cs_finalize(_cs);
