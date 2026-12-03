@@ -1082,6 +1082,12 @@ radv_amdgpu_winsys_cs_submit_internal(struct radv_amdgpu_ctx *ctx, int queue_idx
       unsigned num_submitted_ibs = 0;
       unsigned ibs_per_ip[AMD_NUM_IP_TYPES] = {0};
 
+      /* Reserve slots for the preambles/postambles. */
+      for (unsigned i = 0; i < preamble_count; ++i)
+         ibs_per_ip[radv_amdgpu_cs(preambles[i])->hw_ip]++;
+      for (unsigned i = 0; i < postamble_count; ++i)
+         ibs_per_ip[radv_amdgpu_cs(postamble_cs[i])->hw_ip]++;
+
       /* Copy preambles to the submission. */
       for (unsigned i = 0; i < preamble_count; ++i) {
          /* Assume that the full preamble fits into 1 IB. */
@@ -1098,7 +1104,6 @@ radv_amdgpu_winsys_cs_submit_internal(struct radv_amdgpu_ctx *ctx, int queue_idx
             ib.flags |= AMDGPU_IB_FLAGS_SECURE;
 
          ibs[num_submitted_ibs++] = ib;
-         ibs_per_ip[cs->hw_ip]++;
       }
 
       for (unsigned i = 0; i < ib_per_submit && cs_idx < cs_count; ++i) {
@@ -1172,7 +1177,6 @@ radv_amdgpu_winsys_cs_submit_internal(struct radv_amdgpu_ctx *ctx, int queue_idx
          ib = radv_amdgpu_cs_ib_to_info(cs, cs->ib_buffers[0]);
 
          ibs[num_submitted_ibs++] = ib;
-         ibs_per_ip[cs->hw_ip]++;
       }
 
       /* Submit the CS. */
