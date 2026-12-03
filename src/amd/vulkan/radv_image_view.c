@@ -361,7 +361,8 @@ radv_image_view_make_descriptor(struct radv_image_view *iview, struct radv_devic
  * Determine if the given image view can be fast cleared.
  */
 static bool
-radv_image_view_can_fast_clear(const struct radv_device *device, const struct radv_image_view *iview)
+radv_image_view_can_fast_clear(const struct radv_device *device, const struct radv_image_view *iview,
+                               bool is_attachment)
 {
    struct radv_image *image;
 
@@ -370,7 +371,7 @@ radv_image_view_can_fast_clear(const struct radv_device *device, const struct ra
    image = iview->image;
 
    /* Only fast clear if the image itself can be fast cleared. */
-   if (!radv_image_can_fast_clear(device, image))
+   if (is_attachment ? !image->support_attachment_fast_clear : !image->support_image_fast_clear)
       return false;
 
    /* Only fast clear if all layers are bound when comp-to-single isn't supported. */
@@ -658,7 +659,8 @@ radv_image_view_init(struct radv_image_view *iview, struct radv_device *device,
       }
    }
 
-   iview->support_fast_clear = radv_image_view_can_fast_clear(device, iview);
+   iview->support_image_fast_clear = radv_image_view_can_fast_clear(device, iview, false);
+   iview->support_attachment_fast_clear = radv_image_view_can_fast_clear(device, iview, true);
    iview->disable_dcc_mrt = extra_create_info ? extra_create_info->disable_dcc_mrt : false;
    iview->disable_tc_compat_cmask_mrt = extra_create_info ? extra_create_info->disable_tc_compat_cmask_mrt : false;
 

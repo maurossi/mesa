@@ -50,6 +50,9 @@ struct radv_image {
    unsigned queue_family_mask;
    bool exclusive;
    bool dcc_sign_reinterpret;
+
+   bool support_image_fast_clear;
+   bool support_attachment_fast_clear;
    bool support_comp_to_single;
 
    struct radv_image_binding bindings[3];
@@ -408,8 +411,6 @@ void radv_compose_swizzle(const struct util_format_description *desc, const VkCo
                           enum pipe_swizzle swizzle[4]);
 
 bool radv_image_bo_set_metadata(struct radv_device *device, struct radv_image *image, struct radeon_winsys_bo *bo);
-
-bool radv_image_can_fast_clear(const struct radv_device *device, const struct radv_image *image);
 
 struct ac_surf_info radv_get_ac_surf_info(struct radv_device *device, const struct radv_image *image);
 

@@ -949,8 +949,8 @@ radv_image_is_l2_coherent(const struct radv_device *device, const struct radv_im
 /**
  * Determine if the given image can be fast cleared.
  */
-bool
-radv_image_can_fast_clear(const struct radv_device *device, const struct radv_image *image)
+static bool
+radv_image_can_fast_clear(const struct radv_device *device, const struct radv_image *image, bool is_attachment)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const struct radv_instance *instance = radv_physical_device_instance(pdev);
@@ -959,6 +959,20 @@ radv_image_can_fast_clear(const struct radv_device *device, const struct radv_im
        pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
        pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE)
       return false;
+
+   /* Don't use radeon_surf::surf_size because it can include a large alignment.
+    * This ignores other planes, but the outcome with those would be similar.
+    */
+   const uint64_t num_samples = (uint64_t)image->vk.extent.width * image->vk.extent.height * image->vk.extent.depth *
+                                image->vk.array_layers * image->vk.samples;
+   const uint64_t size = num_samples * image->planes[0].surface.bpe;
+
+   /* If the image is small, draw-based clears are faster. Tested on Navi23.
+    * TODO: Navi33 is CP-bound and its slow clears would need to be merged into 1 draw to make this worth it.
+    */
+   const bool disallow_small_fast_clears =
+      pdev->info.gfx_level <= GFX10_3 &&
+      pdev->drirc.performance.image_meta_path < RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_AUTO;
 
    if (vk_format_is_color(image->vk.format)) {
       if (!radv_image_has_cmask(image) && !radv_image_has_dcc(image))
@@ -971,8 +985,24 @@ radv_image_can_fast_clear(const struct radv_device *device, const struct radv_im
       /* Fast-clears with CMASK aren't supported for 128-bit formats. */
       if (radv_image_has_cmask(image) && vk_format_get_blocksizebits(image->vk.format) > 64)
          return false;
+
+      const unsigned per_rb_threshold = image->planes[0].surface.bpe <= 2   ? 32 * 1024
+                                        : image->planes[0].surface.bpe <= 8 ? 64 * 1024
+                                                                            : 0;
+
+      if (disallow_small_fast_clears && size < pdev->info.num_rb * per_rb_threshold)
+         return false;
    } else {
       if (!radv_image_has_htile(image))
+         return false;
+
+      const uint64_t zs_size = (image->planes[0].surface.flags & RADEON_SURF_ZBUFFER ? size : 0) +
+                               (image->planes[0].surface.has_stencil ? num_samples : 0);
+      const unsigned per_rb_threshold =
+         128 * 1024 * (!image->planes[0].surface.has_stencil && image->vk.samples >= 4 ? 2 : 1);
+
+      /* If the image is small, HTILE fills are slower than draw-based clears if both are followed by draws. */
+      if (disallow_small_fast_clears && is_attachment && zs_size < pdev->info.num_rb * per_rb_threshold)
          return false;
    }
 
@@ -995,7 +1025,7 @@ radv_image_use_comp_to_single(const struct radv_device *device, const struct rad
       return false;
 
    /* If the image can't be fast cleared, comp-to-single can't be used. */
-   if (!radv_image_can_fast_clear(device, image))
+   if (!image->support_image_fast_clear && !image->support_attachment_fast_clear)
       return false;
 
    /* If the image doesn't have DCC, it can't be fast cleared using comp-to-single */
@@ -1314,6 +1344,8 @@ radv_image_create_layout(struct radv_device *device, struct radv_image_create_in
    if (pdev->info.gfx_level >= GFX10 && pdev->info.gfx_level < GFX12)
       radv_image_init_first_mip_pipe_misaligned(device, image);
 
+   image->support_image_fast_clear = radv_image_can_fast_clear(device, image, false);
+   image->support_attachment_fast_clear = radv_image_can_fast_clear(device, image, true);
    image->support_comp_to_single = radv_image_use_comp_to_single(device, image);
 
    radv_image_alloc_values(device, image);
@@ -1640,6 +1672,9 @@ radv_layout_can_fast_clear(const struct radv_device *device, const struct radv_i
       return false;
 
    if (!(image->vk.usage & RADV_IMAGE_USAGE_WRITE_BITS))
+      return false;
+
+   if (!image->support_image_fast_clear && !image->support_attachment_fast_clear)
       return false;
 
    /* All images that support comp-to-single can be fast cleared on graphics/compute queues as long

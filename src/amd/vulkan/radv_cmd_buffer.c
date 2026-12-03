@@ -16958,8 +16958,9 @@ radv_handle_color_image_transition(struct radv_cmd_buffer *cmd_buffer, struct ra
        * FMASK_DECOMPRESS can't eliminate DCC fast clears. Only GFX10 is affected because it has few
        * restrictions related to comp-to-single.
        */
-      const bool needs_dcc_fce =
-         radv_image_has_dcc(image) && radv_image_has_cmask(image) && !image->support_comp_to_single;
+      const bool needs_dcc_fce = radv_image_has_dcc(image) && radv_image_has_cmask(image) &&
+                                 !image->support_comp_to_single &&
+                                 (image->support_image_fast_clear || image->support_attachment_fast_clear);
 
       if (needs_dcc_fce)
          radv_fast_clear_eliminate(cmd_buffer, image, range);

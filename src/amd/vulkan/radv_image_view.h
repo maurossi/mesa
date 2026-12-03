@@ -43,8 +43,8 @@ struct radv_image_view {
    unsigned plane_id;
    VkExtent3D extent; /**< Extent of VkImageViewCreateInfo::baseMipLevel. */
 
-   /* Whether the image iview supports fast clear. */
-   bool support_fast_clear;
+   bool support_image_fast_clear;
+   bool support_attachment_fast_clear;
 
    bool disable_dcc_mrt;
    bool disable_tc_compat_cmask_mrt;
