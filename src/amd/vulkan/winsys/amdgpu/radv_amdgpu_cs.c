@@ -375,16 +375,14 @@ radv_amdgpu_cs_emit_nops(struct radv_amdgpu_cs *cs, const unsigned num_dw)
       radeon_emit_unchecked(&cs->base, nop_packet);
 }
 
-static void
+static bool
 radv_amdgpu_cs_add_ib_buffer(struct radv_amdgpu_cs *cs, struct radeon_winsys_bo *bo, uint64_t va, uint32_t cdw)
 {
    if (cs->num_ib_buffers == cs->max_num_ib_buffers) {
       unsigned max_num_ib_buffers = MAX2(1, cs->max_num_ib_buffers * 2);
       struct radv_amdgpu_ib *ib_buffers = realloc(cs->ib_buffers, max_num_ib_buffers * sizeof(*ib_buffers));
-      if (!ib_buffers) {
-         cs->status = VK_ERROR_OUT_OF_HOST_MEMORY;
-         return;
-      }
+      if (!ib_buffers)
+         return false;
       cs->max_num_ib_buffers = max_num_ib_buffers;
       cs->ib_buffers = ib_buffers;
    }
@@ -392,6 +390,7 @@ radv_amdgpu_cs_add_ib_buffer(struct radv_amdgpu_cs *cs, struct radeon_winsys_bo 
    cs->ib_buffers[cs->num_ib_buffers].bo = bo;
    cs->ib_buffers[cs->num_ib_buffers].va = va;
    cs->ib_buffers[cs->num_ib_buffers++].cdw = cdw;
+   return true;
 }
 
 static void
@@ -422,7 +421,10 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
 
    const uint32_t ib_alignment = cs->ws->info.ip[cs->hw_ip].ib_alignment;
 
-   cs->ws->base.cs_finalize(_cs);
+   if (cs->ws->base.cs_finalize(_cs) != VK_SUCCESS) {
+      cs->base.cdw = 0;
+      return;
+   }
 
    uint64_t ib_size = MAX2(min_size * 4 + 16, cs->base.max_dw * 4 * 2);
 
@@ -530,9 +532,14 @@ radv_amdgpu_cs_finalize(struct ac_cmdbuf *_cs)
       radv_amdgpu_winsys_cs_pad(_cs, 0);
    }
 
-   /* Append the current (last) IB to the array of IB buffers. */
-   radv_amdgpu_cs_add_ib_buffer(cs, cs->ib_buffer, cs->ib_buffer->va,
-                                cs->chain_ib ? G_3F3_IB_SIZE(*cs->ib_size_ptr) : cs->base.cdw);
+   /* Append the current (last) IB to the array of IB buffers. If that fails, keep it as the current
+    * IB so that it's freed or reused when the CS is destroyed or reset.
+    */
+   if (!radv_amdgpu_cs_add_ib_buffer(cs, cs->ib_buffer, cs->ib_buffer->va,
+                                     cs->chain_ib ? G_3F3_IB_SIZE(*cs->ib_size_ptr) : cs->base.cdw)) {
+      cs->status = VK_ERROR_OUT_OF_HOST_MEMORY;
+      return cs->status;
+   }
 
    /* Prevent freeing this BO twice. */
    cs->ib_buffer = NULL;
@@ -836,7 +843,10 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
       }
 
       /* Finalize the current CS. */
-      cs->ws->base.cs_finalize(_cs);
+      if (cs->ws->base.cs_finalize(_cs) != VK_SUCCESS) {
+         cs->base.cdw = 0;
+         return;
+      }
 
       /* Chain the current CS to the DGC CS. */
       _cs->buf[_cs->cdw - 4] = PKT3(PKT3_INDIRECT_BUFFER, 2, 0);
