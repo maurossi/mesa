@@ -113,7 +113,11 @@ radv_image_from_gralloc(VkDevice device_h, const VkImageCreateInfo *base_info,
       return result;
 
    struct radeon_bo_metadata md;
-   device->ws->buffer_get_metadata(device->ws, radv_device_memory_from_handle(memory_h)->bo, &md);
+
+   if (!device->ws->buffer_get_metadata(device->ws, radv_device_memory_from_handle(memory_h)->bo, &md)) {
+      result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+      goto fail_create_image;
+   }
 
    VkImageCreateInfo updated_base_info = *base_info;
 
@@ -215,7 +219,12 @@ radv_android_get_wsi_memory(VkDevice device_h, const VkBindImageMemoryInfo *bind
       goto restore_create_info;
 
    struct radeon_bo_metadata md;
-   device->ws->buffer_get_metadata(device->ws, radv_device_memory_from_handle(memory_h)->bo, &md);
+
+   if (!device->ws->buffer_get_metadata(device->ws, radv_device_memory_from_handle(memory_h)->bo, &md)) {
+      radv_FreeMemory(device_h, memory_h, &device->vk.alloc);
+      result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+      goto restore_create_info;
+   }
 
    result = radv_image_init_layout(device,
                                    (struct radv_image_create_info){
@@ -315,7 +324,9 @@ radv_import_ahb_memory(struct radv_device *device, struct radv_device_memory *me
 
    if (mem->image) {
       struct radeon_bo_metadata metadata;
-      device->ws->buffer_get_metadata(device->ws, mem->bo, &metadata);
+
+      if (!device->ws->buffer_get_metadata(device->ws, mem->bo, &metadata))
+         return VK_ERROR_INVALID_EXTERNAL_HANDLE;
 
       assert(mem->image->vk.android_deferred_create_info);
       struct radv_image_create_info create_info = {

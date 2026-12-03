@@ -407,7 +407,7 @@ bool radv_image_use_dcc_predication(const struct radv_device *device, const stru
 void radv_compose_swizzle(const struct util_format_description *desc, const VkComponentMapping *mapping,
                           enum pipe_swizzle swizzle[4]);
 
-void radv_image_bo_set_metadata(struct radv_device *device, struct radv_image *image, struct radeon_winsys_bo *bo);
+bool radv_image_bo_set_metadata(struct radv_device *device, struct radv_image *image, struct radeon_winsys_bo *bo);
 
 bool radv_image_can_fast_clear(const struct radv_device *device, const struct radv_image *image);
 

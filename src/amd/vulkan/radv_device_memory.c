@@ -204,13 +204,19 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
          goto fail;
       }
 
+      mem->heap_index = heap_index;
+      mem->alloc_size = alloc_size;
+
       if (flags & RADEON_FLAG_GFX12_ALLOW_DCC) {
          if (mem->image) {
             /* Set BO metadata (including DCC tiling flags) for dedicated
              * allocations because compressed writes are enabled and the kernel
              * requires a DCC view for recompression.
              */
-            radv_image_bo_set_metadata(device, mem->image, mem->bo);
+            if (!radv_image_bo_set_metadata(device, mem->image, mem->bo)) {
+               result = VK_ERROR_OUT_OF_HOST_MEMORY;
+               goto fail;
+            }
          } else {
             /* Otherwise, disable compressed writes to prevent recompression
              * when the BO is moved back to VRAM because it's not yet possible
@@ -223,12 +229,12 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
             /* dcc_write_compress_disable acts like dcc_data_format=0 but it's more explicit. */
             md.u.gfx12.dcc_write_compress_disable = true;
 
-            device->ws->buffer_set_metadata(device->ws, mem->bo, &md);
+            if (!device->ws->buffer_set_metadata(device->ws, mem->bo, &md)) {
+               result = VK_ERROR_OUT_OF_HOST_MEMORY;
+               goto fail;
+            }
          }
       }
-
-      mem->heap_index = heap_index;
-      mem->alloc_size = alloc_size;
 
       radv_va_validation_update_page(device, radv_buffer_get_va(mem->bo), alloc_size, true);
    }
@@ -319,8 +325,10 @@ radv_UnmapMemory2(VkDevice _device, const VkMemoryUnmapInfo *pMemoryUnmapInfo)
    VK_FROM_HANDLE(radv_device_memory, mem, pMemoryUnmapInfo->memory);
 
    vk_rmv_log_cpu_map(&device->vk, radv_buffer_get_va(mem->bo), true);
-   if (mem->vk.host_ptr == NULL)
-      device->ws->buffer_unmap(device->ws, mem->bo, (pMemoryUnmapInfo->flags & VK_MEMORY_UNMAP_RESERVE_BIT_EXT));
+   if (mem->vk.host_ptr == NULL) {
+      if (!device->ws->buffer_unmap(device->ws, mem->bo, (pMemoryUnmapInfo->flags & VK_MEMORY_UNMAP_RESERVE_BIT_EXT)))
+         return vk_error(device, VK_ERROR_MEMORY_MAP_FAILED);
+   }
 
    return VK_SUCCESS;
 }

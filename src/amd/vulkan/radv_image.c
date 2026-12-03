@@ -772,7 +772,7 @@ radv_compose_swizzle(const struct util_format_description *desc, const VkCompone
    }
 }
 
-void
+bool
 radv_image_bo_set_metadata(struct radv_device *device, struct radv_image *image, struct radeon_winsys_bo *bo)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
@@ -830,7 +830,7 @@ radv_image_bo_set_metadata(struct radv_device *device, struct radv_image *image,
    ac_surface_compute_umd_metadata(&pdev->info, surface, image->vk.mip_levels, desc, &md.size_metadata, md.metadata,
                                    RADV_DEBUG(instance, EXTRA_MD));
 
-   device->ws->buffer_set_metadata(device->ws, bo, &md);
+   return device->ws->buffer_set_metadata(device->ws, bo, &md);
 }
 
 static void

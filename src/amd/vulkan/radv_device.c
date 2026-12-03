@@ -1989,7 +1989,8 @@ radv_GetMemoryFdKHR(VkDevice _device, const VkMemoryGetFdInfoKHR *pGetFdInfo, in
    if (memory->image) {
       struct radv_image *image = memory->image;
 
-      radv_image_bo_set_metadata(device, image, memory->bo);
+      if (!radv_image_bo_set_metadata(device, image, memory->bo))
+         return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
    }
 
    bool ret = device->ws->buffer_get_fd(device->ws, memory->bo, pFD);
