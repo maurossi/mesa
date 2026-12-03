@@ -617,6 +617,7 @@ radv_CmdBlitImage2(VkCommandBuffer commandBuffer, const VkBlitImageInfo2 *pBlitI
       .dst_stencil_layout = pBlitImageInfo->dstImageLayout,
       .linear_filter = pBlitImageInfo->filter == VK_FILTER_LINEAR,
       .num_regions = pBlitImageInfo->regionCount,
+      .dst_needs_metadata_consistent_codepath = true,
       .regions = regions,
    };
 

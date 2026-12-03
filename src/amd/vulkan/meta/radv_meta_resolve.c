@@ -281,6 +281,7 @@ radv_CmdResolveImage2(VkCommandBuffer commandBuffer, const VkResolveImageInfo2 *
       .dst_stencil_layout = dst_image_layout,
       .resolve_mode = resolve_mode,
       .stencil_resolve_mode = stencil_resolve_mode,
+      .dst_needs_metadata_consistent_codepath = true,
       .num_regions = num_regions,
       .regions = regions,
    };

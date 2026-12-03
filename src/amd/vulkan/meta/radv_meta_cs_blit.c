@@ -754,6 +754,14 @@ dst_zs_needs_render_decompression(struct radv_cmd_buffer *cmd_buffer, const stru
    if (!radv_image_has_htile(info->dst_image) || radv_image_is_tc_compat_htile(info->dst_image))
       return false;
 
+   /* Since this function affects whether compute or draws should be used, we must always return the same answer
+    * for each piece of memory if the caller requires it.
+    */
+   if (info->dst_needs_metadata_consistent_codepath &&
+       radv_layout_is_htile_compressed(device, info->dst_image, 0, info->dst_layout,
+                                       radv_image_queue_family_mask(info->dst_image, cmd_buffer->qf)))
+      return true;
+
    for (unsigned r = 0; r < info->num_regions; r++) {
       const struct radv_meta_cs_blit_region *region = &info->regions[r];
 
@@ -1276,6 +1284,27 @@ finalize_and_fixup_metadata(struct radv_cmd_buffer *cmd_buffer, const struct rad
 }
 
 static bool
+get_reduced_dst_needs_metadata_consistent_codepath(struct radv_cmd_buffer *cmd_buffer,
+                                                   const struct radv_meta_cs_blit_info *info)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const struct radv_image *dst_image = info->dst_image;
+   const unsigned dst_queue_mask = radv_image_queue_family_mask(dst_image, cmd_buffer->qf);
+
+   /* GFX12 doesn't have non-coherent compression metadata between shaders and CB/DB. */
+   if (pdev->info.gfx_level >= GFX12)
+      return false;
+
+   return info->dst_needs_metadata_consistent_codepath &&
+          (radv_image_has_htile(dst_image) /*TODO: can we use the layout*/ ||
+           radv_layout_dcc_compressed(device, dst_image, 0, info->dst_layout, dst_queue_mask) ||
+           (radv_image_has_cmask(dst_image) &&
+            radv_layout_fmask_compression(device, dst_image, info->dst_layout, dst_queue_mask) !=
+               RADV_FMASK_COMPRESSION_NONE));
+}
+
+static bool
 should_use_compute(const struct radv_physical_device *pdev, const struct radv_meta_cs_blit_info *info,
                    const ac_cs_blit_description *blit, const struct radv_meta_cs_blit_region *region)
 {
@@ -1293,6 +1322,8 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
                              pdev->drirc.performance.image_meta_path != RADV_IMAGE_META_PATH_COMPUTE &&
                              pdev->drirc.performance.image_meta_path != RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_COMPUTE &&
                              radv_image_is_renderable(pdev, info->dst_image);
+   const bool dst_needs_metadata_consistent_codepath =
+      get_reduced_dst_needs_metadata_consistent_codepath(cmd_buffer, info);
 
    /* Use the fragment shader path if requested. */
    if ((pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FRAGMENT ||
@@ -1303,10 +1334,13 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
    /* Z/S: Clears should use draw-based fast or slow clears on GFX6-11.7 to get Z/S compression and
     * update Z range metadata. Copies via the shader Z export don't compress, so those can use compute.
     *
-    * GFX12 is the only exception because its image stores can both compress Z and write the HiZ image
+    * Unfortunately, transfer ops can't take the optimal path for Z/S clears because of
+    * dst_needs_metadata_consistent_codepath.
+    *
+    * GFX12 is the only exception because its image stores can both compress Z and we write the HiZ image
     * directly through a separate storage image.
     */
-   if (fail_if_slow && pdev->info.gfx_level <= GFX11_7 && !info->src_image &&
+   if (fail_if_slow && pdev->info.gfx_level <= GFX11_7 && !dst_needs_metadata_consistent_codepath && !info->src_image &&
        vk_format_is_depth_or_stencil(info->dst_image->vk.format))
       return false;
 
@@ -1362,18 +1396,29 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
    if (cmd_buffer->state.render.active && dst_zs_needs_render_decompression(cmd_buffer, info))
       return false;
 
-   /* MSAA color copy: This succeeds only when dst FMASK is already expanded or when the FMASK/CMASK copy
-    * is possible.
-    */
-   if (info->src_image && info->src_image->vk.samples > 1 && info->dst_image->vk.samples > 1 &&
-       !can_copy_msaa_color(cmd_buffer, info))
-      return false;
+   if (!dst_fmask_is_noop(cmd_buffer, info)) {
+      /* Unfortunately, dst_needs_metadata_consistent_codepath completely rejects all FMASK-optimized compute clears
+       * and copies. If we can't use compute in one case, we can't use compute in all cases. That's not too bad
+       * because:
+       * - FMASK-optimized compute copies are often rejected by can_use_fmask_copy
+       * - MSAA clears are better done as fast clears.
+       */
+      if (dst_needs_metadata_consistent_codepath)
+         return false;
 
-   /* MSAA color clear: Not possible if FMASK/CMASK are enabled and CMASK can't be cleared. */
-   if (!info->src_image && !dst_fmask_is_noop(cmd_buffer, info)) {
-      for (unsigned r = 0; r < info->num_regions; r++) {
-         if (!can_clear_cmask(info->dst_image, &info->regions[r].dst_offset, &info->regions[r].dst_extent))
-            return false;
+      /* MSAA color copy: This succeeds only when dst FMASK is already expanded or when the FMASK/CMASK copy
+       * is possible.
+       */
+      if (info->src_image && info->src_image->vk.samples > 1 && info->dst_image->vk.samples > 1 &&
+          !can_copy_msaa_color(cmd_buffer, info))
+         return false;
+
+      /* MSAA color clear: Not possible if FMASK/CMASK are enabled and CMASK can't be cleared. */
+      if (!info->src_image) {
+         for (unsigned r = 0; r < info->num_regions; r++) {
+            if (!can_clear_cmask(info->dst_image, &info->regions[r].dst_offset, &info->regions[r].dst_extent))
+               return false;
+         }
       }
    }
 

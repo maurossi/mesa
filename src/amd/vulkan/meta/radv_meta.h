@@ -341,6 +341,15 @@ struct radv_meta_cs_blit_info {
    /* If false, DCC decompression and disablement won't be done if DCC formats are incompatible. */
    bool check_dcc_format_compatibility;
 
+   /* If the destination has DCC, HTILE, or CMASK planes, this indicates whether multiple invocations of
+    * radv_meta_cs_blit_execute should always choose the same codepath (compute or draws) for the same
+    * combination of image attributes, level, and image layout of the destination image. This is required
+    * to prevent mutually non-coherent metadata access and corruption that would happen if both draws and
+    * compute executed in parallel and wrote the same metadata. If both depth and stencil are present, both
+    * must take the same codepath.
+    */
+   bool dst_needs_metadata_consistent_codepath;
+
    unsigned num_regions;
    const struct radv_meta_cs_blit_region *regions;
 

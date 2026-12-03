@@ -1076,6 +1076,7 @@ compute_or_transfer_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_i
       .dst_layout = pCopyImageInfo->dstImageLayout,
       .src_stencil_layout = pCopyImageInfo->srcImageLayout,
       .dst_stencil_layout = pCopyImageInfo->dstImageLayout,
+      .dst_needs_metadata_consistent_codepath = true,
       .num_regions = num,
       .regions = regions,
       .check_dcc_format_compatibility = true,

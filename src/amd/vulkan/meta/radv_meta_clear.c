@@ -2495,6 +2495,7 @@ radv_cmd_clear_image(VkCommandBuffer commandBuffer, VkImage image_h, VkImageLayo
       .dst_layout = image_layout,
       .dst_stencil_layout = image_layout,
       .num_regions = num,
+      .dst_needs_metadata_consistent_codepath = true,
       .regions = regions,
       .clear_value = &internal_clear_value,
    };
