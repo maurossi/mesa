@@ -826,6 +826,7 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
    amdgpu_va_handle va_handle;
    uint64_t vm_alignment;
    VkResult result = VK_SUCCESS;
+   enum radeon_bo_flag flags = 0;
    int ret;
 
    /* Just be robust for callers that might use NULL-ness for determining if things should be freed.
@@ -842,12 +843,17 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
       goto error;
    }
 
+   if (ws->vm_pad_1page)
+      flags |= RADEON_FLAG_VM_PAD_1PAGE;
+
+   const uint64_t va_size = radv_amdgpu_bo_va_size(ws, size, flags);
+
    /* Using the optimal VM alignment also fixes GPU hangs for buffers that
     * are imported.
     */
    vm_alignment = radv_amdgpu_get_optimal_vm_alignment(ws, size, ws->info.gart_page_size);
 
-   if (ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, size, vm_alignment, 0, &va, &va_handle,
+   if (ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, va_size, vm_alignment, 0, &va, &va_handle,
                              AMDGPU_VA_RANGE_HIGH)) {
       result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
       goto error_va_alloc;
@@ -862,6 +868,18 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
       goto error_va_map;
    }
 
+   if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
+      /* Map the first page of the same BO as read-only after the BO itself. */
+      r = radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(size, va_padding), RADEON_FLAG_READ_ONLY, 0,
+                               AMDGPU_VA_OP_MAP);
+      if (r) {
+         result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+         goto error_va_map;
+      }
+   }
+
    /* Initialize it */
    bo->base.va = va;
    bo->va_handle = va_handle;
@@ -873,6 +891,7 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
    bo->priority = priority;
    bo->cpu_map = NULL;
    bo->base.obj_id = (uintptr_t)(buf_handle.abo);
+   bo->flags = flags;
 
    if (ws->debug_all_bos) {
       result = radv_amdgpu_global_bo_list_add(ws, bo);
@@ -910,6 +929,7 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    struct ac_drm_bo_import_result result;
    struct amdgpu_bo_info info;
    enum radeon_bo_domain initial = 0;
+   enum radeon_bo_flag flags = 0;
    int r;
    VkResult vk_result = VK_SUCCESS;
 
@@ -941,7 +961,12 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
       *alloc_size = info.alloc_size;
    }
 
-   r = ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, result.alloc_size, 1 << 20, 0, &va, &va_handle,
+   if (ws->vm_pad_1page)
+      flags |= RADEON_FLAG_VM_PAD_1PAGE;
+
+   const uint64_t va_size = radv_amdgpu_bo_va_size(ws, result.alloc_size, flags);
+
+   r = ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, va_size, 1 << 20, 0, &va, &va_handle,
                              AMDGPU_VA_RANGE_HIGH);
    if (r) {
       vk_result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
@@ -952,6 +977,18 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    if (r) {
       vk_result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
       goto error_va_map;
+   }
+
+   if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
+      /* Map the first page of the same BO as read-only after the BO itself. */
+      r = radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(result.alloc_size, va_padding),
+                               RADEON_FLAG_READ_ONLY, 0, AMDGPU_VA_OP_MAP);
+      if (r) {
+         vk_result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+         goto error_pad_map;
+      }
    }
 
    /* VRAM BOs can also have GTT in their preferred heaps (eg. GTT spilling), but they are
@@ -975,6 +1012,7 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    bo->priority = priority;
    bo->cpu_map = NULL;
    bo->base.obj_id = (uintptr_t)(result.bo.abo);
+   bo->flags = flags;
 
    if (ws->debug_all_bos) {
       vk_result = radv_amdgpu_global_bo_list_add(ws, bo);
@@ -999,6 +1037,14 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    return VK_SUCCESS;
 
 error_global_list:
+   if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
+      radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(result.alloc_size, va_padding), 0, 0,
+                           AMDGPU_VA_OP_UNMAP);
+   }
+
+error_pad_map:
    radv_amdgpu_bo_va_op(ws, kms_handle, 0, result.alloc_size, va, 0, 0, AMDGPU_VA_OP_UNMAP);
 
 error_va_map:

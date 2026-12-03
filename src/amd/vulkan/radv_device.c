@@ -1407,6 +1407,7 @@ radv_get_winsys_options(const struct radv_physical_device *pdev, struct radv_amd
    *options = (struct radv_amdgpu_winsys_options){
       .is_virtio =
          pdev->drm_device_type == RADV_DRM_DEVICE_AMDGPU_VPIPE || pdev->drm_device_type == RADV_DRM_DEVICE_VIRTIO,
+      .vm_pad_1page = radv_use_vm_pad_1page(pdev),
       .debug_all_bos = RADV_DEBUG(instance, ALL_BOS),
       .debug_log_bos = RADV_DEBUG(instance, HANG),
       .debug_vm = RADV_DEBUG(instance, VM),

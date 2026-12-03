@@ -272,6 +272,7 @@ radv_amdgpu_winsys_create(int fd, const struct radeon_info *info, const struct r
 
    ws->gtt_spill = options->gtt_spill;
    ws->always_valid_bos = options->always_valid_bos;
+   ws->vm_pad_1page = options->vm_pad_1page;
    ws->cs_domain_mode = options->cs_domain_mode;
    ws->debug_vm = options->debug_vm;
    u_rwlock_init(&ws->global_bo_list.lock);

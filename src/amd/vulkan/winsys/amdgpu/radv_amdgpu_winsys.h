@@ -52,6 +52,7 @@ struct radv_amdgpu_winsys {
    bool debug_vm;
    bool gtt_spill;
    bool always_valid_bos;
+   bool vm_pad_1page;
    enum radv_amdgpu_cs_domain_mode cs_domain_mode;
 
    struct radv_amdgpu_alloc_tracker *alloc_tracker;

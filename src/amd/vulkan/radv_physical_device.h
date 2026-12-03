@@ -246,6 +246,15 @@ radv_has_shader_buffer_float_minmax(const struct radv_physical_device *pdev, uns
 }
 
 static inline bool
+radv_use_vm_pad_1page(const struct radv_physical_device *pdev)
+{
+   const struct radv_instance *instance = radv_physical_device_instance(pdev);
+
+   return (pdev->info.compiler_info.has_smem_oob_access_bug && !RADV_DEBUG(instance, NO_SMEM_MITIGATION)) ||
+          pdev->info.has_smem_partial_oob_access_bug;
+}
+
+static inline bool
 radv_has_pops(const struct radv_physical_device *pdev)
 {
    return pdev->info.gfx_level >= GFX9 && !pdev->use_llvm;
