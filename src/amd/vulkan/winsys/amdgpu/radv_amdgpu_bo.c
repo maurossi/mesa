@@ -679,6 +679,12 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
    bo->base.obj_id = (uintptr_t)(buf_handle.abo);
    bo->flags = flags;
 
+   if (ws->debug_all_bos) {
+      result = radv_amdgpu_global_bo_list_add(ws, bo);
+      if (result != VK_SUCCESS)
+         goto error_va_map;
+   }
+
    if (initial_domain & RADEON_DOMAIN_VRAM) {
       /* Buffers allocated in VRAM with the NO_CPU_ACCESS flag
        * aren't mappable and they are counted as part of the VRAM
@@ -698,8 +704,6 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
    if (initial_domain & RADEON_DOMAIN_GTT)
       p_atomic_add(&ws->alloc_tracker->allocated_gtt, align64(bo->base.size, ws->info.gart_page_size));
 
-   if (ws->debug_all_bos)
-      radv_amdgpu_global_bo_list_add(ws, bo);
    radv_amdgpu_log_bo(ws, bo, false);
 
    *out_bo = (struct radeon_winsys_bo *)bo;
@@ -870,10 +874,14 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
    bo->cpu_map = NULL;
    bo->base.obj_id = (uintptr_t)(buf_handle.abo);
 
+   if (ws->debug_all_bos) {
+      result = radv_amdgpu_global_bo_list_add(ws, bo);
+      if (result != VK_SUCCESS)
+         goto error_va_map;
+   }
+
    p_atomic_add(&ws->alloc_tracker->allocated_gtt, align64(bo->base.size, ws->info.gart_page_size));
 
-   if (ws->debug_all_bos)
-      radv_amdgpu_global_bo_list_add(ws, bo);
    radv_amdgpu_log_bo(ws, bo, false);
 
    *out_bo = (struct radeon_winsys_bo *)bo;
@@ -965,6 +973,12 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    bo->cpu_map = NULL;
    bo->base.obj_id = (uintptr_t)(result.bo.abo);
 
+   if (ws->debug_all_bos) {
+      vk_result = radv_amdgpu_global_bo_list_add(ws, bo);
+      if (vk_result != VK_SUCCESS)
+         goto error_global_list;
+   }
+
    if (bo->base.initial_domain & RADEON_DOMAIN_VRAM) {
       if (bo->base.vram_no_cpu_access) {
          p_atomic_add(&ws->alloc_tracker->allocated_vram, align64(bo->base.size, ws->info.gart_page_size));
@@ -976,12 +990,14 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    if (bo->base.initial_domain & RADEON_DOMAIN_GTT)
       p_atomic_add(&ws->alloc_tracker->allocated_gtt, align64(bo->base.size, ws->info.gart_page_size));
 
-   if (ws->debug_all_bos)
-      radv_amdgpu_global_bo_list_add(ws, bo);
    radv_amdgpu_log_bo(ws, bo, false);
 
    *out_bo = (struct radeon_winsys_bo *)bo;
    return VK_SUCCESS;
+
+error_global_list:
+   radv_amdgpu_bo_va_op(ws, kms_handle, 0, result.alloc_size, va, 0, 0, AMDGPU_VA_OP_UNMAP);
+
 error_va_map:
    ac_drm_va_range_free(va_handle);
 
