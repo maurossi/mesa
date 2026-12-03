@@ -402,6 +402,19 @@ radv_amdgpu_restore_last_ib(struct radv_amdgpu_cs *cs)
 }
 
 static void
+radv_amdgpu_cs_set_error(struct radv_amdgpu_cs *cs, VkResult result)
+{
+   cs->status = result;
+   cs->base.cdw = 0;
+
+   /* If the current IB has been finalized, make the last IB current again to keep the CS in a
+    * consistent state until it's reset or destroyed.
+    */
+   if (!cs->ib_buffer)
+      radv_amdgpu_restore_last_ib(cs);
+}
+
+static void
 radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
 {
    struct radv_amdgpu_cs *cs = radv_amdgpu_cs(_cs);
@@ -414,15 +427,15 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
    if (!cs->chain_ib && cs->ws->info.max_submitted_ibs[cs->hw_ip] == 1) {
       /* This IP can't submit more than one IB, the CS can't grow. */
       fprintf(stderr, "radv/amdgpu: Failed to grow the command buffer, only one IB is allowed for this IP.\n");
-      cs->base.cdw = 0;
-      cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+      radv_amdgpu_cs_set_error(cs, VK_ERROR_OUT_OF_DEVICE_MEMORY);
       return;
    }
 
    const uint32_t ib_alignment = cs->ws->info.ip[cs->hw_ip].ib_alignment;
 
-   if (cs->ws->base.cs_finalize(_cs) != VK_SUCCESS) {
-      cs->base.cdw = 0;
+   VkResult result = cs->ws->base.cs_finalize(_cs);
+   if (result != VK_SUCCESS) {
+      radv_amdgpu_cs_set_error(cs, result);
       return;
    }
 
@@ -430,23 +443,19 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
 
    ib_size = align(MIN2(ib_size, ~C_3F3_IB_SIZE), ib_alignment);
 
-   VkResult result = radv_amdgpu_cs_bo_create(cs, ib_size);
-
+   result = radv_amdgpu_cs_bo_create(cs, ib_size);
    if (result != VK_SUCCESS) {
-      cs->base.cdw = 0;
-      cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-      radv_amdgpu_restore_last_ib(cs);
+      radv_amdgpu_cs_set_error(cs, VK_ERROR_OUT_OF_DEVICE_MEMORY);
       return;
    }
 
    cs->ib_mapped = radv_buffer_map(&cs->ws->base, cs->ib_buffer);
    if (!cs->ib_mapped) {
       cs->ws->base.buffer_destroy(&cs->ws->base, cs->ib_buffer);
-      cs->base.cdw = 0;
+      cs->ib_buffer = NULL;
 
       /* VK_ERROR_MEMORY_MAP_FAILED is not valid for vkEndCommandBuffer. */
-      cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-      radv_amdgpu_restore_last_ib(cs);
+      radv_amdgpu_cs_set_error(cs, VK_ERROR_OUT_OF_DEVICE_MEMORY);
       return;
    }
 
@@ -843,8 +852,9 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
       }
 
       /* Finalize the current CS. */
-      if (cs->ws->base.cs_finalize(_cs) != VK_SUCCESS) {
-         cs->base.cdw = 0;
+      VkResult result = cs->ws->base.cs_finalize(_cs);
+      if (result != VK_SUCCESS) {
+         radv_amdgpu_cs_set_error(cs, result);
          return;
       }
 
@@ -857,20 +867,18 @@ radv_amdgpu_cs_chain_dgc_ib(struct ac_cmdbuf *_cs, uint64_t va, uint32_t cdw, ui
       /* Allocate a new CS BO with initial size. */
       const uint64_t ib_size = radv_amdgpu_cs_get_initial_size(cs->ws, cs->hw_ip);
 
-      VkResult result = radv_amdgpu_cs_bo_create(cs, ib_size);
+      result = radv_amdgpu_cs_bo_create(cs, ib_size);
       if (result != VK_SUCCESS) {
-         cs->base.cdw = 0;
-         cs->status = result;
+         radv_amdgpu_cs_set_error(cs, result);
          return;
       }
 
       cs->ib_mapped = radv_buffer_map(&cs->ws->base, cs->ib_buffer);
       if (!cs->ib_mapped) {
          cs->ws->base.buffer_destroy(&cs->ws->base, cs->ib_buffer);
+         cs->ib_buffer = NULL;
 
-         cs->base.cdw = 0;
-         cs->status = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-         radv_amdgpu_restore_last_ib(cs);
+         radv_amdgpu_cs_set_error(cs, VK_ERROR_OUT_OF_DEVICE_MEMORY);
          return;
       }
 
