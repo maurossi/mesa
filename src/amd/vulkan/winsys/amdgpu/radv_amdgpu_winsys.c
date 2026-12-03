@@ -31,11 +31,11 @@ radv_amdgpu_winsys_query_value(struct radeon_winsys *rws, enum radeon_value_id v
 
    switch (value) {
    case RADEON_ALLOCATED_VRAM:
-      return ws->alloc_tracker->allocated_vram;
+      return p_atomic_read_relaxed(&ws->alloc_tracker->allocated_vram);
    case RADEON_ALLOCATED_VRAM_VIS:
-      return ws->alloc_tracker->allocated_vram_vis;
+      return p_atomic_read_relaxed(&ws->alloc_tracker->allocated_vram_vis);
    case RADEON_ALLOCATED_GTT:
-      return ws->alloc_tracker->allocated_gtt;
+      return p_atomic_read_relaxed(&ws->alloc_tracker->allocated_gtt);
    case RADEON_TIMESTAMP:
       ac_drm_query_info(ws->dev, AMDGPU_INFO_TIMESTAMP, 8, &retval);
       return retval;
@@ -393,9 +393,9 @@ radv_amdgpu_winsys_query_heap_info(ac_drm_device *dev, struct radeon_winsys_heap
       return -1;
 
    /* Allocated memory for the current process. */
-   heap_info->allocated_vram = alloc_tracker->allocated_vram;
-   heap_info->allocated_vram_vis = alloc_tracker->allocated_vram_vis;
-   heap_info->allocated_gtt = alloc_tracker->allocated_gtt;
+   heap_info->allocated_vram = p_atomic_read_relaxed(&alloc_tracker->allocated_vram);
+   heap_info->allocated_vram_vis = p_atomic_read_relaxed(&alloc_tracker->allocated_vram_vis);
+   heap_info->allocated_gtt = p_atomic_read_relaxed(&alloc_tracker->allocated_gtt);
 
    radv_amdgpu_alloc_tracker_release(alloc_tracker);
 
