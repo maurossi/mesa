@@ -1445,39 +1445,35 @@ radv_amdgpu_winsys_cs_dump(struct ac_cmdbuf *_cs, FILE *file, const int *trace_i
                          type == RADV_CS_DUMP_TYPE_POSTAMBLE_IBS;
    const bool dump_ctx_rolls = type == RADV_CS_DUMP_TYPE_CTX_ROLLS;
 
-   if (cs->chain_ib) {
+   if (cs->chain_ib && dump_ibs) {
       struct radv_amdgpu_cs_ib_info ib_info = radv_amdgpu_cs_ib_to_info(cs, cs->ib_buffers[0]);
 
       struct ac_addr_info addr_info;
       radv_amdgpu_winsys_get_cpu_addr(cs, ib_info.ib_mc_address, &addr_info);
       assert(addr_info.cpu_addr);
 
-      if (dump_ibs) {
-         struct ac_ib_parser ib_parser = {
-            .f = file,
-            .ib = addr_info.cpu_addr,
-            .num_dw = cs->ib_buffers[0].cdw,
-            .trace_ids = trace_ids,
-            .trace_id_count = trace_id_count,
-            .gfx_level = ws->info.gfx_level,
-            .vcn_version = ws->info.vcn_ip_version,
-            .sdma_version = ws->info.sdma_ip_version,
-            .family = ws->info.family,
-            .ip_type = cs->hw_ip,
-            .addr_callback = radv_amdgpu_winsys_get_cpu_addr,
-            .addr_callback_data = cs,
-            .annotations = cs->annotations,
-         };
+      struct ac_ib_parser ib_parser = {
+         .f = file,
+         .ib = addr_info.cpu_addr,
+         .num_dw = cs->ib_buffers[0].cdw,
+         .trace_ids = trace_ids,
+         .trace_id_count = trace_id_count,
+         .gfx_level = ws->info.gfx_level,
+         .vcn_version = ws->info.vcn_ip_version,
+         .sdma_version = ws->info.sdma_ip_version,
+         .family = ws->info.family,
+         .ip_type = cs->hw_ip,
+         .addr_callback = radv_amdgpu_winsys_get_cpu_addr,
+         .addr_callback_data = cs,
+         .annotations = cs->annotations,
+      };
 
-         char name[64];
-         snprintf(name, sizeof(name), "%s IB", radv_amdgpu_get_dump_ibs_str(type));
+      char name[64];
+      snprintf(name, sizeof(name), "%s IB", radv_amdgpu_get_dump_ibs_str(type));
 
-         ac_parse_ib(&ib_parser, name);
-      } else {
-         uint32_t *ib_dw = addr_info.cpu_addr;
-         ac_gather_context_rolls(file, &ib_dw, &cs->ib_buffers[0].cdw, 1, cs->annotations, &ws->info);
-      }
+      ac_parse_ib(&ib_parser, name);
    } else {
+      /* Context rolls are gathered from every IB, chained or not. */
       uint32_t *ib_dw_sizes = NULL;
       uint32_t **ibs = NULL;
 
@@ -1495,20 +1491,20 @@ radv_amdgpu_winsys_cs_dump(struct ac_cmdbuf *_cs, FILE *file, const int *trace_i
 
       for (unsigned i = 0; i < cs->num_ib_buffers; i++) {
          struct radv_amdgpu_ib *ib = &cs->ib_buffers[i];
-         char name[64];
          void *mapped;
 
          mapped = radv_buffer_map(&ws->base, ib->bo);
          if (!mapped)
             continue;
 
-         if (cs->num_ib_buffers > 1) {
-            snprintf(name, sizeof(name), "%s IB (chunk %d)", radv_amdgpu_get_dump_ibs_str(type), i);
-         } else {
-            snprintf(name, sizeof(name), "%s IB", radv_amdgpu_get_dump_ibs_str(type));
-         }
-
          if (dump_ibs) {
+            char name[64];
+            if (cs->num_ib_buffers > 1) {
+               snprintf(name, sizeof(name), "%s IB (chunk %d)", radv_amdgpu_get_dump_ibs_str(type), i);
+            } else {
+               snprintf(name, sizeof(name), "%s IB", radv_amdgpu_get_dump_ibs_str(type));
+            }
+
             struct ac_ib_parser ib_parser = {
                .f = file,
                .ib = mapped,
