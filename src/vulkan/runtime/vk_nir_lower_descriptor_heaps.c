@@ -864,10 +864,30 @@ try_lower_heaps_deref_access(nir_builder *b, nir_intrinsic_instr *intrin,
                  glsl_get_explicit_size(type, false);
       }
 
+      uint32_t vec_stride = glsl_get_explicit_stride(deref->type);
+      uint32_t scalar_size = intrin->def.bit_size / 8;
+      bool scalarize = vec_stride > scalar_size;
+      nir_def *val;
+
       b->cursor = nir_before_instr(&intrin->instr);
-      nir_def *val = nir_load_push_constant(b, intrin->def.num_components,
-                                            intrin->def.bit_size,
-                                            offset, .range = range);
+
+      if (scalarize) {
+         nir_def *comps[NIR_MAX_VEC_COMPONENTS];
+
+         for (unsigned i = 0; i < intrin->num_components; i++) {
+            nir_def *comp_offset = nir_iadd_imm(b, offset, i * vec_stride);
+
+            comps[i] = nir_load_push_constant(b, 1, intrin->def.bit_size,
+                                              comp_offset, .range = range);
+         }
+
+         val = nir_vec(b, comps, intrin->num_components);
+      } else {
+         val = nir_load_push_constant(b, intrin->def.num_components,
+                                      intrin->def.bit_size,
+                                      offset, .range = range);
+      }
+
       nir_def_replace(&intrin->def, val);
       return true;
    }
@@ -891,12 +911,35 @@ try_lower_heaps_deref_access(nir_builder *b, nir_intrinsic_instr *intrin,
       uint32_t align_mul, align_offset;
       get_heap_data_align(deref, &align_mul, &align_offset);
 
+      uint32_t vec_stride = glsl_get_explicit_stride(deref->type);
+      uint32_t scalar_size = intrin->def.bit_size / 8;
+      bool scalarize = vec_stride > scalar_size;
+      nir_def *val;
+
       b->cursor = nir_before_instr(&intrin->instr);
-      nir_def *val = nir_load_resource_heap_data(b, intrin->def.num_components,
-                                                 intrin->def.bit_size,
-                                                 heap_offset,
-                                                 .align_mul = align_mul,
-                                                 .align_offset = align_offset);
+
+      if (scalarize) {
+         nir_def *comps[NIR_MAX_VEC_COMPONENTS];
+
+         for (unsigned i = 0; i < intrin->num_components; i++) {
+            uint32_t comp_align_offset = (align_offset + i * vec_stride) % align_mul;
+            nir_def *comp_offset = nir_iadd_imm(b, heap_offset, i * vec_stride);
+
+            comps[i] = nir_load_resource_heap_data(b, 1, intrin->def.bit_size,
+                                                   comp_offset,
+                                                   .align_mul = align_mul,
+                                                   .align_offset = comp_align_offset);
+         }
+
+         val = nir_vec(b, comps, intrin->num_components);
+      } else {
+         val = nir_load_resource_heap_data(b, intrin->def.num_components,
+                                           intrin->def.bit_size,
+                                           heap_offset,
+                                           .align_mul = align_mul,
+                                           .align_offset = align_offset);
+      }
+
       nir_def_replace(&intrin->def, val);
       return true;
    }
