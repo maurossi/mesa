@@ -331,6 +331,35 @@ exec_list_validate(const struct exec_list *list)
 }
 
 /**
+ * Remove all nodes from a to b (inclusive) from their original list and
+ * place them in the list out
+ *
+ * a and b must belong to the same list. out must be empty. a may equal b.
+ */
+static inline void
+exec_list_remove_range(struct exec_list *out,
+                       struct exec_node *a,
+                       struct exec_node *b)
+{
+   assert(exec_list_is_empty(out));
+
+   struct exec_node *before = a->prev;
+   struct exec_node *after = b->next;
+   before->next = after;
+   after->prev = before;
+
+   out->head_sentinel.next = a;
+   a->prev = &out->head_sentinel;
+
+   b->next = &out->tail_sentinel;
+   out->tail_sentinel.prev = b;
+
+#ifndef NDEBUG
+   exec_list_validate(out);
+#endif
+}
+
+/**
  * Iterate through two lists at once.  Stops at the end of the shorter list.
  *
  * This is safe against either current node being removed or replaced.
