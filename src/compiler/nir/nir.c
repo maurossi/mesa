@@ -1964,16 +1964,8 @@ nir_unstructured_start_block(nir_function_impl *impl)
 }
 
 nir_block *
-nir_block_cf_tree_next(nir_block *block)
+nir_block_cf_tree_next_for_validation(nir_block *block)
 {
-   if (block == NULL) {
-      /* nir_foreach_block_safe() will call this function on a NULL block
-       * after the last iteration, but it won't use the result so just return
-       * NULL here.
-       */
-      return NULL;
-   }
-
    assert(block->impl->structured);
 
    nir_cf_node *cf_next = nir_cf_node_next(&block->cf_node);
@@ -2011,13 +2003,8 @@ nir_block_cf_tree_next(nir_block *block)
 }
 
 nir_block *
-nir_block_cf_tree_prev(nir_block *block)
+nir_block_cf_tree_prev_for_validation(nir_block *block)
 {
-   if (block == NULL) {
-      /* do this for consistency with nir_block_cf_tree_next() */
-      return NULL;
-   }
-
    assert(block->impl->structured);
 
    nir_cf_node *cf_prev = nir_cf_node_prev(&block->cf_node);

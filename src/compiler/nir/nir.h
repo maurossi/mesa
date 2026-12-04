@@ -5218,11 +5218,42 @@ nir_block *nir_unstructured_start_block(nir_function_impl *impl);
  * none
  */
 
-nir_block *nir_block_cf_tree_next(nir_block *block);
+static inline nir_block*
+nir_block_cf_tree_next(nir_block *block)
+{
+   if (block == NULL) {
+      /* nir_foreach_block_safe() will call this function on a NULL block
+       * after the last iteration, but it won't use the result so just return
+       * NULL here.
+       */
+      return NULL;
+   }
+
+   /*
+    * The linked list is still valid for unstructured but may have weaker
+    * ordering properties than passes using this function will expect
+    */
+   assert(block->impl->structured);
+
+   return exec_node_data_next(nir_block, block, cf_tree_order);
+}
+
+nir_block *nir_block_cf_tree_next_for_validation(nir_block *block);
 
 /* Performs the opposite of nir_block_cf_tree_next() */
 
-nir_block *nir_block_cf_tree_prev(nir_block *block);
+static inline nir_block*
+nir_block_cf_tree_prev(nir_block *block)
+{
+   if (block == NULL) {
+      /* do this for consistency with nir_block_cf_tree_next() */
+      return NULL;
+   }
+   assert(block->impl->structured);
+   return exec_node_data_prev(nir_block, block, cf_tree_order);
+}
+
+nir_block *nir_block_cf_tree_prev_for_validation(nir_block *block);
 
 /* Gets the first block in a CF node in source-code order */
 

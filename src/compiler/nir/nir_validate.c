@@ -1734,8 +1734,8 @@ validate_block(nir_block *block, validate_state *state)
 
    nir_block *expected_cf_tree_next, *expected_cf_tree_prev;
    if (state->impl->structured) {
-      expected_cf_tree_next = nir_block_cf_tree_next(block);
-      expected_cf_tree_prev = nir_block_cf_tree_prev(block);
+      expected_cf_tree_next = nir_block_cf_tree_next_for_validation(block);
+      expected_cf_tree_prev = nir_block_cf_tree_prev_for_validation(block);
    } else {
       expected_cf_tree_next = (nir_block*) nir_cf_node_next(&block->cf_node);
       expected_cf_tree_prev = (nir_block*) nir_cf_node_prev(&block->cf_node);
