@@ -73,6 +73,9 @@ void si_get_ir_cache_key(struct si_shader *shader, unsigned char ir_blake3_cache
       shader_variant_flags |= 1 << 11;
    if (sel->screen->options.clear_lds)
       shader_variant_flags |= 1 << 12;
+   /* The disassembly is only recorded when it can be printed. */
+   if (sel->screen->options.debug_disassembly || sel->screen->debug_flags & DBG(CHECK_VM))
+      shader_variant_flags |= 1 << 13;
 
    blake3_hasher ctx;
    _mesa_blake3_init(&ctx);
