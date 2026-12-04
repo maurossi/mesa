@@ -494,6 +494,12 @@ _anv_measure_add_secondary(struct anv_cmd_buffer *primary,
       return;
    if (measure == NULL)
       return;
+   /* The secondary may have been recorded before measurement was enabled
+    * (e.g. INTEL_MEASURE=start=N or the control fifo), in which case it has
+    * no measure data to link.
+    */
+   if (secondary->measure == NULL)
+      return;
    if (config->flags & (INTEL_MEASURE_BATCH | INTEL_MEASURE_FRAME))
       /* secondary timing will be contained within the primary */
       return;
