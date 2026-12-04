@@ -1652,6 +1652,9 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
       goto fail;
    }
 
+   /* No-op for AMDGPU, but required for Windows */
+   vk_device_enable_threaded_submit(&device->vk);
+
    device->overallocation_disallowed = overallocation_disallowed;
    mtx_init(&device->overallocation_mutex, mtx_plain);
 
