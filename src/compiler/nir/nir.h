@@ -5207,15 +5207,11 @@ void nir_sort_unstructured_blocks(nir_function_impl *impl);
 nir_block *nir_block_unstructured_next(nir_block *block);
 nir_block *nir_unstructured_start_block(nir_function_impl *impl);
 
-#define nir_foreach_block_unstructured(block, impl)                           \
-   for (nir_block *block = nir_unstructured_start_block(impl); block != NULL; \
-        block = nir_block_unstructured_next(block))
+#define nir_foreach_block_unstructured(block, impl) \
+   foreach_list_typed(nir_block, block, cf_tree_order, &impl->cf_tree_order)
 
-#define nir_foreach_block_unstructured_safe(block, impl)       \
-   for (nir_block *block = nir_unstructured_start_block(impl), \
-                  *next = nir_block_unstructured_next(block);  \
-        block != NULL;                                         \
-        block = next, next = nir_block_unstructured_next(block))
+#define nir_foreach_block_unstructured_safe(block, impl) \
+   foreach_list_typed_safe(nir_block, block, cf_tree_order, &impl->cf_tree_order)
 
 /*
  * finds the next basic block in source-code order, returns NULL if there is
