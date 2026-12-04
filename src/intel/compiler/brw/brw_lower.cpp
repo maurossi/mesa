@@ -47,6 +47,17 @@ brw_lower_scalar_fp64_MAD(brw_shader &s)
    return progress;
 }
 
+static bool
+load_payload_has_aliasing_sources(const brw_load_payload_inst *lp)
+{
+   for (uint8_t i = 0; i < lp->sources; i++) {
+      if (lp->src[i].file == VGRF && lp->src[i].nr == lp->dst.nr)
+         return true;
+   }
+
+   return false;
+}
+
 bool
 brw_lower_load_payload(brw_shader &s)
 {
@@ -65,6 +76,17 @@ brw_lower_load_payload(brw_shader &s)
       const brw_builder ibld(lp);
       const brw_builder ubld = ibld.exec_all();
 
+      /* Emit UNDEF before any GRF not covered by a full-GRF MOV (such as
+       * BAD_FILE padding or sub-GRF types) so liveness still sees a full
+       * write to those GRFs.
+       *
+       * Skip partial LOAD_PAYLOADs (already treated as partial writes by
+       * liveness) and self-aliasing ones (UNDEF would kill a source before
+       * the lowered MOVs read it).
+       */
+      const bool emit_undefs = !lp->is_partial_write() &&
+                               !load_payload_has_aliasing_sources(lp);
+
       for (uint8_t i = 0; i < lp->header_size;) {
          /* Number of header GRFs to initialize at once with a single MOV
           * instruction.
@@ -76,9 +98,12 @@ brw_lower_load_payload(brw_shader &s)
                lp->src[i + 1].equals(byte_offset(lp->src[i], REG_SIZE))))) ?
             2 : 1;
 
-         if (lp->src[i].file != BAD_FILE)
+         if (lp->src[i].file != BAD_FILE) {
             ubld.group(8 * n, 0).MOV(retype(dst, BRW_TYPE_UD),
                                      retype(lp->src[i], BRW_TYPE_UD));
+         } else if (emit_undefs) {
+            ibld.UNDEF(dst)->size_written = n * REG_SIZE;
+         }
 
          dst = byte_offset(dst, n * REG_SIZE);
          i += n;
@@ -86,10 +111,28 @@ brw_lower_load_payload(brw_shader &s)
 
       for (uint8_t i = lp->header_size; i < lp->sources; i++) {
          dst.type = lp->src[i].type;
+         const brw_reg next_dst = offset(dst, ibld, 1);
+
+         if (emit_undefs) {
+            const bool full_write = lp->src[i].file != BAD_FILE &&
+                                    dst.offset % REG_SIZE == 0 &&
+                                    next_dst.offset % REG_SIZE == 0;
+            if (!full_write) {
+               const unsigned u_start = align(dst.offset, REG_SIZE);
+               const unsigned u_end = align(next_dst.offset, REG_SIZE);
+               assert(u_end <= lp->dst.offset + lp->size_written);
+               if (u_end > u_start) {
+                  brw_reg u_dst = lp->dst;
+                  u_dst.offset = u_start;
+                  ibld.UNDEF(u_dst)->size_written = u_end - u_start;
+               }
+            }
+         }
+
          if (lp->src[i].file != BAD_FILE) {
             ibld.MOV(dst, lp->src[i]);
          }
-         dst = offset(dst, ibld, 1);
+         dst = next_dst;
       }
 
       lp->remove();
