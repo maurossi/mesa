@@ -150,7 +150,8 @@ util_draw_indirect_read(struct pipe_context *pipe,
          debug_printf("%s: failed to map indirect draw count buffer\n", __func__);
          return NULL;
       }
-      draw_count = dc_param[0];
+      /* indirect->draw_count is the max draw count (maxdrawcount) */
+      draw_count = MIN2(draw_count, dc_param[0]);
       pipe_buffer_unmap(pipe, dc_transfer);
    }
    if (!draw_count) {
