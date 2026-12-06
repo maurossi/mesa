@@ -809,8 +809,12 @@ d3d12_context_query_init(struct pipe_context *pctx)
    struct d3d12_context *ctx = d3d12_context(pctx);
    list_inithead(&ctx->active_queries);
 
+   /* Keep zero_buffer_memory false: tc_create_query() invokes d3d12_create_query()
+    * on the app thread without tc_sync(), so mapping a new page to clear it would
+    * race on ctx->transfer_pool. All CPU/GPU resolve paths only read [0, curr_query).
+    */
    u_suballocator_init(&ctx->query_allocator, &ctx->base, 4096, 0, PIPE_USAGE_STAGING,
-                         0, true);
+                         0, false);
 
    pctx->create_query = d3d12_create_query;
    pctx->destroy_query = d3d12_release_query;
