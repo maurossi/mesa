@@ -1400,9 +1400,9 @@ valid_access_for_layout(D3D12_BARRIER_LAYOUT layout)
 static D3D12_BARRIER_SYNC
 adjust_sync_for_access(D3D12_BARRIER_SYNC in, D3D12_BARRIER_ACCESS access)
 {
-   /* NO_ACCESS must not add sync */
+   /* NO_ACCESS is compatible with any valid sync scope */
    if (access == D3D12_BARRIER_ACCESS_NO_ACCESS)
-      return D3D12_BARRIER_SYNC_NONE;
+      return in;
    /* SYNC_ALL can be used with any access bits */
    if (in == D3D12_BARRIER_SYNC_ALL)
       return in;
@@ -1676,6 +1676,15 @@ dzn_CmdPipelineBarrier2_enhanced(VkCommandBuffer commandBuffer,
             D3D12_BARRIER_ACCESS_NO_ACCESS :
             translate_access(info->pImageMemoryBarriers[i].dstAccessMask) &
                cmdbuf->valid_access & image->valid_access & layout_after_valid_access;
+
+         /* D3D12 forbids SyncBefore = SYNC_NONE if the subresource was already
+          * accessed or barriered in the same ExecuteCommandLists scope. When
+          * LayoutBefore is UNDEFINED, AccessBefore is NO_ACCESS which allows
+          * SYNC_ALL without tripping layout/access validation.
+          */
+         if (texture_barriers[tbar].LayoutBefore == D3D12_BARRIER_LAYOUT_UNDEFINED &&
+             texture_barriers[tbar].SyncBefore == D3D12_BARRIER_SYNC_NONE)
+            texture_barriers[tbar].SyncBefore = D3D12_BARRIER_SYNC_ALL;
 
          const bool is_3d = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
          texture_barriers[tbar].SyncBefore = adjust_sync_for_access(texture_barriers[tbar].SyncBefore, texture_barriers[tbar].AccessBefore);
@@ -5280,10 +5289,8 @@ dzn_rendering_attachment_initial_transition(struct dzn_cmd_buffer *cmdbuf,
    if (cmdbuf->enhanced_barriers) {
       D3D12_BARRIER_SYNC sync_before = D3D12_BARRIER_SYNC_ALL;
       D3D12_BARRIER_ACCESS access_before = D3D12_BARRIER_ACCESS_COMMON;
-      if (initial_layout->initialLayout == VK_IMAGE_LAYOUT_UNDEFINED) {
-         sync_before = D3D12_BARRIER_SYNC_NONE;
+      if (initial_layout->initialLayout == VK_IMAGE_LAYOUT_UNDEFINED)
          access_before = D3D12_BARRIER_ACCESS_NO_ACCESS;
-      }
 
       D3D12_BARRIER_LAYOUT layout_before = dzn_vk_layout_to_d3d_layout(initial_layout->initialLayout, cmdbuf->type, aspect);
       D3D12_BARRIER_LAYOUT layout_after = dzn_vk_layout_to_d3d_layout(att->imageLayout, cmdbuf->type, aspect);
