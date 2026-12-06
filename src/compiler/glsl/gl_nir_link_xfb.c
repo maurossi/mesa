@@ -113,7 +113,7 @@ gl_nir_link_assign_xfb_resources(const struct gl_constants *consts,
    int buffer_index = 0; /* Corresponds to GL_TRANSFORM_FEEDBACK_BUFFER_INDEX */
    int xfb_buffer =
       (varyings_info->varying_count > 0) ?
-      xfb_info->outputs[0].buffer : 0;
+      varyings_info->varyings[0].buffer : 0;
 
    for (unsigned i = 0; i < varyings_info->varying_count; i++) {
       nir_xfb_varying_info *xfb_varying = &varyings_info->varyings[i];

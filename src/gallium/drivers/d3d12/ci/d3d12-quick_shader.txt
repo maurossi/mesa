@@ -1,9 +1,6 @@
 spec@arb_framebuffer_object@execution@msaa-alpha-to-coverage_alpha-to-one,Fail
 spec@arb_framebuffer_object@execution@msaa-alpha-to-coverage_alpha-to-one_write-z,Fail
 spec@arb_framebuffer_object@execution@msaa-alpha-to-one,Fail
-spec@arb_gl_spirv@execution@queries@program-interface@xfb-name-queries,Fail
-spec@arb_gl_spirv@execution@queries@program-interface@xfb-simple-other-queries,Fail
-spec@arb_gl_spirv@execution@xfb@vs_two_sets_mixing_order,Fail
 spec@arb_gpu_shader5@execution@precise@saturate-min-nan,Fail
 spec@arb_shader_texture_lod@execution@glsl-fs-shadow2dgradarb-07,Fail
 spec@arb_shader_texture_lod@execution@glsl-fs-shadow2dgradarb-cumulative,Fail
