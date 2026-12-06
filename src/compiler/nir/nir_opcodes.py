@@ -1602,6 +1602,14 @@ unop("fcos_mdg", tfloat, "cosf(3.141592653589793 * src0)")
 # additional ALU that NIR may be able to optimize.
 unop("fsin_agx", tfloat, "sinf(src0 * (6.2831853/4.0))")
 
+# etnaviv specific sin and cos
+# These expect their inputs to be divided by pi or by (pi / 2), depending on
+# the core.
+unop("fsin_pi_etna", tfloat, "sinf(3.141592653589793 * src0)")
+unop("fcos_pi_etna", tfloat, "cosf(3.141592653589793 * src0)")
+unop("fsin_half_pi_etna", tfloat, "sinf(1.5707963267948966 * src0)")
+unop("fcos_half_pi_etna", tfloat, "cosf(1.5707963267948966 * src0)")
+
 # AGX specific bitfield extraction from a pair of 32bit registers.
 # src0,src1: the two registers
 # src2: bit position of the LSB of the bitfield
