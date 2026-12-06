@@ -115,6 +115,10 @@ u_suballocator_alloc(struct u_suballocator *allocator, unsigned size,
             struct pipe_transfer *transfer = NULL;
             void *ptr = pipe_buffer_map(pipe, allocator->buffer,
                                         PIPE_MAP_WRITE, &transfer);
+            if (!ptr) {
+               pipe_resource_reference(&allocator->buffer, NULL);
+               goto fail;
+            }
             memset(ptr, 0, allocator->size);
             pipe_buffer_unmap(pipe, transfer);
          }
