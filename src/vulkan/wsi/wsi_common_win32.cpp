@@ -191,10 +191,19 @@ wsi_win32_surface_get_capabilities(VkIcdSurfaceBase *surf,
        * expose more than two image per swapchain.
        */
       caps->surfaceCapabilities.minImageCount = caps->surfaceCapabilities.maxImageCount = 2;
+      /* DXGI CreateSwapChainForComposition does not support
+       * DXGI_ALPHA_MODE_STRAIGHT.
+       */
+      caps->surfaceCapabilities.supportedCompositeAlpha =
+         VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR |
+         VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
    } else {
       caps->surfaceCapabilities.minImageCount = 1;
       /* Software callbacke, there is no real maximum */
       caps->surfaceCapabilities.maxImageCount = 0;
+      /* GDI StretchBlt is opaque-only. */
+      caps->surfaceCapabilities.supportedCompositeAlpha =
+         VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
    }
 
    caps->surfaceCapabilities.currentExtent = {
@@ -210,11 +219,6 @@ wsi_win32_surface_get_capabilities(VkIcdSurfaceBase *surf,
    caps->surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
    caps->surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
    caps->surfaceCapabilities.maxImageArrayLayers = 1;
-
-   caps->surfaceCapabilities.supportedCompositeAlpha =
-      VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR |
-      VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR |
-      VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
 
    VkImageUsageFlags image_usage = wsi_caps_get_image_usage();
 
@@ -895,9 +899,6 @@ wsi_win32_surface_create_swapchain_dxgi(
       break;
    case VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR:
       alpha_mode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-      break;
-   case VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR:
-      alpha_mode = DXGI_ALPHA_MODE_STRAIGHT;
       break;
    default:
       alpha_mode = DXGI_ALPHA_MODE_UNSPECIFIED;
