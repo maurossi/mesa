@@ -1111,7 +1111,7 @@ d3d12_set_sampler_views(struct pipe_context *pctx,
 
       if (views[i]) {
          dxil_wrap_sampler_state &wss = ctx->tex_wrap_states[shader_type][start_slot + i];
-         dxil_texture_swizzle_state &swizzle_state = ctx->tex_swizzle_state[shader_type][i];
+         dxil_texture_swizzle_state &swizzle_state = ctx->tex_swizzle_state[shader_type][start_slot + i];
          if (util_format_is_pure_integer(views[i]->format)) {
             ctx->has_int_samplers |= shader_bit;
             wss.is_int_sampler = 1;
