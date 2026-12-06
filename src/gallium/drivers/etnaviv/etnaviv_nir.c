@@ -81,42 +81,24 @@ etna_lower_io(nir_shader *shader, struct etna_shader_variant *v)
 }
 
 static bool
-etna_lower_alu_impl(nir_function_impl *impl, bool has_new_transcendentals)
+etna_lower_alu_impl(nir_function_impl *impl)
 {
    nir_shader *shader = impl->function->shader;
    bool progress = false;
 
-   nir_builder b = nir_builder_create(impl);
-
-   /* in a seperate loop so we can apply the multiple-uniform logic to the new fmul */
    nir_foreach_block(block, impl) {
       nir_foreach_instr_safe(instr, block) {
          if (instr->type != nir_instr_type_alu)
             continue;
 
          nir_alu_instr *alu = nir_instr_as_alu(instr);
-         /* multiply sin/cos src by constant
-          * TODO: do this earlier (but it breaks const_prop opt)
-          */
-         if (alu->op == nir_op_fsin || alu->op == nir_op_fcos) {
-            b.cursor = nir_before_instr(instr);
-
-            nir_def *imm = has_new_transcendentals ?
-               nir_imm_float(&b, 1.0 / M_PI) :
-               nir_imm_float(&b, 2.0 / M_PI);
-
-            nir_src_rewrite(&alu->src[0].src,
-                            nir_fmul(&b, alu->src[0].src.ssa, imm));
-
-            progress = true;
-         }
 
          /* change transcendental ops to vec2 and insert vec1 mul for the result
           * TODO: do this earlier (but it breaks with optimizations)
           */
-         if (has_new_transcendentals && (
-             alu->op == nir_op_fdiv || alu->op == nir_op_flog2 ||
-             alu->op == nir_op_fsin || alu->op == nir_op_fcos)) {
+         if (alu->op == nir_op_fdiv || alu->op == nir_op_flog2 ||
+             alu->op == nir_op_fsin_pi_etna ||
+             alu->op == nir_op_fcos_pi_etna) {
             nir_def *ssa = &alu->def;
 
             assert(ssa->num_components == 1);
@@ -142,15 +124,51 @@ etna_lower_alu_impl(nir_function_impl *impl, bool has_new_transcendentals)
 }
 
 bool
-etna_lower_alu(nir_shader *shader, bool has_new_transcendentals)
+etna_lower_alu(nir_shader *shader)
 {
    bool progress = false;
 
    nir_foreach_function_impl(impl, shader) {
-      progress |= etna_lower_alu_impl(impl, has_new_transcendentals);
+      progress |= etna_lower_alu_impl(impl);
    }
 
    return progress;
+}
+
+static bool
+lower_sin_cos(nir_builder *b, nir_alu_instr *alu, void *data)
+{
+   const struct etna_core_info *info = data;
+   const bool unit_pi =
+      etna_core_has_feature(info, ETNA_FEATURE_HAS_FAST_TRANSCENDENTALS);
+   nir_op op;
+
+   switch (alu->op) {
+   case nir_op_fsin:
+      op = unit_pi ? nir_op_fsin_pi_etna : nir_op_fsin_half_pi_etna;
+      break;
+   case nir_op_fcos:
+      op = unit_pi ? nir_op_fcos_pi_etna : nir_op_fcos_half_pi_etna;
+      break;
+   default:
+      return false;
+   }
+
+   b->cursor = nir_before_instr(&alu->instr);
+   b->fp_math_ctrl = alu->fp_math_ctrl;
+
+   nir_def *src = nir_fmul_imm(b, nir_ssa_for_alu_src(b, alu, 0),
+                               unit_pi ? 1.0 / M_PI : 2.0 / M_PI);
+   nir_def_replace(&alu->def, nir_build_alu1(b, op, src));
+
+   return true;
+}
+
+bool
+etna_nir_lower_sin_cos(nir_shader *shader, const struct etna_core_info *info)
+{
+   return nir_shader_alu_pass(shader, lower_sin_cos,
+                              nir_metadata_control_flow, (void *)info);
 }
 
 static bool

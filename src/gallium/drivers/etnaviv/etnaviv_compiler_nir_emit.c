@@ -54,7 +54,9 @@ static const struct etna_op_info etna_ops[] = {
    OP(fdot2, DP2), OP(fdot3, DP3), OP(fdot4, DP4),
    OPC(fmin, SELECT, GT), OPC(fmax, SELECT, LT),
    OP(ffract, FRC), OP(frcp, RCP), OP(frsq, RSQ),
-   OP(fsqrt, SQRT), OP(fsin, SIN), OP(fcos, COS),
+   OP(fsqrt, SQRT),
+   OP(fsin_pi_etna, SIN), OP(fcos_pi_etna, COS),
+   OP(fsin_half_pi_etna, SIN), OP(fcos_half_pi_etna, COS),
    OP(fsign, SIGN), OP(ffloor, FLOOR), OP(fceil, CEIL),
    OP(flog2, LOG), OP(fexp2, EXP),
    OPC(seq, SET, EQ), OPC(sne, SET, NE), OPC(sge, SET, GE), OPC(slt, SET, LT),
@@ -179,11 +181,13 @@ etna_emit_alu(struct etna_compile *c, nir_alu_instr *alu, struct etna_inst_dst d
    switch (op) {
    case nir_op_fdiv:
    case nir_op_flog2:
-   case nir_op_fsin:
-   case nir_op_fcos:
+   case nir_op_fsin_pi_etna:
+   case nir_op_fcos_pi_etna:
       if (etna_core_has_feature(c->info, ETNA_FEATURE_HAS_FAST_TRANSCENDENTALS))
          inst.rounding = ISA_ROUNDING_RTZ;
       FALLTHROUGH;
+   case nir_op_fsin_half_pi_etna:
+   case nir_op_fcos_half_pi_etna:
    case nir_op_frsq:
    case nir_op_frcp:
    case nir_op_fexp2:

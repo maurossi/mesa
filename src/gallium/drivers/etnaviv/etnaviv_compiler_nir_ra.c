@@ -155,8 +155,8 @@ etna_ra_assign(struct etna_compile *c, nir_shader *shader)
          switch (nir_instr_as_alu(instr)->op) {
          case nir_op_fdiv:
          case nir_op_flog2:
-         case nir_op_fsin:
-         case nir_op_fcos:
+         case nir_op_fsin_pi_etna:
+         case nir_op_fcos_pi_etna:
             comp = REG_CLASS_VIRT_VEC2T;
             break;
          default:
