@@ -382,7 +382,7 @@ dzn_cmd_buffer_restore_layout(struct dzn_cmd_buffer *cmdbuf,
 {
    if (needed_layout != restore_layout) {
       dzn_cmd_buffer_image_barrier(cmdbuf, image,
-                                   sync, D3D12_BARRIER_SYNC_COPY,
+                                   sync, D3D12_BARRIER_SYNC_ALL,
                                    access, D3D12_BARRIER_ACCESS_COMMON,
                                    needed_layout, restore_layout, range);
    }
