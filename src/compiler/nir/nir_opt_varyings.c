@@ -5892,6 +5892,10 @@ default_varying_estimate_instr_cost(nir_instr *instr)
       case nir_op_fcos:
       case nir_op_fsin_normalized_2_pi:
       case nir_op_fcos_normalized_2_pi:
+      case nir_op_fsin_pi_etna:
+      case nir_op_fcos_pi_etna:
+      case nir_op_fsin_half_pi_etna:
+      case nir_op_fcos_half_pi_etna:
       case nir_op_ftanh:
          /* FP64 is usually much slower. */
          return dst_bit_size == 64 ? 32 : 4;

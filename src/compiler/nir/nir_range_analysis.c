@@ -839,6 +839,10 @@ process_fp_query(struct analysis_state *state, struct analysis_query *aq, void *
       case nir_op_fcos:
       case nir_op_fsin_normalized_2_pi:
       case nir_op_fcos_normalized_2_pi:
+      case nir_op_fsin_pi_etna:
+      case nir_op_fcos_pi_etna:
+      case nir_op_fsin_half_pi_etna:
+      case nir_op_fcos_half_pi_etna:
       case nir_op_ftanh:
       case nir_op_f2f16:
       case nir_op_f2f16_rtz:
@@ -1248,7 +1252,11 @@ process_fp_query(struct analysis_state *state, struct analysis_query *aq, void *
    case nir_op_fsin:
    case nir_op_fcos:
    case nir_op_fsin_normalized_2_pi:
-   case nir_op_fcos_normalized_2_pi: {
+   case nir_op_fcos_normalized_2_pi:
+   case nir_op_fsin_pi_etna:
+   case nir_op_fcos_pi_etna:
+   case nir_op_fsin_half_pi_etna:
+   case nir_op_fcos_half_pi_etna: {
       /* [-1, +1], and sin/cos(Inf) is NaN */
       r = FP_CLASS_NEG_ONE | FP_CLASS_LT_ZERO_GT_NEG_ONE | FP_CLASS_ANY_ZERO |
           FP_CLASS_GT_ZERO_LT_POS_ONE | FP_CLASS_POS_ONE | FP_CLASS_NON_INTEGRAL;
