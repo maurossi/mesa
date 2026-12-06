@@ -932,10 +932,29 @@ d3d12_draw_vbo(struct pipe_context *pctx,
    enum d3d12_surface_conversion_mode conversion_modes[PIPE_MAX_COLOR_BUFS] = {};
    struct pipe_draw_indirect_info patched_indirect = {};
 
+   struct d3d12_shader_selector *fs = ctx->gfx_stages[MESA_SHADER_FRAGMENT];
+   bool has_user_gs = ctx->gfx_stages[MESA_SHADER_GEOMETRY] != NULL &&
+                      !ctx->gfx_stages[MESA_SHADER_GEOMETRY]->is_variant;
+   bool flatshade_first = ctx->gfx_pipeline_state.rast &&
+                          ctx->gfx_pipeline_state.rast->base.flatshade_first;
+   /* D3D12 resets triangle-strip parity on strip cuts without resetting
+    * SV_PrimitiveID, breaking SV_PrimitiveID % 2 parity tracking in
+    * d3d12_emit_triangles(), and delivers odd strip triangles to GS in
+    * (v1, v3, v2) order instead of OpenGL (v2, v1, v3). Expand restart
+    * strips to triangles via primconvert when vertex ordering/parity matters.
+    */
+   bool needs_tri_strip_primconvert =
+      dinfo->index_size > 0 && dinfo->primitive_restart &&
+      dinfo->mode == MESA_PRIM_TRIANGLE_STRIP &&
+      (has_user_gs ||
+       ctx->gfx_pipeline_state.num_so_targets > 0 ||
+       (fs && fs->has_flat_inputs && ctx->gfx_pipeline_state.rast && !flatshade_first));
+
    if (!prim_supported((enum mesa_prim)dinfo->mode) ||
        dinfo->index_size == 1 ||
        (dinfo->primitive_restart && dinfo->restart_index != 0xffff &&
-        dinfo->restart_index != 0xffffffff)) {
+        dinfo->restart_index != 0xffffffff) ||
+       needs_tri_strip_primconvert) {
 
       if (!dinfo->primitive_restart &&
           !indirect &&
@@ -944,7 +963,11 @@ d3d12_draw_vbo(struct pipe_context *pctx,
 
       enum mesa_prim saved_initial_api_prim = ctx->initial_api_prim;
       ctx->initial_api_prim = (enum mesa_prim)dinfo->mode;
-      util_primconvert_save_rasterizer_state(ctx->primconvert, &ctx->gfx_pipeline_state.rast->base);
+      /* OpenGL GS input ordering for strips/fans is fixed to PV_LAST
+       * regardless of glProvokingVertex().
+       */
+      util_primconvert_save_flatshade_first(ctx->primconvert,
+                                            has_user_gs ? false : flatshade_first);
       util_primconvert_draw_vbo(ctx->primconvert, dinfo, drawid_offset, indirect, draws, num_draws);
       ctx->initial_api_prim = saved_initial_api_prim;
       return;
