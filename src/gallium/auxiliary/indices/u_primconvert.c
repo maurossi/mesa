@@ -321,8 +321,10 @@ util_primconvert_draw_vbo(struct primconvert_context *pc,
       if (!new_draws)
          return;
 
-      for (unsigned i = 0; i < draw_count; i++)
-         util_primconvert_draw_single_vbo(pc, &new_draws[i].info, drawid_offset + i, &new_draws[i].draw);
+      for (unsigned i = 0; i < draw_count; i++) {
+         if (new_draws[i].draw.count && new_draws[i].info.instance_count)
+            util_primconvert_draw_single_vbo(pc, &new_draws[i].info, drawid_offset + i, &new_draws[i].draw);
+      }
       free(new_draws);
    } else {
       unsigned drawid = drawid_offset;
