@@ -3467,13 +3467,16 @@ dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
 
       bool ok = true;
       uint32_t layer_count = dzn_get_layer_count(src, &region->srcSubresource);
+      uint32_t dst_base_slice =
+         dst->vk.image_type == VK_IMAGE_TYPE_3D ?
+         region->dstOffset.z : region->dstSubresource.baseArrayLayer;
       for (uint32_t layer = 0; layer < layer_count && ok; layer++) {
          float src_z_coord = layer;
 
          dzn_cmd_buffer_blit_prepare_dst_view(cmdbuf,
                                               dst, dst_format, aspect,
                                               region->dstSubresource.mipLevel,
-                                              region->dstSubresource.baseArrayLayer + layer,
+                                              dst_base_slice + layer,
                                               dst_offset);
          ID3D12GraphicsCommandList1_SetGraphicsRoot32BitConstants(cmdbuf->cmdlist, 1, 1, &src_z_coord, 16);
          if (!device->support_static_samplers) {
@@ -5088,6 +5091,10 @@ dzn_cmd_buffer_resolve_rendering_attachment_via_blit(struct dzn_cmd_buffer *cmdb
          .baseArrayLayer = dst_range->baseArrayLayer,
          .layerCount = dst_range->layerCount,
       },
+      .dstOffset = {
+         .z = att->resolve.iview->vk.image->image_type == VK_IMAGE_TYPE_3D ?
+              (int32_t)att->resolve.iview->vk.base_array_layer : 0,
+      },
    };
    VkResolveImageInfo2 resolve_info = {
       .sType = VK_STRUCTURE_TYPE_RESOLVE_IMAGE_INFO_2,
@@ -5168,7 +5175,9 @@ dzn_cmd_buffer_resolve_rendering_attachment(struct dzn_cmd_buffer *cmdbuf,
        /* Resolve modes other than average are poorly tested / buggy */
        att->resolve.mode != VK_RESOLVE_MODE_AVERAGE_BIT ||
        /* D3D resolve API can't go from (e.g.) D32S8X24 to D32 */
-       src->vk.view_format != dst->vk.view_format) {
+       src->vk.view_format != dst->vk.view_format ||
+       /* D3D resolve API requires matching resource dimensions */
+       src_img->desc.Dimension != dst_img->desc.Dimension) {
       dzn_cmd_buffer_resolve_rendering_attachment_via_blit(cmdbuf, att, aspect, &src_range, &dst_range);
       return;
    }
