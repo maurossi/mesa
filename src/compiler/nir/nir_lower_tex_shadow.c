@@ -129,8 +129,31 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
       swizzle = options->tex_swizzles[sampler_binding];
    }
 
+   const unsigned swz[4] = {
+      swizzle.swizzle_r,
+      swizzle.swizzle_g,
+      swizzle.swizzle_b,
+      swizzle.swizzle_a,
+   };
+
    const bool gather = tex->op == nir_texop_tg4;
-   nir_def *value = gather ? &tex->def : nir_channel(b, &tex->def, 0);
+   nir_def *value;
+   if (gather) {
+      value = &tex->def;
+   } else {
+      /* The hardware sampler view may have already applied tex_swizzles when
+       * sampling without comparison, so read the first channel that maps to
+       * component 0 (red/depth) rather than assuming channel 0.
+       */
+      unsigned tex_r_channel = 0;
+      for (unsigned i = 0; i < 4; i++) {
+         if (swz[i] == 0) {
+            tex_r_channel = i;
+            break;
+         }
+      }
+      value = nir_channel(b, &tex->def, tex_r_channel);
+   }
 
    nir_def *result = nir_b2f32(b, nir_compare_func(b, compare_func, cmp, value));
    nir_def *one = nir_imm_float(b, 1.0);
@@ -144,18 +167,18 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
       /* A shadow gather returns the compare result of each of the four
        * texels, so only the red swizzle applies.
        */
-      result = lookup[swizzle.swizzle_r];
+      assert(swz[0] < ARRAY_SIZE(lookup));
+      result = lookup[swz[0]];
 
       /* NEVER, ALWAYS and the constant swizzles are scalar */
       if (result->num_components == 1)
          result = nir_replicate(b, result, 4);
    } else {
-      nir_def *r[4] = {
-         lookup[swizzle.swizzle_r],
-         lookup[swizzle.swizzle_g],
-         lookup[swizzle.swizzle_b],
-         lookup[swizzle.swizzle_a],
-      };
+      nir_def *r[4];
+      for (unsigned i = 0; i < 4; i++) {
+         assert(swz[i] < ARRAY_SIZE(lookup));
+         r[i] = lookup[swz[i]];
+      }
 
       result = nir_vec(b, r, num_components);
    }
