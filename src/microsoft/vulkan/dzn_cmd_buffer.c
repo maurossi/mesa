@@ -160,7 +160,8 @@ dzn_cmd_buffer_queue_image_range_state_transition(struct dzn_cmd_buffer *cmdbuf,
 
    dzn_foreach_aspect(aspect, range->aspectMask) {
       uint32_t first_barrier = 0, barrier_count = 0;
-      uint32_t layer_count = dzn_get_layer_count(image, range);
+      uint32_t layer_count = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ?
+                             1 : dzn_get_layer_count(image, range);
       uint32_t level_count = dzn_get_level_count(image, range);
       for (uint32_t layer = 0; layer < layer_count; layer++) {
          uint32_t subres = dzn_image_range_get_subresource_index(image, range, aspect, 0, layer);
@@ -219,7 +220,8 @@ dzn_cmd_buffer_queue_image_range_layout_transition(struct dzn_cmd_buffer *cmdbuf
          dzn_image_layout_to_state(image, old_layout, aspect, cmdbuf->type);
 
       uint32_t first_barrier = 0, barrier_count = 0;
-      uint32_t layer_count = dzn_get_layer_count(image, range);
+      uint32_t layer_count = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ?
+                             1 : dzn_get_layer_count(image, range);
       uint32_t level_count = dzn_get_level_count(image, range);
       for (uint32_t layer = 0; layer < layer_count; layer++) {
          uint32_t subres = dzn_image_range_get_subresource_index(image, range, aspect, 0, layer);
@@ -314,6 +316,7 @@ dzn_cmd_buffer_image_barrier(struct dzn_cmd_buffer *cmdbuf,
                              const VkImageSubresourceRange *range)
 {
    assert(cmdbuf->enhanced_barriers);
+   bool is_3d = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
    uint32_t first_plane = (range->aspectMask == VK_IMAGE_ASPECT_STENCIL_BIT) ? 1 : 0;
    uint32_t plane_count = first_plane == 0 && (range->aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) ? 2 : 1;
    D3D12_TEXTURE_BARRIER texture = {
@@ -323,8 +326,8 @@ dzn_cmd_buffer_image_barrier(struct dzn_cmd_buffer *cmdbuf,
       .AccessAfter = access_after,
       .LayoutBefore = layout_before,
       .LayoutAfter = layout_after,
-      .Subresources.FirstArraySlice = range->baseArrayLayer,
-      .Subresources.NumArraySlices = dzn_get_layer_count(image, range),
+      .Subresources.FirstArraySlice = is_3d ? 0 : range->baseArrayLayer,
+      .Subresources.NumArraySlices = is_3d ? 1 : dzn_get_layer_count(image, range),
       .Subresources.IndexOrFirstMipLevel = range->baseMipLevel,
       .Subresources.NumMipLevels = dzn_get_level_count(image, range),
       .Subresources.FirstPlane = first_plane,
@@ -1674,10 +1677,11 @@ dzn_CmdPipelineBarrier2_enhanced(VkCommandBuffer commandBuffer,
             translate_access(info->pImageMemoryBarriers[i].dstAccessMask) &
                cmdbuf->valid_access & image->valid_access & layout_after_valid_access;
 
+         const bool is_3d = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
          texture_barriers[tbar].SyncBefore = adjust_sync_for_access(texture_barriers[tbar].SyncBefore, texture_barriers[tbar].AccessBefore);
          texture_barriers[tbar].SyncAfter = adjust_sync_for_access(texture_barriers[tbar].SyncAfter, texture_barriers[tbar].AccessAfter);
-         texture_barriers[tbar].Subresources.FirstArraySlice = range->baseArrayLayer;
-         texture_barriers[tbar].Subresources.NumArraySlices = dzn_get_layer_count(image, range);
+         texture_barriers[tbar].Subresources.FirstArraySlice = is_3d ? 0 : range->baseArrayLayer;
+         texture_barriers[tbar].Subresources.NumArraySlices = is_3d ? 1 : dzn_get_layer_count(image, range);
          texture_barriers[tbar].Subresources.IndexOrFirstMipLevel = range->baseMipLevel;
          texture_barriers[tbar].Subresources.NumMipLevels = dzn_get_level_count(image, range);
          texture_barriers[tbar].Subresources.FirstPlane = aspect_idx;

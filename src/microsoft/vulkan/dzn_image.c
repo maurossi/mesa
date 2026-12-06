@@ -457,9 +457,11 @@ dzn_image_range_get_subresource_index(const struct dzn_image *image,
 {
    int planeSlice =
       aspect == VK_IMAGE_ASPECT_STENCIL_BIT ? 1 : 0;
+   uint32_t array_slice = image->desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ?
+                          0 : subres->baseArrayLayer + layer;
 
    return subres->baseMipLevel + level +
-          ((subres->baseArrayLayer + layer) * image->desc.MipLevels) +
+          (array_slice * image->desc.MipLevels) +
           (planeSlice * image->desc.MipLevels * image->desc.DepthOrArraySize);
 }
 
