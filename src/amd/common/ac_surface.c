@@ -2001,7 +2001,7 @@ static void gfx6_fill_addr_info_from_surf(const struct ac_addrlib *const addrlib
     * for shared resources. This is for 2D tiling only.
     */
    if (!(surf->flags & RADEON_SURF_Z_OR_SBUFFER) &&
-       AddrSurfInfoIn->tileMode >= ADDR_TM_2D_TILED_THIN1 && surf->u.legacy.bankw &&
+       AddrSurfInfoIn->tileMode == ADDR_TM_2D_TILED_THIN1 && surf->u.legacy.bankw &&
        surf->u.legacy.bankh && surf->u.legacy.mtilea && surf->u.legacy.tile_split) {
       /* If any of these parameters are incorrect, the calculation
        * will fail.
