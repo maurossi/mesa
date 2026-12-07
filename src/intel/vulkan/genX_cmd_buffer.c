@@ -5423,6 +5423,8 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
     */
    VkAccessFlags2 src_flags = 0;
    VkAccessFlags2 dst_flags = 0;
+   VkAccessFlags2 expanded_src_flags = 0;
+   VkAccessFlags2 expanded_dst_flags = 0;
 
    VkAccessFlags3KHR src_flags3 = 0;
    VkAccessFlags3KHR dst_flags3 = 0;
@@ -5450,8 +5452,18 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
             dst_flags3 |= barrier3->dstAccessMask3;
          }
 
+         VkAccessFlags2 expanded_src_access =
+            vk_expand_src_access_flags2(mem_barrier->srcStageMask,
+                                        mem_barrier->srcAccessMask);
+         VkAccessFlags2 expanded_dst_access =
+            vk_expand_dst_access_flags2(mem_barrier->dstStageMask,
+                                        mem_barrier->dstAccessMask);
+
          src_flags |= mem_barrier->srcAccessMask;
          dst_flags |= mem_barrier->dstAccessMask;
+
+         expanded_src_flags |= expanded_src_access;
+         expanded_dst_flags |= expanded_dst_access;
 
          src_stages |= mem_barrier->srcStageMask;
          dst_stages |= mem_barrier->dstStageMask;
@@ -5460,7 +5472,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
           * command (including queries).
           */
          if (stage_is_shader(mem_barrier->srcStageMask) &&
-             mask_is_shader_write(mem_barrier->srcAccessMask,
+             mask_is_shader_write(expanded_src_access,
                                   barrier3 ? barrier3->srcAccessMask3 : 0) &&
              stage_is_transfer(mem_barrier->dstStageMask)) {
             cmd_buffer->state.queries.buffer_write_bits |=
@@ -5468,7 +5480,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          }
 
          if (stage_is_transfer(mem_barrier->srcStageMask) &&
-             mask_is_transfer_write(mem_barrier->srcAccessMask) &&
+             mask_is_transfer_write(expanded_src_access) &&
              cmd_buffer_has_pending_copy_query(cmd_buffer))
             flush_query_copies = true;
 
@@ -5476,7 +5488,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          /* There's no way of knowing if this memory barrier is related to
           * sparse buffers! This is pretty horrible.
           */
-         if (mask_is_write(src_flags,
+         if (mask_is_write(expanded_src_access,
                            barrier3 ? barrier3->srcAccessMask3 : 0) &&
              p_atomic_read(&device->num_sparse_resources) > 0)
             apply_sparse_flushes = true;
@@ -5495,8 +5507,18 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
             dst_flags3 |= barrier3->dstAccessMask3;
          }
 
+         VkAccessFlags2 expanded_src_access =
+            vk_expand_src_access_flags2(buf_barrier->srcStageMask,
+                                        buf_barrier->srcAccessMask);
+         VkAccessFlags2 expanded_dst_access =
+            vk_expand_dst_access_flags2(buf_barrier->dstStageMask,
+                                        buf_barrier->dstAccessMask);
+
          src_flags |= buf_barrier->srcAccessMask;
          dst_flags |= buf_barrier->dstAccessMask;
+
+         expanded_src_flags |= expanded_src_access;
+         expanded_dst_flags |= expanded_dst_access;
 
          src_stages |= buf_barrier->srcStageMask;
          dst_stages |= buf_barrier->dstStageMask;
@@ -5505,7 +5527,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
           * command (including queries).
           */
          if (stage_is_shader(buf_barrier->srcStageMask) &&
-             mask_is_shader_write(buf_barrier->srcAccessMask,
+             mask_is_shader_write(expanded_src_access,
                                   barrier3 ? barrier3->srcAccessMask3 : 0) &&
              stage_is_transfer(buf_barrier->dstStageMask)) {
             cmd_buffer->state.queries.buffer_write_bits |=
@@ -5513,7 +5535,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          }
 
          if (stage_is_transfer(buf_barrier->srcStageMask) &&
-             mask_is_transfer_write(buf_barrier->srcAccessMask) &&
+             mask_is_transfer_write(expanded_src_access) &&
              cmd_buffer_has_pending_copy_query(cmd_buffer))
             flush_query_copies = true;
 
@@ -5521,7 +5543,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          ANV_FROM_HANDLE(anv_buffer, buffer, buf_barrier->buffer);
 
          if (anv_buffer_is_sparse(buffer) &&
-             mask_is_write(src_flags, barrier3 ? barrier3->srcAccessMask3 : 0))
+             mask_is_write(expanded_src_access, barrier3 ? barrier3->srcAccessMask3 : 0))
             apply_sparse_flushes = true;
 #endif
       }
@@ -5538,8 +5560,18 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
             dst_flags3 |= barrier3->dstAccessMask3;
          }
 
+         VkAccessFlags2 expanded_src_access =
+            vk_expand_src_access_flags2(img_barrier->srcStageMask,
+                                        img_barrier->srcAccessMask);
+         VkAccessFlags2 expanded_dst_access =
+            vk_expand_dst_access_flags2(img_barrier->dstStageMask,
+                                        img_barrier->dstAccessMask);
+
          src_flags |= img_barrier->srcAccessMask;
          dst_flags |= img_barrier->dstAccessMask;
+
+         expanded_src_flags |= expanded_src_access;
+         expanded_dst_flags |= expanded_dst_access;
 
          src_stages |= img_barrier->srcStageMask;
          dst_stages |= img_barrier->dstStageMask;
@@ -5687,8 +5719,18 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
             dst_flags3 |= barrier3->dstAccessMask3;
          }
 
+         VkAccessFlags2 expanded_src_access =
+            vk_expand_src_access_flags2(mem_barrier->srcStageMask,
+                                        mem_barrier->srcAccessMask);
+         VkAccessFlags2 expanded_dst_access =
+            vk_expand_dst_access_flags2(mem_barrier->dstStageMask,
+                                        mem_barrier->dstAccessMask);
+
          src_flags |= mem_barrier->srcAccessMask;
          dst_flags |= mem_barrier->dstAccessMask;
+
+         expanded_src_flags |= expanded_src_access;
+         expanded_dst_flags |= expanded_dst_access;
 
          src_stages |= mem_barrier->srcStageMask;
          dst_stages |= mem_barrier->dstStageMask;
@@ -5697,7 +5739,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
           * command (including queries).
           */
          if (stage_is_shader(mem_barrier->srcStageMask) &&
-             mask_is_shader_write(mem_barrier->srcAccessMask,
+             mask_is_shader_write(expanded_src_access,
                                   barrier3 ? barrier3->srcAccessMask3 : 0) &&
              stage_is_transfer(mem_barrier->dstStageMask)) {
             cmd_buffer->state.queries.buffer_write_bits |=
@@ -5705,7 +5747,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          }
 
          if (stage_is_transfer(mem_barrier->srcStageMask) &&
-             mask_is_transfer_write(mem_barrier->srcAccessMask) &&
+             mask_is_transfer_write(expanded_src_access) &&
              cmd_buffer_has_pending_copy_query(cmd_buffer))
             flush_query_copies = true;
 
@@ -5713,7 +5755,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
          /* There's no way of knowing if this memory barrier is related to
           * sparse buffers! This is pretty horrible.
           */
-         if (mask_is_write(src_flags,
+         if (mask_is_write(expanded_src_flags,
                            barrier3 ? barrier3->srcAccessMask3 : 0) &&
              p_atomic_read(&device->num_sparse_resources) > 0)
             apply_sparse_flushes = true;
@@ -5724,9 +5766,21 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
    src_stages = vk_expand_src_stage_flags2(src_stages);
    dst_stages = vk_expand_dst_stage_flags2(dst_stages);
 
+   /* Ignore implicit DGC flags if requested (avoid L3 flush for CS command
+    * reads)
+    */
+   if (cmd_buffer->device->physical->drirc.perf.ignore_implicit_dgc_access_mask) {
+      if (!(src_flags & VK_ACCESS_2_COMMAND_PREPROCESS_WRITE_BIT_EXT) &&
+          (expanded_src_flags & VK_ACCESS_2_COMMAND_PREPROCESS_WRITE_BIT_EXT))
+         expanded_src_flags &= ~VK_ACCESS_2_COMMAND_PREPROCESS_WRITE_BIT_EXT;
+      if (!(dst_flags & VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT) &&
+          (expanded_dst_flags & VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT))
+         expanded_dst_flags &= ~VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT;
+   }
+
    enum anv_pipe_bits bits =
-      anv_pipe_flush_bits_for_access_flags(cmd_buffer, src_flags, src_flags3) |
-      anv_pipe_invalidate_bits_for_access_flags(cmd_buffer, dst_flags, dst_flags3);
+      anv_pipe_flush_bits_for_access_flags(cmd_buffer, expanded_src_flags, src_flags3) |
+      anv_pipe_invalidate_bits_for_access_flags(cmd_buffer, expanded_dst_flags, dst_flags3);
 
    /* Copies from query pools are executed with a shader writing through the
     * dataport.
@@ -5765,7 +5819,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
                ANV_PIPE_HDC_PIPELINE_FLUSH_BIT : ANV_PIPE_DATA_CACHE_FLUSH_BIT);
    }
 
-   if (dst_flags & VK_ACCESS_INDIRECT_COMMAND_READ_BIT) {
+   if (expanded_dst_flags & VK_ACCESS_INDIRECT_COMMAND_READ_BIT) {
       genX(cmd_buffer_flush_generated_draws)(cmd_buffer);
 #if GFX_VER >= 20
       cmd_buffer->state.mi_indirect_data_needs_cs_stall = true;
