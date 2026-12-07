@@ -4176,21 +4176,13 @@ nir_impl_last_block(nir_function_impl *impl)
 static inline nir_cf_node *
 nir_cf_node_next(nir_cf_node *node)
 {
-   struct exec_node *next = exec_node_get_next(&node->node);
-   if (exec_node_is_tail_sentinel(next))
-      return NULL;
-   else
-      return exec_node_data(nir_cf_node, next, node);
+   return exec_node_data_next(nir_cf_node, node, node);
 }
 
 static inline nir_cf_node *
 nir_cf_node_prev(nir_cf_node *node)
 {
-   struct exec_node *prev = exec_node_get_prev(&node->node);
-   if (exec_node_is_head_sentinel(prev))
-      return NULL;
-   else
-      return exec_node_data(nir_cf_node, prev, node);
+   return exec_node_data_prev(nir_cf_node, node, node);
 }
 
 static inline bool
