@@ -1591,7 +1591,7 @@ dzn_graphics_pipeline_translate_zsa(struct dzn_device *device,
       (in_zsa->depthTestEnable || in_zsa->depthBoundsTestEnable);
    if (desc.DepthEnable) {
       desc.DepthWriteMask =
-         in_zsa->depthWriteEnable ?
+         (in_zsa->depthTestEnable && in_zsa->depthWriteEnable) ?
          D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
       desc.DepthFunc =
          in_zsa->depthTestEnable ?
