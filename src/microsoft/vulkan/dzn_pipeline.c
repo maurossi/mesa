@@ -1507,14 +1507,15 @@ translate_stencil_test(struct dzn_graphics_pipeline *pipeline,
    else
       pipeline->zsa.stencil_test.back.compare_mask = 0;
 
+   bool depth_test = out->DepthEnable && in_zsa->depthTestEnable;
    bool back_wr_uses_ref =
       !(in->pRasterizationState->cullMode & VK_CULL_MODE_BACK_BIT) &&
       ((in_zsa->back.compareOp != VK_COMPARE_OP_ALWAYS &&
         in_zsa->back.failOp == VK_STENCIL_OP_REPLACE) ||
        (in_zsa->back.compareOp != VK_COMPARE_OP_NEVER &&
-        (!in_zsa->depthTestEnable || in_zsa->depthCompareOp != VK_COMPARE_OP_NEVER) &&
+        (!depth_test || in_zsa->depthCompareOp != VK_COMPARE_OP_NEVER) &&
         in_zsa->back.passOp == VK_STENCIL_OP_REPLACE) ||
-       (in_zsa->depthTestEnable &&
+       (depth_test &&
         in_zsa->depthCompareOp != VK_COMPARE_OP_ALWAYS &&
         in_zsa->back.depthFailOp == VK_STENCIL_OP_REPLACE));
    bool front_wr_uses_ref =
@@ -1522,9 +1523,9 @@ translate_stencil_test(struct dzn_graphics_pipeline *pipeline,
       ((in_zsa->front.compareOp != VK_COMPARE_OP_ALWAYS &&
         in_zsa->front.failOp == VK_STENCIL_OP_REPLACE) ||
        (in_zsa->front.compareOp != VK_COMPARE_OP_NEVER &&
-        (!in_zsa->depthTestEnable || in_zsa->depthCompareOp != VK_COMPARE_OP_NEVER) &&
+        (!depth_test || in_zsa->depthCompareOp != VK_COMPARE_OP_NEVER) &&
         in_zsa->front.passOp == VK_STENCIL_OP_REPLACE) ||
-       (in_zsa->depthTestEnable &&
+       (depth_test &&
         in_zsa->depthCompareOp != VK_COMPARE_OP_ALWAYS &&
         in_zsa->front.depthFailOp == VK_STENCIL_OP_REPLACE));
 
@@ -1564,7 +1565,6 @@ dzn_graphics_pipeline_translate_zsa(struct dzn_device *device,
       in->pRasterizationState;
    const VkPipelineDepthStencilStateCreateInfo *in_zsa =
       in_rast->rasterizerDiscardEnable ? NULL : in->pDepthStencilState;
-   const VkPipelineRenderingCreateInfo *ri = vk_find_struct_const(in, PIPELINE_RENDERING_CREATE_INFO);
 
    if (!in_zsa ||
        in_rast->cullMode == VK_CULL_MODE_FRONT_AND_BACK) {
@@ -1584,10 +1584,12 @@ dzn_graphics_pipeline_translate_zsa(struct dzn_device *device,
    D3D12_DEPTH_STENCIL_DESC2 desc;
    memset(&desc, 0, sizeof(desc));
 
-   bool has_no_depth = ri && ri->depthAttachmentFormat == VK_FORMAT_UNDEFINED;
-   bool has_no_stencil = ri && ri->stencilAttachmentFormat == VK_FORMAT_UNDEFINED;
+   const VkPipelineRenderingCreateInfo *ri =
+      vk_get_pipeline_rendering_create_info(in);
+   bool has_depth = ri && ri->depthAttachmentFormat != VK_FORMAT_UNDEFINED;
+   bool has_stencil = ri && ri->stencilAttachmentFormat != VK_FORMAT_UNDEFINED;
 
-   desc.DepthEnable = !has_no_depth &&
+   desc.DepthEnable = has_depth &&
       (in_zsa->depthTestEnable || in_zsa->depthBoundsTestEnable);
    if (desc.DepthEnable) {
       desc.DepthWriteMask =
@@ -1598,11 +1600,13 @@ dzn_graphics_pipeline_translate_zsa(struct dzn_device *device,
          dzn_translate_compare_op(in_zsa->depthCompareOp) :
          D3D12_COMPARISON_FUNC_ALWAYS;
    }
-   pipeline->zsa.depth_bounds.enable = in_zsa->depthBoundsTestEnable;
-   pipeline->zsa.depth_bounds.min = in_zsa->minDepthBounds;
-   pipeline->zsa.depth_bounds.max = in_zsa->maxDepthBounds;
-   desc.DepthBoundsTestEnable = in_zsa->depthBoundsTestEnable;
-   desc.StencilEnable = in_zsa->stencilTestEnable && !has_no_stencil;
+   desc.DepthBoundsTestEnable = has_depth && in_zsa->depthBoundsTestEnable;
+   if (desc.DepthBoundsTestEnable) {
+      pipeline->zsa.depth_bounds.enable = true;
+      pipeline->zsa.depth_bounds.min = in_zsa->minDepthBounds;
+      pipeline->zsa.depth_bounds.max = in_zsa->maxDepthBounds;
+   }
+   desc.StencilEnable = has_stencil && in_zsa->stencilTestEnable;
    if (desc.StencilEnable) {
       desc.FrontFace.StencilFailOp = translate_stencil_op(in_zsa->front.failOp);
       desc.FrontFace.StencilDepthFailOp = translate_stencil_op(in_zsa->front.depthFailOp);
