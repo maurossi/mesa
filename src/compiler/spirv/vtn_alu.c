@@ -343,6 +343,8 @@ vtn_nir_alu_op_for_spirv_opcode(struct vtn_builder *b,
    case SpvOpIMul32x16INTEL:        return nir_op_imul_32x16;
    case SpvOpUMul32x16INTEL:        return nir_op_umul_32x16;
 
+   case SpvOpBFloat16MulAddQCOM:    return nir_op_bffmad_mixed_ir3;
+
    /* The ordered / unordered operators need special implementation besides
     * the logical operator to use since they also need to check if operands are
     * ordered.
