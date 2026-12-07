@@ -3932,7 +3932,7 @@ for int_sz in (8, 16, 32):
     # represent these values for upto 32 bits.
     uintmax = float((1 << int_sz) - 1)
     intmax = float((1 << (int_sz - 1)) - 1)
-    intmin = float(1 << (int_sz - 1))
+    intmin = -float(1 << (int_sz - 1))
 
     # Don't generate patterns that try to emit saturating conversion from
     # 64-bit float to 8-bit integer. These are generally not supported by any
@@ -3947,7 +3947,7 @@ for int_sz in (8, 16, 32):
             late_optimizations.extend([
                 # This requires is_a_number because f2i_sat(NaN) is zero, but
                 # fmax(intmin, NaN) is intmin.
-                ((f'f2i{int_sz}', ('fmax', f'a@{float_sz}(is_a_number)', intmin)), (f'f2i{int_sz}_sat', a), 'options->has_f2i_sat', TestStatus.UNSUPPORTED), # all inputs skipped
+                ((f'f2i{int_sz}', ('fmax', f'a@{float_sz}(is_a_number)', intmin)), (f'f2i{int_sz}_sat', a), 'options->has_f2i_sat'),
 
                 ((f'f2i{int_sz}', ('fmin', f'a@{float_sz}(is_a_number)', intmax)), (f'f2i{int_sz}_sat', a), 'options->has_f2i_sat'),
                 ((f'f2u{int_sz}', ('fmin', f'a@{float_sz}(is_a_number)', uintmax)), (f'f2u{int_sz}_sat', a), 'options->has_f2u_sat'),
