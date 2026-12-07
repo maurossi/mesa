@@ -584,7 +584,7 @@ vk_sync_set_win32_export_params(struct vk_device *device,
                                 uint32_t access,
                                 const wchar_t *name)
 {
-   assert(sync->flags & VK_SYNC_IS_SHARED);
+   assert(sync->flags & VK_SYNC_IS_SHAREABLE);
 
    return sync->type->set_win32_export_params(device, sync, security_attributes, access, name);
 }
