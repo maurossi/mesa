@@ -763,6 +763,9 @@ typedef struct nir_shader_compiler_options {
    /** Backend supports atomic load/store. */
    bool has_atomic_load_store;
 
+   /** Backend supports bffmad_mixed_ir3 */
+   bool has_bffmad_mixed_ir3;
+
    /**
     * Is this the Intel vec4 backend?
     *

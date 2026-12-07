@@ -2108,6 +2108,16 @@ opcode("bffma_mixed_intel",
     dst = _mesa_float_to_bfloat16_bits_rte(fmaf(a, b, c));
 """, "like bffma but with f32 src0", valid_fp_math_ctrl = preserve_sz_inf_nan + exact)
 
+opcode("bffmad_mixed_ir3",
+       0, tfloat32,
+       [0, 0, 0], [tuint16, tuint16, tfloat32],
+       False, _2src_commutative, """
+    const float a = _mesa_bfloat16_bits_to_float(src0);
+    const float b = _mesa_bfloat16_bits_to_float(src1);
+    const float c = src2;
+    dst = a * b + c;
+""", "like fmad but with bf16 src0 and src1", valid_fp_math_ctrl = preserve_sz_inf_nan + exact)
+
 binop_reduce("bfdot", 1, tuint16, tuint16,
              "_mesa_bfloat16_bits_to_float({src0}) * _mesa_bfloat16_bits_to_float({src1})",
              "_mesa_bfloat16_bits_to_float({src0}) + _mesa_bfloat16_bits_to_float({src1})",
