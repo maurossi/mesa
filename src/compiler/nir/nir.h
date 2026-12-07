@@ -5198,15 +5198,6 @@ nir_def_is_unused(nir_def *ssa)
  */
 void nir_sort_unstructured_blocks(nir_function_impl *impl);
 
-/** Returns the next block
- *
- * For structured control-flow, this follows the same order as
- * nir_block_cf_tree_next().  For unstructured control-flow the blocks are in
- * reverse post-DFS order.  (See nir_sort_unstructured_blocks() above.)
- */
-nir_block *nir_block_unstructured_next(nir_block *block);
-nir_block *nir_unstructured_start_block(nir_function_impl *impl);
-
 #define nir_foreach_block_unstructured(block, impl) \
    foreach_list_typed(nir_block, block, cf_tree_order, &impl->cf_tree_order)
 

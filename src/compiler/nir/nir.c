@@ -1937,33 +1937,6 @@ nir_def_all_uses_ignore_sign_bit(const nir_def *def)
 }
 
 nir_block *
-nir_block_unstructured_next(nir_block *block)
-{
-   if (block == NULL) {
-      /* nir_foreach_block_unstructured_safe() will call this function on a
-       * NULL block after the last iteration, but it won't use the result so
-       * just return NULL here.
-       */
-      return NULL;
-   }
-
-   nir_cf_node *cf_next = nir_cf_node_next(&block->cf_node);
-   if (cf_next == NULL && block->cf_node.parent->type == nir_cf_node_function)
-      return NULL;
-
-   if (cf_next && cf_next->type == nir_cf_node_block)
-      return nir_cf_node_as_block(cf_next);
-
-   return nir_block_cf_tree_next(block);
-}
-
-nir_block *
-nir_unstructured_start_block(nir_function_impl *impl)
-{
-   return nir_start_block(impl);
-}
-
-nir_block *
 nir_block_cf_tree_next_for_validation(nir_block *block)
 {
    assert(block->impl->structured);
