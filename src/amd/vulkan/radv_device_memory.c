@@ -128,6 +128,26 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
       if (result != VK_SUCCESS) {
          goto fail;
       }
+
+      /* TODO: Remove this in a few Mesa releases, once clients without modifiers support on GFX6-8
+       * (Mesa < 26.3) are no longer common.
+       */
+      if (mem->image && mem->image->plane_count == 1 && !vk_format_is_depth_or_stencil(mem->image->vk.format) &&
+          mem->image->vk.samples == 1 && mem->image->vk.tiling != VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
+         struct radeon_bo_metadata metadata;
+         device->ws->buffer_get_metadata(device->ws, mem->bo, &metadata);
+
+         struct radv_image_create_info create_info = {.no_metadata_planes = true, .bo_metadata = &metadata};
+
+         /* This gives a basic ability to import radeonsi images
+          * that don't have DCC. This is not guaranteed by any
+          * spec and can be removed after we support modifiers. */
+         result = radv_image_create_layout(device, create_info, NULL, NULL, mem->image);
+         if (result != VK_SUCCESS) {
+            radv_bo_destroy(device, &mem->vk.base, mem->bo);
+            goto fail;
+         }
+      }
    } else if (mem->vk.host_ptr) {
       result = radv_bo_from_ptr(device, mem->vk.host_ptr, pAllocateInfo->allocationSize, priority, mem);
       if (result != VK_SUCCESS)
