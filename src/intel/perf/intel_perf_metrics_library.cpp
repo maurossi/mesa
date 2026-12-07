@@ -26,6 +26,8 @@ static ClientGen get_client_gen_from_devinfo(const struct intel_device_info *dev
       return ClientGen::Xe2HPG;
    case 300:
       return ClientGen::Xe3;
+   case 350:
+      return ClientGen::Xe3P;
    default:
       return ClientGen::Unknown;
    }
