@@ -380,6 +380,7 @@ get_device_extensions(const struct anv_physical_device *device,
       .KHR_multiview                         = true,
       .KHR_performance_query =
          device->perf &&
+         device->perf->n_queries > 0 &&
          /* The KHR profiling lock's OA stream and a metrics-library
           * configuration activation (VK_INTEL_performance_query, advertised
           * below when INTEL_USE_METRICS_LIBRARY is set) reprogram the same OA
