@@ -236,6 +236,7 @@ struct fd_dev_info {
 
       bool has_dp2acc;
       bool has_dp4acc;
+      bool has_mad32_bf16;
 
       /* LRZ fast-clear works on all gens, however blob disables it on
        * gen1 and gen2. We also elect to disable fast-clear on these gens

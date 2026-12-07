@@ -323,6 +323,12 @@ validate_instr(struct ir3_validate_ctx *ctx, struct ir3_instruction *instr)
                  instr->opc == OPC_READ_GETLAST_MACRO ||
                  instr->opc == OPC_READ_COND_MACRO) {
          /* nothing yet */
+      } else if (instr->opc == OPC_MAD32_BF16) {
+         if (n < 2) {
+            validate_assert(ctx, reg->flags & IR3_REG_HALF);
+         } else {
+            validate_assert(ctx, !(reg->flags & IR3_REG_HALF));
+         }
       } else if (n > 0) {
          validate_assert(ctx, (last_reg->flags & IR3_REG_HALF) ==
                                  (reg->flags & IR3_REG_HALF));

@@ -752,6 +752,9 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
          dst = ir3_MAD_F32_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
       }
       break;
+   case nir_op_bffmad_mixed_ir3:
+      dst = ir3_MAD32_BF16_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
+      break;
    case nir_op_flt:
       dst = ir3_CMPS_F_rpt(b, dst_sz, src[0], 0, src[1], 0);
       set_cat2_condition(dst.rpts, dst_sz, IR3_COND_LT);

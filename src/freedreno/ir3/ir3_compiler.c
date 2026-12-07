@@ -435,6 +435,9 @@ ir3_compiler_create(struct fd_device *dev, const struct fd_dev_id *dev_id,
       compiler->nir_options.force_indirect_unrolling = nir_var_all;
    }
 
+   if (dev_info->props.has_mad32_bf16)
+      compiler->nir_options.has_bffmad_mixed_ir3 = true;
+
    if (compiler->gen >= 5) {
       /* keep in sync with vk_properties */
       compiler->nir_options.max_workgroup_count[0] =
