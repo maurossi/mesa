@@ -861,8 +861,20 @@ binop("umul_32x16", tuint32, "", "src0 * (uint16_t) src1",
       description = "Multiply 32-bits with low 16-bits, with zero extension")
 
 binop("fdiv", tfloat, "", "src0 / src1")
-binop("idiv", tint, "", "(src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) ? 0 : (src0 / src1)")
-binop("udiv", tuint, "", "src1 == 0 ? 0 : (src0 / src1)")
+binop("idiv", tint, "", """
+   if (src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) {
+      dst = 0;
+      poison = true;
+   } else {
+      dst = src0 / src1;
+   }""")
+binop("udiv", tuint, "", """
+   if (src1 == 0) {
+      dst = 0;
+      poison = true;
+   } else {
+      dst = src0 / src1;
+   }""")
 
 opcode("uadd_with_carry_out", 2, tuint, [1, 1], [tuint, tuint],
        False, _2src_commutative, """
@@ -903,7 +915,13 @@ binop("uhadd", tuint, _2src_commutative, "(src0 & src1) + ((src0 ^ src1) >> 1)")
 binop("irhadd", tint, _2src_commutative, "(src0 | src1) - ((src0 ^ src1) >> 1)")
 binop("urhadd", tuint, _2src_commutative, "(src0 | src1) - ((src0 ^ src1) >> 1)")
 
-binop("umod", tuint, "", "src1 == 0 ? 0 : src0 % src1")
+binop("umod", tuint, "", """
+   if (src1 == 0) {
+      dst = 0;
+      poison = true;
+   } else {
+      dst = src0 % src1;
+   }""")
 
 # For signed integers, there are several different possible definitions of
 # "modulus" or "remainder".  We follow the conventions used by LLVM and
@@ -913,10 +931,21 @@ binop("umod", tuint, "", "src1 == 0 ? 0 : src0 % src1")
 #
 # http://mathforum.org/library/drmath/view/52343.html
 
-binop("irem", tint, "", "(src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) ? 0 : src0 % src1")
-binop("imod", tint, "", "(src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) ?"
-                        " 0 : ((src0 % src1 == 0 || (src0 >= 0) == (src1 >= 0)) ?"
-                        " src0 % src1 : src0 % src1 + src1)")
+binop("irem", tint, "", """
+   if (src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) {
+      dst = 0;
+      poison = true;
+   } else {
+      dst = src0 % src1;
+   }""")
+binop("imod", tint, "", """
+   if (src1 == 0 || (src0 == u_intN_min(bit_size) && src1 == -1)) {
+      dst = 0;
+      poison = true;
+   } else {
+      dst = ((src0 % src1 == 0 || (src0 >= 0) == (src1 >= 0)) ?
+        src0 % src1 : src0 % src1 + src1);
+   }""")
 binop("fmod", tfloat, "", "src0 - src1 * floorf(src0 / src1)")
 binop("frem", tfloat, "", "src0 - src1 * truncf(src0 / src1)")
 
