@@ -1024,6 +1024,9 @@ if with_any_rust
 
     # Being explicit has value, allow it.
     '-Aclippy::question_mark',
+
+    # While using iter().enumerate() is prefered it shouldn't be linted.
+    '-Aclippy::needless_range_loop',
   ]
 
   rust_2024_lint_args = [

@@ -453,7 +453,6 @@ fn get_device_ids(
     if !devices.is_null() {
         let n = min(num_entries as usize, devs.len());
 
-        #[allow(clippy::needless_range_loop)]
         for i in 0..n {
             unsafe {
                 *devices.add(i) = cl_device_id::from_ptr(devs[i]);

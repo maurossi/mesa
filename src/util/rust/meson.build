@@ -9,8 +9,6 @@ _util_rust_args = [
   '-Aclippy::identity_op',
   '-Aclippy::len_zero',
   '-Aclippy::manual_range_contains',
-  # normally this is a good one, but we use it where the "better" code is worse
-  '-Aclippy::needless_range_loop',
   '-Aclippy::redundant_field_names',
   '-Aclippy::upper_case_acronyms',
   '-Aclippy::vec_box',
