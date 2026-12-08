@@ -47,4 +47,37 @@ bool _ac_msgpack_pop(struct ac_msgpack *msgpack);
 
 void ac_msgpack_key(struct ac_msgpack *msgpack, const char *key);
 
+static inline void ac_msgpack_key_uint(struct ac_msgpack *msgpack, const char *key, uint64_t val)
+{
+   ac_msgpack_key(msgpack, key);
+   ac_msgpack_add_uint(msgpack, val);
+}
+
+static inline void ac_msgpack_key_str(struct ac_msgpack *msgpack, const char *key, const char *str)
+{
+   ac_msgpack_key(msgpack, key);
+   ac_msgpack_add_fixstr(msgpack, str);
+}
+
+static inline bool _ac_msgpack_key_map(struct ac_msgpack *msgpack, const char *key)
+{
+   ac_msgpack_key(msgpack, key);
+   return _ac_msgpack_map_push(msgpack);
+}
+
+static inline bool _ac_msgpack_key_array(struct ac_msgpack *msgpack, const char *key)
+{
+   ac_msgpack_key(msgpack, key);
+   return _ac_msgpack_array_push(msgpack);
+}
+
+#define ac_msgpack_key_map(msgpack, key)                                                           \
+   for (bool CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_key_map((msgpack), (key));              \
+        CONCAT2(msgpack_cond, __LINE__);                                                           \
+        CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_pop((msgpack)))
+#define ac_msgpack_key_array(msgpack, key)                                                         \
+   for (bool CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_key_array((msgpack), (key));            \
+        CONCAT2(msgpack_cond, __LINE__);                                                           \
+        CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_pop((msgpack)))
+
 #endif

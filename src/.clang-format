@@ -252,6 +252,8 @@ ForEachMacros:
 # amd/common
   - ac_msgpack_map
   - ac_msgpack_array
+  - ac_msgpack_key_map
+  - ac_msgpack_key_array
 
 # freedreno
   - ir2_foreach_instr
