@@ -640,7 +640,7 @@ impl InstructionOrder {
         assert_eq!(self.order.len(), instrs.len());
 
         let mut instrs: Vec<Option<Instr>> =
-            instrs.into_iter().map(|instr| Some(instr)).collect();
+            instrs.into_iter().map(Some).collect();
 
         self.order.iter().map(move |&i| {
             std::mem::take(&mut instrs[i]).expect("Instruction scheduled twice")
