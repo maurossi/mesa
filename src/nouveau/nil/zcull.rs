@@ -203,8 +203,7 @@ mod tests {
             expected_subregion_data @ ..,
         ] = data;
 
-        let zcull =
-            ZCull::new(&REFERENCE_DEV_INFO, 0, 0, width.into(), height.into());
+        let zcull = ZCull::new(&REFERENCE_DEV_INFO, 0, 0, width, height);
         assert_eq!(zcull.aliquot_count, aliquot_count);
         assert_eq!(zcull.normalized_aliquots, normalized_aliquots);
         assert_eq!(u32::from(zcull.subregion_algorithm), subregion_algorithm);
