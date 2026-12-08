@@ -1036,7 +1036,7 @@ fn test_op_urol() {
     let mut a = Acorn::new();
     let mut data = Vec::new();
     for _ in 0..invocations {
-        data.push([a.get_u32(), a.get_u32() as u32, 0]);
+        data.push([a.get_u32(), a.get_u32(), 0]);
     }
 
     run.run.run(&bin, &mut data).unwrap();
@@ -1045,7 +1045,7 @@ fn test_op_urol() {
         let x = d[0];
         let y = d[1];
         let dst = x.rotate_left(y);
-        assert_eq!(d[2], dst as u32);
+        assert_eq!(d[2], dst);
     }
 }
 
@@ -1070,7 +1070,7 @@ fn test_op_uror() {
     let mut a = Acorn::new();
     let mut data = Vec::new();
     for _ in 0..invocations {
-        data.push([a.get_u32(), a.get_u32() as u32, 0]);
+        data.push([a.get_u32(), a.get_u32(), 0]);
     }
 
     run.run.run(&bin, &mut data).unwrap();
@@ -1079,7 +1079,7 @@ fn test_op_uror() {
         let x = d[0];
         let y = d[1];
         let dst = x.rotate_right(y);
-        assert_eq!(d[2], dst as u32);
+        assert_eq!(d[2], dst);
     }
 }
 

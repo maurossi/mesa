@@ -2690,7 +2690,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 let bits = intrin.def.bit_size() * intrin.def.num_components();
                 assert!(bits % 32 == 0);
-                let dst = b.alloc_ssa_vec(RegFile::GPR, (bits / 32) as u8);
+                let dst = b.alloc_ssa_vec(RegFile::GPR, bits / 32);
 
                 let data = if intrin.intrinsic
                     == nir_intrinsic_bindless_image_atomic_swap
@@ -3106,7 +3106,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 let bits = intrin.def.bit_size() * intrin.def.num_components();
                 assert!(bits % 32 == 0);
-                let dst = b.alloc_ssa_vec(RegFile::GPR, (bits / 32) as u8);
+                let dst = b.alloc_ssa_vec(RegFile::GPR, bits / 32);
 
                 let is_reduction =
                     atom_op.is_reduction() && intrin.def.components_read() == 0;
@@ -3140,7 +3140,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 let bits = intrin.def.bit_size() * intrin.def.num_components();
                 assert!(bits % 32 == 0);
-                let dst = b.alloc_ssa_vec(RegFile::GPR, (bits / 32) as u8);
+                let dst = b.alloc_ssa_vec(RegFile::GPR, bits / 32);
 
                 b.push_op(OpAtom {
                     dst: dst.clone().into(),
@@ -3849,7 +3849,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 let bits = intrin.def.bit_size() * intrin.def.num_components();
                 assert!(bits % 32 == 0);
-                let dst = b.alloc_ssa_vec(RegFile::GPR, (bits / 32) as u8);
+                let dst = b.alloc_ssa_vec(RegFile::GPR, bits / 32);
 
                 b.push_op(OpAtom {
                     dst: dst.clone().into(),
@@ -3881,7 +3881,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 let bits = intrin.def.bit_size() * intrin.def.num_components();
                 assert!(bits % 32 == 0);
-                let dst = b.alloc_ssa_vec(RegFile::GPR, (bits / 32) as u8);
+                let dst = b.alloc_ssa_vec(RegFile::GPR, bits / 32);
 
                 b.push_op(OpAtom {
                     dst: dst.clone().into(),
