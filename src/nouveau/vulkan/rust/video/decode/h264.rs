@@ -451,7 +451,7 @@ impl Decoder {
                     i32_to_bits(vk_ref_info.PicOrderCnt[0])
                 };
 
-            dpb_entry.FrameIdx = vk_ref_info.FrameNum.try_into().unwrap();
+            dpb_entry.FrameIdx = vk_ref_info.FrameNum.into();
 
             dpb_entry.set_is_long_term(
                 vk_ref_info.flags.used_for_long_term_reference(),
