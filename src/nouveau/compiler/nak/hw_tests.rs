@@ -2211,7 +2211,7 @@ fn test_op_ttu_simple() {
     let unk_ray_control_flags = 0x50400400u32;
 
     let cull_mask = 0xff;
-    let unk000 = 0x00030207u32 | cull_mask << 24;
+    let unk000 = 0x00030207u32 | (cull_mask << 24);
     let unk004 = 0x00055000u32 | (unk_ray_control_flags & 0x5FF00FFF);
     let unk008 = cull_mask << 16;
     let unk00C = cull_mask << 16;
@@ -2223,7 +2223,7 @@ fn test_op_ttu_simple() {
     let direction_z = 0.0f32;
     let tmin = 0.01f32;
     let tmax = 1000.0f32;
-    let unk080 = 0x00030407u32 | cull_mask << 24;
+    let unk080 = 0x00030407u32 | (cull_mask << 24);
     let unk084 = unk_ray_control_flags;
     let unk088 = cull_mask << 16;
     let unk08C = 0u32;
@@ -3057,7 +3057,7 @@ fn get_foldable_f32(a: &mut Acorn) -> u32 {
         4 => f32::INFINITY.to_bits(),
         3 => (-f32::NAN).to_bits(),
         2 => f32::NAN.to_bits(),
-        _ => (mant | exp << 23) as u32,
+        _ => (mant | (exp << 23)) as u32,
     }
 }
 
