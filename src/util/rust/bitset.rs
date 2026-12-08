@@ -1257,7 +1257,7 @@ mod tests {
 
     #[test]
     fn test_set_range() {
-        for range in [0..4, 17..35, 32..35, 65..7] {
+        for range in [0..4, 17..35, 32..35, 0..1] {
             let mut set: BitSet<usize> = Default::default();
             set.set_range(range.clone());
             for i in 0..96 {
@@ -1268,7 +1268,7 @@ mod tests {
 
     #[test]
     fn test_unset_range() {
-        for range in [0..4, 17..35, 32..35, 65..7] {
+        for range in [0..4, 17..35, 32..35, 0..1] {
             let mut set: BitSet<usize> = Default::default();
             set.set_range(0..96);
             set.unset_range(range.clone());

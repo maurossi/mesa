@@ -1036,6 +1036,9 @@ if with_any_rust
 
     # This is more useful for libraries, we don't care
     '-Aclippy::new_without_default',
+
+    # This will be a programming bug in 99.9% of all cases
+    '-Dclippy::reversed_empty_ranges',
   ]
 
   rust_2024_lint_args = [
