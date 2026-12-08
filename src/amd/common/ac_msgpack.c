@@ -51,11 +51,13 @@ void ac_msgpack_init(struct ac_msgpack *msgpack)
 {
    msgpack->mem = UTIL_DYNARRAY_INIT;
    msgpack->offset = 0;
+   msgpack->stack_idx = -1;
    UNUSED void *_ = util_dynarray_ensure_cap(&msgpack->mem, MSGPACK_MEM_START_SIZE);
 }
 
 void ac_msgpack_destroy(struct ac_msgpack *msgpack)
 {
+   assert(msgpack->stack_idx == -1);
    util_dynarray_fini(&msgpack->mem);
 }
 
@@ -87,12 +89,27 @@ static uint8_t *grow(struct ac_msgpack *msgpack, size_t extra, uint64_t val,
    }
 }
 
+static void
+add_value(struct ac_msgpack *msgpack)
+{
+   if (msgpack->stack_idx < 0)
+      return;
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[msgpack->stack_idx];
+   if (!entry->is_fixed_size && entry->is_array) {
+      entry->size++;
+   } else if (entry->is_fixed_size && !--entry->size) {
+      msgpack->stack_idx--;
+   }
+}
+
 void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
 {
    uint8_t *dst = grow(msgpack, 1, n, 0xf, 0, 0xffff, -1);
    if (!dst)
       return;
-   if (n <= 0xf ) {
+
+   add_value(msgpack);
+   if (n <= 0xf) {
       dst[0] = MSGPACK_FIXMAP_OP | n;
    } else if (n <= 0xffff) {
       dst[0] = MSGPACK_MAP16_OP;
@@ -103,6 +120,11 @@ void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
       uint32_t data = util_cpu_to_be32(n);
       memcpy(dst + 1, &data, 4);
    }
+
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
+   entry->size = n * 2;
+   entry->is_array = false;
+   entry->is_fixed_size = true;
 }
 
 void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
@@ -110,7 +132,9 @@ void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
    uint8_t *dst = grow(msgpack, 1, n, 0xf, 0, 0xffff, -1);
    if (!dst)
       return;
-   if (n <= 0xf ) {
+
+   add_value(msgpack);
+   if (n <= 0xf) {
       dst[0] = MSGPACK_FIXARRAY_OP | n;
    } else if (n <= 0xffff) {
       dst[0] = MSGPACK_ARRAY16_OP;
@@ -121,6 +145,11 @@ void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
       uint32_t data = util_cpu_to_be32(n);
       memcpy(dst + 1, &data, 4);
    }
+
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
+   entry->size = n;
+   entry->is_array = true;
+   entry->is_fixed_size = true;
 }
 
 void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
@@ -130,6 +159,7 @@ void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
    if (!dst)
       return;
 
+   add_value(msgpack);
    if (n <= 0x1f) {
       dst[0] = MSGPACK_FIXSTR_OP | n;
       memcpy(dst + 1, str, n);
@@ -156,6 +186,7 @@ void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val)
    if (!dst)
       return;
 
+   add_value(msgpack);
    if (val <= 0x7f) {
       dst[0] = val;
    } else if (val <= 0xff) {
@@ -174,4 +205,60 @@ void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val)
       uint64_t data = util_cpu_to_be64(val);
       memcpy(dst + 1, &data, 8);
    }
+}
+
+bool _ac_msgpack_map_push(struct ac_msgpack *msgpack)
+{
+   uint8_t *dst = grow(msgpack, 1, 0, 0, 0, 0, -1);
+   if (!dst)
+      return false;
+
+   add_value(msgpack);
+   dst[0] = MSGPACK_MAP32_OP;
+
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
+   entry->dst = dst + 1 - (uint8_t *)msgpack->mem.data;
+   entry->size = 0;
+   entry->is_array = false;
+   entry->is_fixed_size = false;
+
+   return true;
+}
+
+void ac_msgpack_key(struct ac_msgpack *msgpack, const char *key)
+{
+   assert(msgpack->stack_idx >= 0);
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[msgpack->stack_idx];
+   assert(!entry->is_array && entry->dst);
+   entry->size++;
+   ac_msgpack_add_fixstr(msgpack, key);
+}
+
+bool _ac_msgpack_array_push(struct ac_msgpack *msgpack)
+{
+   uint8_t *dst = grow(msgpack, 1, 0, 0, 0, 0, -1);
+   if (!dst)
+      return false;
+
+   add_value(msgpack);
+   dst[0] = MSGPACK_ARRAY32_OP;
+
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
+   entry->dst = dst + 1 - (uint8_t *)msgpack->mem.data;
+   entry->size = 0;
+   entry->is_array = true;
+   entry->is_fixed_size = false;
+
+   return true;
+}
+
+bool _ac_msgpack_pop(struct ac_msgpack *msgpack)
+{
+   assert(msgpack->stack_idx >= 0);
+   struct ac_msgpack_stack_entry *entry = &msgpack->stack[msgpack->stack_idx];
+   uint32_t n = util_cpu_to_be32(entry->size);
+   memcpy((uint8_t *)msgpack->mem.data + entry->dst, &n, 4);
+   msgpack->stack_idx--;
+
+   return false;
 }

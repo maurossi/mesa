@@ -7,11 +7,20 @@
 #ifndef AC_MSGPACK_H
 #define AC_MSGPACK_H
 
+#include "util/macros.h"
 #include "util/u_dynarray.h"
 
 struct ac_msgpack {
    struct util_dynarray mem;
    uint32_t offset;
+
+   int stack_idx;
+   struct ac_msgpack_stack_entry {
+      uint32_t dst;
+      uint32_t size;
+      bool is_array;
+      bool is_fixed_size;
+   } stack[64];
 };
 
 void ac_msgpack_init(struct ac_msgpack *msgpack);
@@ -22,5 +31,20 @@ void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n);
 void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n);
 void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str);
 void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val);
+
+bool _ac_msgpack_map_push(struct ac_msgpack *msgpack);
+bool _ac_msgpack_array_push(struct ac_msgpack *msgpack);
+bool _ac_msgpack_pop(struct ac_msgpack *msgpack);
+
+#define ac_msgpack_map(msgpack)                                                                    \
+   for (bool CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_map_push((msgpack));                    \
+        CONCAT2(msgpack_cond, __LINE__);                                                           \
+        CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_pop((msgpack)))
+#define ac_msgpack_array(msgpack)                                                                  \
+   for (bool CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_array_push((msgpack));                  \
+        CONCAT2(msgpack_cond, __LINE__);                                                           \
+        CONCAT2(msgpack_cond, __LINE__) = _ac_msgpack_pop((msgpack)))
+
+void ac_msgpack_key(struct ac_msgpack *msgpack, const char *key);
 
 #endif

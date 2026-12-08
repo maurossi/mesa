@@ -249,6 +249,10 @@ ForEachMacros:
   - PHASE
   - radv_foreach_stage
 
+# amd/common
+  - ac_msgpack_map
+  - ac_msgpack_array
+
 # freedreno
   - ir2_foreach_instr
   - ir2_foreach_live_reg
