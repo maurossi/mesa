@@ -89,13 +89,13 @@ void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
       if (!ac_msgpack_resize_if_required(msgpack, 3))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_MAP16_OP;
-      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap16(n);
+      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
       if (!ac_msgpack_resize_if_required(msgpack, 5))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_MAP32_OP;
-      *((unsigned int*)&msgpack->mem[msgpack->offset + 1]) = util_bswap32(n);
+      *((unsigned int*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
    }
 }
@@ -111,13 +111,13 @@ void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
       if (!ac_msgpack_resize_if_required(msgpack, 3))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_ARRAY16_OP;
-      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap16(n);
+      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
       if (!ac_msgpack_resize_if_required(msgpack, 5))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_ARRAY32_OP;
-      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap32(n);
+      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
    }
 }
@@ -143,13 +143,13 @@ void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
       if (!ac_msgpack_resize_if_required(msgpack, 3 + n))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_STR16_OP;
-      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap16(n);
+      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
       if (!ac_msgpack_resize_if_required(msgpack, 5 + n))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_STR32_OP;
-      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap32(n);
+      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
    }
 
@@ -174,19 +174,19 @@ void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val)
       if (!ac_msgpack_resize_if_required(msgpack, 3))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT16_OP;
-      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap16(val);
+      *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(val);
       msgpack->offset = msgpack->offset + 3;
    } else if (val <= 0xffffffff) {
       if (!ac_msgpack_resize_if_required(msgpack, 5))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT32_OP;
-      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap32(val);
+      *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(val);
       msgpack->offset = msgpack->offset + 5;
    } else {
       if (!ac_msgpack_resize_if_required(msgpack, 9))
          return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT64_OP;
-      *((uint64_t*)&msgpack->mem[msgpack->offset + 1]) = util_bswap64(val);
+      *((uint64_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be64(val);
       msgpack->offset = msgpack->offset + 9;
    }
 }
