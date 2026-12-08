@@ -1613,6 +1613,8 @@ impl Kernel {
         }
 
         let new_block = block_sizes.last().unwrap();
+
+        #[allow(clippy::manual_memcpy)]
         for i in 0..work_dim {
             block[i] = new_block[i];
             grid[i] /= block[i];
