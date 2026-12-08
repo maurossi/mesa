@@ -600,6 +600,24 @@ util_bitreverse(unsigned n)
 #define util_cpu_to_le16(x) util_le16_to_cpu(x)
 
 /**
+ * Convert from big endian to CPU byte order.
+ */
+
+#if UTIL_ARCH_LITTLE_ENDIAN
+#define util_be64_to_cpu(x) util_bswap64(x)
+#define util_be32_to_cpu(x) util_bswap32(x)
+#define util_be16_to_cpu(x) util_bswap16(x)
+#else
+#define util_be64_to_cpu(x) (x)
+#define util_be32_to_cpu(x) (x)
+#define util_be16_to_cpu(x) (x)
+#endif
+
+#define util_cpu_to_be64(x) util_be64_to_cpu(x)
+#define util_cpu_to_be32(x) util_be32_to_cpu(x)
+#define util_cpu_to_be16(x) util_be16_to_cpu(x)
+
+/**
  * Reverse byte order of a 32 bit word.
  */
 static inline uint32_t
