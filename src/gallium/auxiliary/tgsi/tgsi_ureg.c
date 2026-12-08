@@ -2300,6 +2300,14 @@ ureg_setup_clipdist_info(struct ureg_program *ureg,
 }
 
 static void
+ureg_setup_vertex_shader(struct ureg_program *ureg,
+                         const struct shader_info *info)
+{
+   ureg_property(ureg, TGSI_PROPERTY_VS_WINDOW_SPACE_POSITION,
+                 info->vs.window_space_position);
+}
+
+static void
 ureg_setup_tess_ctrl_shader(struct ureg_program *ureg,
                             const struct shader_info *info)
 {
@@ -2406,6 +2414,7 @@ ureg_setup_shader_info(struct ureg_program *ureg,
 
    switch (info->stage) {
    case MESA_SHADER_VERTEX:
+      ureg_setup_vertex_shader(ureg, info);
       ureg_setup_clipdist_info(ureg, info);
       ureg_set_next_shader_processor(ureg, info->next_stage);
       break;

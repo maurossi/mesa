@@ -3099,6 +3099,10 @@ emit_vgpu10_property(struct svga_shader_emitter_v10 *emit,
       emit->fs.forceEarlyDepthStencil = true;
       break;
 
+   case TGSI_PROPERTY_VS_WINDOW_SPACE_POSITION:
+      assert(prop->u[0].Data == 0);
+      break;
+
    default:
       debug_printf("Unexpected TGSI property %s\n",
                    tgsi_property_names[prop->Property.PropertyName]);

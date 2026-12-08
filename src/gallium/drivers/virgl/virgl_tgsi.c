@@ -153,6 +153,16 @@ virgl_tgsi_transform_property(struct tgsi_transform_context *ctx,
       break;
    case TGSI_PROPERTY_NEXT_SHADER:
       break;
+   case TGSI_PROPERTY_VS_WINDOW_SPACE_POSITION:
+      /* virglrenderer rejects *any* use of this property, even when it's
+       * set to 0. That's not really correct, but let's filter it out for
+       * compatibility.
+       *
+       * Because VirGL doesn't expose the vs_window_space_position cap, this
+       * property needs to be zero.
+       */
+      assert(prop->u[0].Data == 0);
+      break;
    default:
       ctx->emit_property(ctx, prop);
       break;
