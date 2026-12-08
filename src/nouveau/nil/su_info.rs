@@ -192,7 +192,7 @@ fn compute_ms_table(layout: SampleLayout) -> u32 {
     for s in 0..samples {
         let off = layout.sa_offset(s);
         assert!(off.x < 4 && off.y < 4);
-        let s_xy = (off.y << 2 | off.x) as u32;
+        let s_xy = ((off.y << 2) | off.x) as u32;
         map |= s_xy << (s * 4);
     }
     map
