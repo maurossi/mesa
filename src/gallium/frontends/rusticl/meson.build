@@ -83,7 +83,6 @@ rusticl_args = [
   '-Aclippy::not_unsafe_ptr_arg_deref',
   # dunno, kind of looks nicier being explicit
   '-Aclippy::redundant_field_names',
-  '-Aclippy::too_many_arguments',
   '-Aclippy::type_complexity',
 ]
 

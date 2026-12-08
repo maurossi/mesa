@@ -1030,6 +1030,9 @@ if with_any_rust
 
     # Not important enough to warn about.
     '-Aclippy::get_first',
+
+    # We know it's bad, no point in complaining.
+    '-Aclippy::too_many_arguments',
   ]
 
   rust_2024_lint_args = [
