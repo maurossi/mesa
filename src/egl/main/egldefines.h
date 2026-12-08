@@ -38,11 +38,11 @@ extern "C" {
 
 #define _EGL_MAX_EXTENSIONS_LEN 2048
 
-/* Hardcoded, conservative default for EGL_LARGEST_PBUFFER,
+/* Hardcoded, default for EGL_LARGEST_PBUFFER,
  * this is used to implement EGL_LARGEST_PBUFFER.
  */
-#define _EGL_MAX_PBUFFER_WIDTH  4096
-#define _EGL_MAX_PBUFFER_HEIGHT 4096
+#define _EGL_MAX_PBUFFER_WIDTH  16384
+#define _EGL_MAX_PBUFFER_HEIGHT 16384
 
 #define _EGL_VENDOR_STRING "Mesa Project"
 

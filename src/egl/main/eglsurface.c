@@ -444,8 +444,8 @@ _eglInitSurface(struct _egl_surface *surf, struct _egl_display *disp, EGLint typ
 
    /* if EGL_LARGEST_PBUFFER in use, clamp width and height */
    if (surf->LargestPbuffer) {
-      surf->Width = MIN2(surf->Width, _EGL_MAX_PBUFFER_WIDTH);
-      surf->Height = MIN2(surf->Height, _EGL_MAX_PBUFFER_HEIGHT);
+      surf->Width = MIN2(surf->Width, conf->MaxPbufferWidth);
+      surf->Height = MIN2(surf->Height, conf->MaxPbufferHeight);
    }
 
    surf->NativeSurface = native_surface;

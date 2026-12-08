@@ -301,6 +301,9 @@ dri2_add_config(struct _egl_display *disp, const struct dri_config *dri_config,
 
    _eglInitConfig(&base, disp, _eglGetArraySize(disp->Configs) + 1);
 
+   struct dri_screen *screen = dri2_dpy->dri_screen_render_gpu;
+   struct pipe_screen *pscreen = screen->base.screen;
+
    double_buffer = 0;
    bind_to_texture_rgb = 0;
    bind_to_texture_rgba = 0;
@@ -376,10 +379,12 @@ dri2_add_config(struct _egl_display *disp, const struct dri_config *dri_config,
          break;
 
       case __DRI_ATTRIB_MAX_PBUFFER_WIDTH:
-         base.MaxPbufferWidth = _EGL_MAX_PBUFFER_WIDTH;
+         base.MaxPbufferWidth = MIN2(_EGL_MAX_PBUFFER_WIDTH,
+                                     pscreen->caps.max_texture_2d_size);
          break;
       case __DRI_ATTRIB_MAX_PBUFFER_HEIGHT:
-         base.MaxPbufferHeight = _EGL_MAX_PBUFFER_HEIGHT;
+         base.MaxPbufferHeight = MIN2(_EGL_MAX_PBUFFER_HEIGHT,
+                                      pscreen->caps.max_texture_2d_size);
          break;
       case __DRI_ATTRIB_MUTABLE_RENDER_BUFFER:
          if (disp->Extensions.KHR_mutable_render_buffer)
