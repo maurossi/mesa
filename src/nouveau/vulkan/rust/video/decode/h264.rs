@@ -568,7 +568,7 @@ impl VideoDecoder for Decoder {
         // wedged decode hangs the engine forever. Matches the blob.
         nvh264.gptimer_timeout_value = 81000000;
 
-        nvh264.slice_count = h264_pic_info.sliceCount.into();
+        nvh264.slice_count = h264_pic_info.sliceCount;
         nvh264.stream_len = u32::try_from(frame_info.srcBufferRange).unwrap()
             + u32::try_from(std::mem::size_of_val(&EOS_ARRAY)).unwrap();
 
