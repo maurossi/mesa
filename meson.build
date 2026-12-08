@@ -1033,6 +1033,9 @@ if with_any_rust
 
     # We know it's bad, no point in complaining.
     '-Aclippy::too_many_arguments',
+
+    # This is more useful for libraries, we don't care
+    '-Aclippy::new_without_default',
   ]
 
   rust_2024_lint_args = [
