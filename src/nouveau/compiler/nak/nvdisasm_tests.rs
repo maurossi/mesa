@@ -1361,7 +1361,7 @@ pub fn test_iabs() {
             dst: r1.into(),
             src: r2.into(),
         };
-        let disasm = format!("iabs r1, r2;");
+        let disasm = "iabs r1, r2;";
         c.push(instr, disasm);
 
         if sm >= 120 {
@@ -1369,7 +1369,7 @@ pub fn test_iabs() {
                 dst: ur1.into(),
                 src: ur2.into(),
             };
-            let disasm = format!("uiabs ur1, ur2;");
+            let disasm = "uiabs ur1, ur2;";
             c.push(instr, disasm);
         }
 
