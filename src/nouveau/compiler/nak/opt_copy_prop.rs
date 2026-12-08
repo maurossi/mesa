@@ -247,13 +247,12 @@ impl<'a> CopyPropPass<'a> {
     }
 
     fn prop_to_cbuf_ref(&self, cbuf: &mut CBufRef) {
-        match cbuf.buf {
-            CBuf::BindlessSSA(ref mut ssa_values) => loop {
+        if let CBuf::BindlessSSA(ref mut ssa_values) = cbuf.buf {
+            loop {
                 if !self.prop_to_ssa_values(&mut ssa_values[..], true) {
                     break;
                 }
-            },
-            _ => (),
+            }
         }
     }
 
@@ -563,11 +562,8 @@ impl<'a> CopyPropPass<'a> {
             SrcType::Carry | SrcType::Bar => (),
         }
 
-        match &mut src.src_ref {
-            SrcRef::CBuf(cbuf) => {
-                self.prop_to_cbuf_ref(cbuf);
-            }
-            _ => (),
+        if let SrcRef::CBuf(cbuf) = &mut src.src_ref {
+            self.prop_to_cbuf_ref(cbuf);
         }
     }
 
