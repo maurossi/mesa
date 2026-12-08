@@ -18,9 +18,10 @@ use std::io;
 use std::ops::Deref;
 use std::ptr;
 use std::ptr::NonNull;
+use std::rc::Rc;
 use std::slice;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 unsafe fn is_nvidia_device(dev: drmDevicePtr) -> bool {
     unsafe {
@@ -95,7 +96,7 @@ pub struct Device {
 }
 
 impl Device {
-    pub fn new(dev_id: Option<usize>) -> io::Result<Arc<Self>> {
+    pub fn new(dev_id: Option<usize>) -> io::Result<Rc<Self>> {
         let drm_devices = DrmDevices::get()?;
         unsafe {
             let drm_dev = if let Some(dev_id) = dev_id {
@@ -124,7 +125,7 @@ impl Device {
                 return Err(io::Error::last_os_error());
             };
 
-            Ok(Arc::new(Device {
+            Ok(Rc::new(Device {
                 dev,
                 next_addr: AtomicU64::new(1 << 16),
             }))
@@ -151,14 +152,14 @@ impl Drop for Device {
 }
 
 pub struct Context {
-    dev: Arc<Device>,
+    dev: Rc<Device>,
     ctx: NonNull<nouveau_ws_context>,
     syncobj: u32,
     sync_value: Mutex<u64>,
 }
 
 impl Context {
-    pub fn new(dev: Arc<Device>) -> io::Result<Self> {
+    pub fn new(dev: Rc<Device>) -> io::Result<Self> {
         unsafe {
             let mut ctx: *mut nouveau_ws_context = std::ptr::null_mut();
             let err = nouveau_ws_context_create(
@@ -271,14 +272,14 @@ impl Drop for Context {
 }
 
 pub struct BO {
-    dev: Arc<Device>,
+    dev: Rc<Device>,
     bo: NonNull<nouveau_ws_bo>,
     pub addr: u64,
     pub map: *mut std::os::raw::c_void,
 }
 
 impl BO {
-    pub fn new(dev: Arc<Device>, size: u64) -> io::Result<BO> {
+    pub fn new(dev: Rc<Device>, size: u64) -> io::Result<BO> {
         let size = size.next_multiple_of(4096);
 
         let mut map: *mut std::os::raw::c_void = std::ptr::null_mut();
@@ -329,7 +330,7 @@ impl Drop for BO {
 }
 
 struct QMDHeapImpl {
-    dev: Arc<Device>,
+    dev: Rc<Device>,
     bos: Vec<BO>,
     last_offset: u32,
     free: Vec<(u64, *mut std::os::raw::c_void)>,
@@ -356,7 +357,7 @@ impl Drop for QMD<'_> {
 impl QMDHeap {
     const BO_SIZE: u32 = 1 << 16;
 
-    fn new(dev: Arc<Device>) -> Self {
+    fn new(dev: Rc<Device>) -> Self {
         let qmd_size_B = unsafe { nak_qmd_size_B(dev.dev_info()) };
         Self {
             qmd_size_B,
@@ -404,7 +405,7 @@ impl QMDHeap {
 }
 
 pub struct Runner {
-    dev: Arc<Device>,
+    dev: Rc<Device>,
     ctx: Context,
     qmd_heap: QMDHeap,
 }
@@ -453,7 +454,7 @@ pub struct PushBuilder {
 
 impl PushBuilder {
     pub fn new(
-        dev: Arc<Device>,
+        dev: Rc<Device>,
         bo_size: usize,
         push_size: usize,
     ) -> io::Result<Self> {
@@ -703,7 +704,7 @@ impl Runner {
         Runner { dev, ctx, qmd_heap }
     }
 
-    pub fn device(&self) -> Arc<Device> {
+    pub fn device(&self) -> Rc<Device> {
         self.dev.clone()
     }
 
