@@ -78,22 +78,34 @@ int ac_msgpack_resize_if_required(struct ac_msgpack *msgpack,
    return true;
 }
 
+static bool reserve(struct ac_msgpack *msgpack, size_t extra, uint64_t val,
+                   uint64_t limit0, uint64_t limit1, uint64_t limit2, uint64_t limit4)
+{
+   size_t data_size = 8 + extra;
+   if (limit0 && val <= limit0)
+      data_size = 0 + extra;
+   else if (limit1 && val <= limit1)
+      data_size = 1 + extra;
+   else if (limit2 && val <= limit2)
+      data_size = 2 + extra;
+   else if (limit4 && val <= limit4)
+      data_size = 4 + extra;
+
+   return ac_msgpack_resize_if_required(msgpack, data_size);
+}
+
 void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
 {
+   if (!reserve(msgpack, 1, n, 0xf, 0, 0xffff, -1))
+      return;
    if (n <= 0xf ) {
-      if (!ac_msgpack_resize_if_required(msgpack, 1))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_FIXMAP_OP | n;
       msgpack->offset = msgpack->offset + 1;
    } else if (n <= 0xffff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 3))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_MAP16_OP;
       *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
-      if (!ac_msgpack_resize_if_required(msgpack, 5))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_MAP32_OP;
       *((unsigned int*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
@@ -102,20 +114,16 @@ void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
 
 void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
 {
+   if (!reserve(msgpack, 1, n, 0xf, 0, 0xffff, -1))
+      return;
    if (n <= 0xf ) {
-      if (!ac_msgpack_resize_if_required(msgpack, 1))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_FIXARRAY_OP | n;
       msgpack->offset = msgpack->offset + 1;
    } else if (n <= 0xffff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 3))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_ARRAY16_OP;
       *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
-      if (!ac_msgpack_resize_if_required(msgpack, 5))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_ARRAY32_OP;
       *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
@@ -124,30 +132,22 @@ void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
 
 void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
 {
-   uint32_t n;
-
-   n = strlen(str);
+   uint32_t n = strlen(str);
+   if (!reserve(msgpack, 1 + n, n, 0x1f, 0xff, 0xffff, -1))
+      return;
 
    if (n <= 0x1f) {
-      if (!ac_msgpack_resize_if_required(msgpack, 1 + n))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_FIXSTR_OP | n;
       msgpack->offset = msgpack->offset + 1;
    } else if (n <= 0xff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 2 + n))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_STR8_OP;
       msgpack->mem[msgpack->offset + 1] = n;
       msgpack->offset = msgpack->offset + 2;
    } else if (n <= 0xffff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 3 + n))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_STR16_OP;
       *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(n);
       msgpack->offset = msgpack->offset + 3;
    } else {
-      if (!ac_msgpack_resize_if_required(msgpack, 5 + n))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_STR32_OP;
       *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(n);
       msgpack->offset = msgpack->offset + 5;
@@ -159,32 +159,25 @@ void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
 
 void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val)
 {
+   if (!reserve(msgpack, 1, val, 0x7f, 0xff, 0xffff, 0xffffffff))
+      return;
+
    if (val <= 0x7f) {
-      if (!ac_msgpack_resize_if_required(msgpack, 1))
-         return;
       msgpack->mem[msgpack->offset] = val;
       msgpack->offset = msgpack->offset + 1;
    } else if (val <= 0xff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 2))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT8_OP;
       msgpack->mem[msgpack->offset + 1] = val;
       msgpack->offset = msgpack->offset + 2;
    } else if (val <= 0xffff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 3))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT16_OP;
       *((uint16_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be16(val);
       msgpack->offset = msgpack->offset + 3;
    } else if (val <= 0xffffffff) {
-      if (!ac_msgpack_resize_if_required(msgpack, 5))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT32_OP;
       *((uint32_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be32(val);
       msgpack->offset = msgpack->offset + 5;
    } else {
-      if (!ac_msgpack_resize_if_required(msgpack, 9))
-         return;
       msgpack->mem[msgpack->offset] = MSGPACK_UINT64_OP;
       *((uint64_t*)&msgpack->mem[msgpack->offset + 1]) = util_cpu_to_be64(val);
       msgpack->offset = msgpack->offset + 9;
