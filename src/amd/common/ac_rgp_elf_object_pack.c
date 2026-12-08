@@ -104,37 +104,29 @@ static void ac_rgp_write_msgpack(FILE *output, struct rgp_code_object_record *re
    ac_msgpack_init(&msgpack);
 
    ac_msgpack_map (&msgpack) {
-      ac_msgpack_key(&msgpack, "amdpal.version");
-      ac_msgpack_array (&msgpack) {
+      ac_msgpack_key_array (&msgpack, "amdpal.version") {
          ac_msgpack_add_uint(&msgpack, 2);
          ac_msgpack_add_uint(&msgpack, 1);
       }
 
-      ac_msgpack_key(&msgpack, "amdpal.pipelines");
-      ac_msgpack_array (&msgpack) {
+      ac_msgpack_key_array (&msgpack, "amdpal.pipelines") {
          ac_msgpack_map (&msgpack) {
             /* This not used in RGP but data needs to be present */
-            ac_msgpack_key(&msgpack, ".spill_threshold");
-            ac_msgpack_add_uint(&msgpack, 0xffff);
+            ac_msgpack_key_uint(&msgpack, ".spill_threshold", 0xffff);
 
             /* This not used in RGP but data needs to be present */
-            ac_msgpack_key(&msgpack, ".user_data_limit");
-            ac_msgpack_add_uint(&msgpack, 32);
+            ac_msgpack_key_uint(&msgpack, ".user_data_limit", 32);
 
-            ac_msgpack_key(&msgpack, ".shaders");
-            ac_msgpack_map (&msgpack) {
+            ac_msgpack_key_map (&msgpack, ".shaders") {
                mask = record->shader_stages_mask;
                while (mask) {
                   i = u_bit_scan(&mask);
-                  ac_msgpack_key(&msgpack, get_api_stage_string(i));
-                  ac_msgpack_map (&msgpack) {
-                     ac_msgpack_key(&msgpack, ".api_shader_hash");
-                     ac_msgpack_array (&msgpack) {
+                  ac_msgpack_key_map (&msgpack, get_api_stage_string(i)) {
+                     ac_msgpack_key_array (&msgpack, ".api_shader_hash") {
                         ac_msgpack_add_uint(&msgpack, record->shader_data[i].hash[0]);
                         ac_msgpack_add_uint(&msgpack, 0);
                      }
-                     ac_msgpack_key(&msgpack, ".hardware_mapping");
-                     ac_msgpack_array (&msgpack) {
+                     ac_msgpack_key_array (&msgpack, ".hardware_mapping") {
                         ac_msgpack_add_fixstr(&msgpack,
                                               hw_stage_string[record->shader_data[i].hw_stage]);
                      }
@@ -142,8 +134,7 @@ static void ac_rgp_write_msgpack(FILE *output, struct rgp_code_object_record *re
                }
             }
 
-            ac_msgpack_key(&msgpack, ".hardware_stages");
-            ac_msgpack_map (&msgpack) {
+            ac_msgpack_key_map (&msgpack, ".hardware_stages") {
                mask = record->shader_stages_mask;
                while (mask) {
                   i = u_bit_scan(&mask);
@@ -151,70 +142,53 @@ static void ac_rgp_write_msgpack(FILE *output, struct rgp_code_object_record *re
                   if (record->shader_data[i].is_combined)
                      continue;
 
-                  ac_msgpack_key(&msgpack, hw_stage_string[record->shader_data[i].hw_stage]);
-                  ac_msgpack_map (&msgpack) {
-                     ac_msgpack_key(&msgpack, ".entry_point");
-                     ac_msgpack_add_fixstr(&msgpack, get_hw_stage_symbol(record, i));
-
-                     ac_msgpack_key(&msgpack, ".sgpr_count");
-                     ac_msgpack_add_uint(&msgpack, record->shader_data[i].sgpr_count);
-
-                     ac_msgpack_key(&msgpack, ".vgpr_count");
-                     ac_msgpack_add_uint(&msgpack, record->shader_data[i].vgpr_count);
-
-                     ac_msgpack_key(&msgpack, ".scratch_memory_size");
-                     ac_msgpack_add_uint(&msgpack, record->shader_data[i].scratch_memory_size);
-
-                     ac_msgpack_key(&msgpack, ".wavefront_size");
-                     ac_msgpack_add_uint(&msgpack, record->shader_data[i].wavefront_size);
-
-                     ac_msgpack_key(&msgpack, ".lds_size");
-                     ac_msgpack_add_uint(&msgpack, record->shader_data[i].lds_size);
+                  ac_msgpack_key_map (&msgpack, hw_stage_string[record->shader_data[i].hw_stage]) {
+                     ac_msgpack_key_str(&msgpack, ".entry_point", get_hw_stage_symbol(record, i));
+                     ac_msgpack_key_uint(&msgpack, ".sgpr_count",
+                                         record->shader_data[i].sgpr_count);
+                     ac_msgpack_key_uint(&msgpack, ".vgpr_count",
+                                         record->shader_data[i].vgpr_count);
+                     ac_msgpack_key_uint(&msgpack, ".scratch_memory_size",
+                                         record->shader_data[i].scratch_memory_size);
+                     ac_msgpack_key_uint(&msgpack, ".wavefront_size",
+                                         record->shader_data[i].wavefront_size);
+                     ac_msgpack_key_uint(&msgpack, ".lds_size", record->shader_data[i].lds_size);
                   }
                }
             }
 
-            ac_msgpack_key(&msgpack, ".internal_pipeline_hash");
-            ac_msgpack_array (&msgpack) {
+            ac_msgpack_key_array (&msgpack, ".internal_pipeline_hash") {
                ac_msgpack_add_uint(&msgpack, record->pipeline_hash[0]);
                ac_msgpack_add_uint(&msgpack, record->pipeline_hash[1]);
             }
 
-            ac_msgpack_key(&msgpack, ".api");
-            ac_msgpack_add_fixstr(&msgpack, "Vulkan");
+            ac_msgpack_key_str(&msgpack, ".api", "Vulkan");
 
             if (record->is_rt) {
-               ac_msgpack_key(&msgpack, ".shader_functions");
-               ac_msgpack_map (&msgpack) {
+               ac_msgpack_key_map (&msgpack, ".shader_functions") {
                   mask = record->shader_stages_mask;
                   while (mask) {
                      i = u_bit_scan(&mask);
-                     ac_msgpack_key(&msgpack, record->shader_data[i].rt_shader_name);
-                     ac_msgpack_map (&msgpack) {
-                        ac_msgpack_key(&msgpack, ".stack_frame_size_in_bytes");
-                        ac_msgpack_add_uint(&msgpack, record->shader_data[i].rt_stack_size);
+                     ac_msgpack_key_map (&msgpack, record->shader_data[i].rt_shader_name) {
+                        ac_msgpack_key_uint(&msgpack, ".stack_frame_size_in_bytes",
+                                            record->shader_data[i].rt_stack_size);
 
-                        ac_msgpack_key(&msgpack, ".shader_subtype");
-                        ac_msgpack_add_fixstr(
-                           &msgpack,
+                        ac_msgpack_key_str(
+                           &msgpack, ".shader_subtype",
                            rt_subtype_from_stage(i, record->shader_data[i].is_rt_traversal));
-                        ac_msgpack_key(&msgpack, ".api_shader_hash");
-                        ac_msgpack_array (&msgpack) {
+
+                        ac_msgpack_key_array (&msgpack, ".api_shader_hash") {
                            ac_msgpack_add_uint(&msgpack, record->pipeline_hash[0]);
                            ac_msgpack_add_uint(&msgpack, record->pipeline_hash[1]);
                         }
 
-                        ac_msgpack_key(&msgpack, ".sgpr_count");
-                        ac_msgpack_add_uint(&msgpack, record->shader_data[i].sgpr_count);
-
-                        ac_msgpack_key(&msgpack, ".vgpr_count");
-                        ac_msgpack_add_uint(&msgpack, record->shader_data[i].vgpr_count);
-
-                        ac_msgpack_key(&msgpack, ".lds_size");
-                        ac_msgpack_add_uint(&msgpack, record->shader_data[i].lds_size);
-
-                        ac_msgpack_key(&msgpack, ".scratch_memory_size");
-                        ac_msgpack_add_uint(&msgpack, record->shader_data[i].scratch_memory_size);
+                        ac_msgpack_key_uint(&msgpack, ".sgpr_count",
+                                            record->shader_data[i].sgpr_count);
+                        ac_msgpack_key_uint(&msgpack, ".vgpr_count",
+                                            record->shader_data[i].vgpr_count);
+                        ac_msgpack_key_uint(&msgpack, ".lds_size", record->shader_data[i].lds_size);
+                        ac_msgpack_key_uint(&msgpack, ".scratch_memory_size",
+                                            record->shader_data[i].scratch_memory_size);
                      }
                   }
                }
