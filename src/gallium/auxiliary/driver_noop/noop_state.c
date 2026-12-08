@@ -26,6 +26,7 @@
 #include "pipe/p_state.h"
 #include "pipe/p_context.h"
 #include "pipe/p_screen.h"
+#include "util/ralloc.h"
 #include "util/u_memory.h"
 #include "util/u_inlines.h"
 #include "util/u_transfer.h"
@@ -197,12 +198,16 @@ static void *noop_create_vertex_elements(struct pipe_context *ctx,
 static void *noop_create_shader_state(struct pipe_context *ctx,
                                       const struct pipe_shader_state *state)
 {
+   if (state->type == PIPE_SHADER_IR_NIR)
+      ralloc_free(state->ir.nir);
    return MALLOC(1);
 }
 
 static void *noop_create_compute_state(struct pipe_context *ctx,
                                        const struct pipe_compute_state *state)
 {
+   if (state->ir_type == PIPE_SHADER_IR_NIR)
+      ralloc_free((void *)state->prog);
    return MALLOC(1);
 }
 
