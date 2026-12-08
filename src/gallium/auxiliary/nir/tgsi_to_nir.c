@@ -1512,6 +1512,9 @@ ttn_mem(struct ttn_compile *c, nir_def **src)
       bool is_array;
       get_texture_info(tgsi_inst->Memory.Texture, &dim, NULL, &is_array);
 
+      nir_intrinsic_set_image_dim(instr, dim);
+      nir_intrinsic_set_image_array(instr, is_array);
+
       enum glsl_base_type base_type = get_image_base_type(tgsi_inst);
       enum gl_access_qualifier access = get_mem_qualifier(tgsi_inst);
 
