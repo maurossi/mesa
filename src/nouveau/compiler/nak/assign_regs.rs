@@ -1536,6 +1536,8 @@ impl Shader<'_> {
 
         for b_idx in 0..f.blocks.len() {
             let arb = &blocks[b_idx];
+
+            #[allow(clippy::unnecessary_to_owned)]
             for sb_idx in f.blocks.succ_indices(b_idx).to_vec() {
                 arb.second_pass(&blocks[sb_idx], &mut f.blocks[b_idx]);
             }
