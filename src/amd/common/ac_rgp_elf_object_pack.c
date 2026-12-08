@@ -248,7 +248,7 @@ ac_rgp_write_msgpack(FILE *output,
             }
    ac_msgpack_resize_if_required(&msgpack, 4 - (msgpack.offset % 4));
    msgpack.offset = align(msgpack.offset, 4);
-   fwrite(msgpack.mem, 1, msgpack.offset, output);
+   fwrite(msgpack.mem.data, 1, msgpack.offset, output);
    *written_size = msgpack.offset;
    ac_msgpack_destroy(&msgpack);
 }

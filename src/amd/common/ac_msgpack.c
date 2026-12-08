@@ -20,7 +20,6 @@
 #include "ac_msgpack.h"
 
 #define MSGPACK_MEM_START_SIZE 0x1000
-#define MSGPACK_MEM_INC_SIZE 0x1000
 
 #define MSGPACK_FIXMAP_OP 0x80
 #define MSGPACK_MAP16_OP 0xde
@@ -50,32 +49,20 @@
 
 void ac_msgpack_init(struct ac_msgpack *msgpack)
 {
-   msgpack->mem = malloc(MSGPACK_MEM_START_SIZE);
-   msgpack->mem_size = MSGPACK_MEM_START_SIZE;
+   msgpack->mem = UTIL_DYNARRAY_INIT;
    msgpack->offset = 0;
+   UNUSED void *_ = util_dynarray_ensure_cap(&msgpack->mem, MSGPACK_MEM_START_SIZE);
 }
 
 void ac_msgpack_destroy(struct ac_msgpack *msgpack)
 {
-   free(msgpack->mem);
+   util_dynarray_fini(&msgpack->mem);
 }
 
-int ac_msgpack_resize_if_required(struct ac_msgpack *msgpack,
-                                  uint32_t data_size)
+bool ac_msgpack_resize_if_required(struct ac_msgpack *msgpack,
+                                   uint32_t data_size)
 {
-   if ((msgpack->offset + data_size) > msgpack->mem_size) {
-      uint32_t new_mem_size;
-
-      new_mem_size = msgpack->mem_size +
-                     MAX2(MSGPACK_MEM_INC_SIZE, data_size);
-      msgpack->mem = realloc(msgpack->mem, new_mem_size);
-      if (msgpack->mem == NULL)
-         return false;
-
-      msgpack->mem_size = new_mem_size;
-   }
-
-   return true;
+   return util_dynarray_grow_bytes(&msgpack->mem, data_size, 1);
 }
 
 static uint8_t *grow(struct ac_msgpack *msgpack, size_t extra, uint64_t val,
@@ -92,7 +79,7 @@ static uint8_t *grow(struct ac_msgpack *msgpack, size_t extra, uint64_t val,
       data_size = 4 + extra;
 
    if (ac_msgpack_resize_if_required(msgpack, data_size)) {
-      uint8_t *dst = msgpack->mem + msgpack->offset;
+      uint8_t *dst = (uint8_t*)msgpack->mem.data + msgpack->offset;
       msgpack->offset += data_size;
       return dst;
    } else {
