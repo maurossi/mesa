@@ -747,7 +747,7 @@ impl ScheduleUnit {
         }
     }
 
-    fn to_instrs(self) -> Vec<Instr> {
+    fn into_instrs(self) -> Vec<Instr> {
         let mut instrs = Vec::new();
         instrs.extend(self.phi_dsts);
         match self.new_order {
@@ -999,7 +999,7 @@ impl Function {
                 u.schedule(sm, max_regs, schedule_type, thresholds);
             }
 
-            block.instrs = u.to_instrs();
+            block.instrs = u.into_instrs();
         }
 
         #[cfg(debug_assertions)]

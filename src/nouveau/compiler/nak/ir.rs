@@ -445,7 +445,7 @@ impl Dst {
     }
 
     #[allow(dead_code)]
-    pub fn to_ssa(self) -> SSARef {
+    pub fn into_ssa(self) -> SSARef {
         match self {
             Dst::SSA(r) => r,
             _ => panic!("Expected ssa"),
@@ -632,7 +632,7 @@ impl SrcRef {
         }
     }
 
-    pub fn to_ssa(self) -> SSARef {
+    pub fn into_ssa(self) -> SSARef {
         match self {
             SrcRef::SSA(r) => r,
             _ => panic!(),
@@ -1043,9 +1043,9 @@ impl Src {
         }
     }
 
-    pub fn to_ssa(self) -> SSARef {
+    pub fn into_ssa(self) -> SSARef {
         if self.is_unmodified() {
-            self.src_ref.to_ssa()
+            self.src_ref.into_ssa()
         } else {
             panic!("Did not expect src_mod");
         }
@@ -5847,7 +5847,7 @@ pub enum SuClampRound {
 }
 
 impl SuClampRound {
-    pub fn to_int(&self) -> u8 {
+    pub fn to_int(self) -> u8 {
         match self {
             SuClampRound::R1 => 1,
             SuClampRound::R2 => 2,
@@ -5858,7 +5858,7 @@ impl SuClampRound {
     }
 
     #[allow(dead_code)]
-    pub fn to_mask(&self) -> u32 {
+    pub fn to_mask(self) -> u32 {
         !(self.to_int() as u32 - 1)
     }
 }

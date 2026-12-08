@@ -280,7 +280,7 @@ impl Function {
     /// where the source and destination don't interfere, we insert copies
     /// whenever the source or destination and phi index do interfere.  This
     /// lets us avoid inserting pointless instructions.
-    pub fn to_cssa(&mut self) {
+    pub fn convert_to_cssa(&mut self) {
         let live = SimpleLiveness::for_function(self);
 
         let mut cg = CoalesceGraph::new(&live);

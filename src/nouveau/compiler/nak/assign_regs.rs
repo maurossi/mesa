@@ -1411,7 +1411,7 @@ impl Shader<'_> {
         let f = &mut self.functions[0];
 
         // Convert to CSSA before we spill or assign registers
-        f.to_cssa();
+        f.convert_to_cssa();
 
         let mut live = SimpleLiveness::for_function(f);
         let mut max_live = live.calc_max_live(f);
