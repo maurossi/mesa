@@ -1027,6 +1027,9 @@ if with_any_rust
 
     # While using iter().enumerate() is prefered it shouldn't be linted.
     '-Aclippy::needless_range_loop',
+
+    # Not important enough to warn about.
+    '-Aclippy::get_first',
   ]
 
   rust_2024_lint_args = [
