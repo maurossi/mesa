@@ -36,10 +36,6 @@ tgsi_to_nir(const void *tgsi_tokens,
             struct pipe_screen *screen,
             bool allow_disk_cache);
 
-struct nir_shader *
-tgsi_to_nir_noscreen(const void *tgsi_tokens,
-                     const nir_shader_compiler_options *options);
-
 #ifdef __cplusplus
 }
 #endif

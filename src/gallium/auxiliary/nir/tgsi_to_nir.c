@@ -2605,17 +2605,3 @@ tgsi_to_nir(const void *tgsi_tokens,
 
    return s;
 }
-
-struct nir_shader *
-tgsi_to_nir_noscreen(const void *tgsi_tokens,
-                     const nir_shader_compiler_options *options)
-{
-   struct ttn_compile *c;
-   struct nir_shader *s;
-
-   c = ttn_compile_init(tgsi_tokens, options, NULL);
-   s = c->build.shader;
-   ralloc_free(c);
-
-   return s;
-}
