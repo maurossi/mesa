@@ -93,7 +93,7 @@ impl<const MIN: u32> Ord for LowerBoundedU32<MIN> {
 
 impl<const MIN: u32> PartialOrd for LowerBoundedU32<MIN> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        self.n.partial_cmp(&other.n)
+        Some(self.cmp(other))
     }
 }
 
