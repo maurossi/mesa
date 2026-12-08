@@ -514,14 +514,14 @@ mod tests {
             LowerBoundedU32::new(23_u32).unwrap(),
         ];
 
-        let arr: TestArray = test_data_short.clone().into();
+        let arr: TestArray = test_data_short.into();
 
         assert_eq!(arr.len(), test_data_short.len());
         for (i, &d) in test_data_short.iter().enumerate() {
             assert_eq!(arr[i], d);
         }
 
-        let arr: TestArray = test_data_full.clone().into();
+        let arr: TestArray = test_data_full.into();
 
         assert_eq!(arr.len(), test_data_full.len());
         for (i, &d) in test_data_full.iter().enumerate() {
