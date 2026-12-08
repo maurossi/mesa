@@ -3672,6 +3672,15 @@ st_TestProxyTexImage(struct gl_context *ctx, GLenum target,
          pt.last_level = util_logbase2(MAX4(width, height, depth, 0));
       }
 
+      /* The size isn't validated yet at this point (teximage.c calls this
+       * even when _mesa_legal_texture_dimensions() fails), so last_level can
+       * be larger than the number of levels the driver supports.  Drivers
+       * size their per-level arrays for that limit, so report that it
+       * doesn't fit instead of passing it on.
+       */
+      if (pt.last_level >= _mesa_max_texture_levels(ctx, target))
+         return GL_FALSE;
+
       return st->screen->can_create_resource(st->screen, &pt);
    }
    else {
