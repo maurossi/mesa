@@ -82,8 +82,8 @@ pub fn derive_enum_as_u8(input: TokenStream) -> TokenStream {
                 max_desc
             };
 
-            fn as_u8(self) -> u8 {
-                self as u8
+            fn as_u8(&self) -> u8 {
+                *self as u8
             }
 
             fn from_u8(u: u8) -> Option<Self> {

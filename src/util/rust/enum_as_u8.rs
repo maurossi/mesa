@@ -15,7 +15,7 @@ pub trait EnumAsU8: Sized {
     const VARIANTS: Self::VariantSet;
     const MAX_DISCRIMINANT: u8;
 
-    fn as_u8(self) -> u8;
+    fn as_u8(&self) -> u8;
 
     fn from_u8(u: u8) -> Option<Self>;
 
