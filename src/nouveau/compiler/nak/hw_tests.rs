@@ -2355,7 +2355,7 @@ fn test_parallel_qmd_dispatch() -> io::Result<()> {
             eviction_priority: MemEvictionPriority::Normal,
         };
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2364,7 +2364,7 @@ fn test_parallel_qmd_dispatch() -> io::Result<()> {
         });
         let one = b.copy(1.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,
@@ -2400,7 +2400,7 @@ fn test_parallel_qmd_dispatch() -> io::Result<()> {
             eviction_priority: MemEvictionPriority::Normal,
         };
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2409,7 +2409,7 @@ fn test_parallel_qmd_dispatch() -> io::Result<()> {
         });
         let one = b.copy(1.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,
@@ -2470,7 +2470,7 @@ fn test_qmd_dependencies_simple() -> io::Result<()> {
             eviction_priority: MemEvictionPriority::Normal,
         };
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2479,7 +2479,7 @@ fn test_qmd_dependencies_simple() -> io::Result<()> {
         });
         let one = b.copy(100.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,
@@ -2508,7 +2508,7 @@ fn test_qmd_dependencies_simple() -> io::Result<()> {
             eviction_priority: MemEvictionPriority::Normal,
         };
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2517,7 +2517,7 @@ fn test_qmd_dependencies_simple() -> io::Result<()> {
         });
         let five = b.copy(500.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,
@@ -2853,7 +2853,7 @@ fn test_qmd_hw_decrement_dependence() -> io::Result<()> {
         });
 
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2862,7 +2862,7 @@ fn test_qmd_hw_decrement_dependence() -> io::Result<()> {
         });
         let one = b.copy(1.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,
@@ -2890,7 +2890,7 @@ fn test_qmd_hw_decrement_dependence() -> io::Result<()> {
             eviction_priority: MemEvictionPriority::Normal,
         };
         b.push_op(OpSt {
-            addr: addr.clone().into(),
+            addr: addr.clone(),
             uniform_addr: Src::ZERO,
             data: val.into(),
             offset: 0,
@@ -2899,7 +2899,7 @@ fn test_qmd_hw_decrement_dependence() -> io::Result<()> {
         });
         let one = b.copy(1.into());
         b.push_op(OpAtom {
-            addr: addr.into(),
+            addr: addr,
             uniform_address: Src::ZERO,
             addr_offset: 4,
             addr_stride: OffsetStride::X1,

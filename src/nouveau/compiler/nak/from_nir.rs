@@ -1617,7 +1617,7 @@ impl<'a> ShaderFromNir<'a> {
                     srcs: [srcs(0), srcs(1), srcs(2)],
                     signed: false,
                 });
-                dst.into()
+                dst
             }
             nir_op_imul_high | nir_op_umul_high => {
                 let signed = alu.op == nir_op_imul_high;

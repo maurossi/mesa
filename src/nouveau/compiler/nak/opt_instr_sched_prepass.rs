@@ -752,7 +752,7 @@ impl ScheduleUnit {
         instrs.extend(self.phi_dsts);
         match self.new_order {
             Some(order) => instrs.extend(order.apply(self.instrs)),
-            None => instrs.extend(self.instrs.into_iter()),
+            None => instrs.extend(self.instrs),
         }
         instrs.extend(self.phi_srcs);
         instrs.extend(self.branch);

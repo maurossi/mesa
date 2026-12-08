@@ -607,7 +607,7 @@ impl PushBuilder {
         qmd_cbufs[0] = nak_qmd_cbuf {
             index: 0,
             size: size_of::<CB0>().next_multiple_of(256).try_into().unwrap(),
-            addr: self.data_gpu_addr(cb0_offset).try_into().unwrap(),
+            addr: self.data_gpu_addr(cb0_offset),
         };
 
         let qmd_info = nak_qmd_info {
@@ -737,8 +737,7 @@ impl Runner {
             size = config.bo_data_offset + config.data_size;
         }
 
-        let mut pb =
-            PushBuilder::new(self.dev.clone(), size.try_into().unwrap(), 256)?;
+        let mut pb = PushBuilder::new(self.dev.clone(), size, 256)?;
 
         for config in &mut configs {
             let data_offset = config.bo_data_offset;
