@@ -510,7 +510,7 @@ impl VideoDecoder for Decoder {
         _cmd: &mut nvk_cmd_buffer,
         begin_info: &ffi::VkVideoBeginCodingInfoKHR,
     ) {
-        self.remove_invalid_slots(&begin_info);
+        self.remove_invalid_slots(begin_info);
     }
 
     fn decode(
@@ -693,7 +693,7 @@ impl VideoDecoder for Decoder {
 
         self.set_reference_frames(
             &mut nvh264,
-            &frame_info,
+            frame_info,
             (&mut luma_base, &mut chroma_base),
         );
 

@@ -106,7 +106,7 @@ pub extern "C" fn nvk_video_cmd_begin_video_coding_khr(
     catch_panic(|| {
         let session = to_session(cmd);
 
-        session.decoder.begin(cmd, &begin_info);
+        session.decoder.begin(cmd, begin_info);
         ffi::VK_SUCCESS
     })
     .unwrap_or(ffi::VK_ERROR_UNKNOWN)
@@ -122,7 +122,7 @@ pub extern "C" fn nvk_video_cmd_decode_video_khr(
 
         session
             .decoder
-            .decode(cmd, &frame_info)
+            .decode(cmd, frame_info)
             .err()
             .unwrap_or(ffi::VK_SUCCESS)
     })
