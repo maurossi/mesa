@@ -877,7 +877,7 @@ impl<'a> ShaderFromNir<'a> {
                 let dst = b.alloc_ssa(RegFile::GPR);
                 let src = srcs(0).to_ssa();
                 b.push_op(OpF2FP {
-                    dst: dst.clone().into(),
+                    dst: dst.into(),
                     srcs: [src[1].into(), src[0].into()],
                     rnd_mode: match alu.op {
                         nir_op_f2f16_rtne => FRndMode::NearestEven,
