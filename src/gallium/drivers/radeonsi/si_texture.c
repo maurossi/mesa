@@ -253,6 +253,10 @@ static int si_init_surface(struct si_screen *sscreen, struct radeon_surf *surfac
             flags |= RADEON_SURF_NO_HTILE;
          } else if (tc_compatible_htile &&
                     (sscreen->info.gfx_level >= GFX9 || array_mode == RADEON_SURF_MODE_2D) &&
+                     /* TC-compat HTILE for MSAA depth/stencil images is broken
+                     * on GFX8 because the tiling doesn't match.
+                     */
+                    (sscreen->info.gfx_level >= GFX9 || ptex->nr_samples <= 1 || !is_stencil) &&
                     !(sscreen->info.has_htile_stencil_mipmap_bug &&
                       sscreen->info.has_htile_tc_z_clear_bug_without_stencil &&
                       ptex->last_level > 0)) {
