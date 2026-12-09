@@ -141,7 +141,5 @@ main(void)
       previous_id = current_id;
       previous_bounds = bounds;
       previous_flags = flags;
-
-      memoryBarrierBuffer();
    }
 }
