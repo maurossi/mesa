@@ -48,6 +48,10 @@ spec@!opengl 1.1@streaming-texture-leak
 # especially when run in parallel, so skip them.
 dEQP-VK.wsi.android.maintenance1.*resize_window*
 
+# # Can exhaust the host's file descriptors when run in parallel in Cuttlefish.
+# https://gitlab.freedesktop.org/virgl/virglrenderer/-/work_items/713
+dEQP-VK.wsi.android.shared_presentable_image.*
+
 # Broken tests in 1.4.7.0, see https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16646
 dEQP-VK.spirv_assembly.constant_data.*.*_262128*
 dEQP-VK.spirv_assembly.constant_data.*.*_131064*
