@@ -3407,7 +3407,7 @@ do_alu_action(struct lp_build_nir_soa_context *bld,
    case nir_op_find_lsb: {
       result = lp_build_cttz(int_bld, src[0]);
       if (src_bit_size[0] < 32)
-         result = LLVMBuildZExt(builder, result, dst_uint_bld->vec_type, "");
+         result = LLVMBuildSExt(builder, result, dst_uint_bld->vec_type, "");
       else if (src_bit_size[0] > 32)
          result = LLVMBuildTrunc(builder, result, dst_uint_bld->vec_type, "");
       break;
