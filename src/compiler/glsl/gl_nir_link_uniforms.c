@@ -727,7 +727,24 @@ struct nir_link_uniforms_state {
 
    struct type_tree_entry *current_type;
    struct hash_table *referenced_uniforms[MESA_SHADER_MESH_STAGES];
+
+   /* Entries by API name. Uniforms and buffer variables are separate shader
+    * interfaces, so the same name can be used once in each.
+    */
    struct hash_table *uniform_hash;
+   struct hash_table *buffer_variable_hash;
+
+   /* Index of the block the current variable is in, -1 if none. */
+   int block_index;
+
+   /* Number of names of the current variable that already have an entry,
+    * and that do not.
+    */
+   unsigned names_found;
+   unsigned names_missing;
+
+   /* Set when a uniform clashes with one from another stage. */
+   bool link_error;
 };
 
 static void
@@ -993,7 +1010,46 @@ update_uniforms_shader_info(struct gl_shader_program *prog,
    }
 }
 
+static struct hash_table *
+named_storage_hash(struct nir_link_uniforms_state *state)
+{
+   return nir_variable_is_in_ssbo(state->current_var) ?
+      state->buffer_variable_hash : state->uniform_hash;
+}
+
+/* A member of a block with an instance name is named "BlockName.member" in
+ * the API, so it can share its name with a member of a struct uniform called
+ * BlockName, or with a struct member of a block without an instance name,
+ * declared in another stage. They are different objects and cannot share an
+ * entry: they are stored in different places. The spec only makes this a
+ * link-time error for blocks without an instance name, but it requires the
+ * API name to identify a single object. From the GLSL 4.60 spec, section
+ * 4.3.9 "Interface Blocks":
+ *
+ *    "Within a shader interface, all declarations of the same global name
+ *    must be for the same object and must match in type and in whether they
+ *    declare a variable or member of a block with no instance name. The API
+ *    also needs this name to uniquely identify an object in the shader
+ *    interface."
+ */
 static bool
+uniform_clashes_with_block(struct gl_shader_program *prog,
+                           struct nir_link_uniforms_state *state,
+                           const struct gl_uniform_storage *uniform,
+                           const char *name)
+{
+   if (uniform->block_index == state->block_index)
+      return false;
+
+   linker_error(prog, "%s `%s' names different variables in different "
+                "stages\n",
+                uniform->is_shader_storage ? "buffer variable" : "uniform",
+                name);
+   state->link_error = true;
+   return true;
+}
+
+static void
 find_and_update_named_uniform_storage(const struct gl_constants *consts,
                                       struct gl_shader_program *prog,
                                       struct nir_link_uniforms_state *state,
@@ -1021,7 +1077,6 @@ find_and_update_named_uniform_storage(const struct gl_constants *consts,
       if (glsl_type_is_unsized_array(type))
          length = 1;
 
-      bool result = false;
       for (unsigned i = 0; i < length; i++) {
          const struct glsl_type *field_type;
          size_t new_length = name_length;
@@ -1042,29 +1097,28 @@ find_and_update_named_uniform_storage(const struct gl_constants *consts,
                ralloc_asprintf_rewrite_tail(name, &new_length, "[%u]", i);
          }
 
-         result = find_and_update_named_uniform_storage(consts, prog, state,
-                                                        var, name, new_length,
-                                                        field_type, stage,
-                                                        first_element);
+         find_and_update_named_uniform_storage(consts, prog, state, var,
+                                               name, new_length, field_type,
+                                               stage, first_element);
+         if (state->link_error)
+            break;
 
          if (glsl_type_is_struct_or_ifc(type))
             state->current_type = state->current_type->next_sibling;
-
-         if (!result) {
-            state->current_type = old_type;
-            return false;
-         }
       }
 
       state->current_type = old_type;
-
-      return result;
    } else {
       struct hash_entry *entry =
-         _mesa_hash_table_search(state->uniform_hash, *name);
+         _mesa_hash_table_search(named_storage_hash(state), *name);
       if (entry) {
          unsigned i = (unsigned) (intptr_t) entry->data;
          struct gl_uniform_storage *uniform = &prog->data->UniformStorage[i];
+
+         if (uniform_clashes_with_block(prog, state, uniform, *name))
+            return;
+
+         state->names_found++;
 
          if (*first_element && !state->var_is_in_block) {
             *first_element = false;
@@ -1084,12 +1138,10 @@ find_and_update_named_uniform_storage(const struct gl_constants *consts,
 
          if (!state->var_is_in_block)
             add_parameter(uniform, consts, prog, type, state);
-
-         return true;
+      } else {
+         state->names_missing++;
       }
    }
-
-   return false;
 }
 
 /**
@@ -1117,13 +1169,30 @@ find_and_update_previous_uniform_storage(const struct gl_constants *consts,
    if (!prog->data->spirv) {
       bool first_element = true;
       char *name_tmp = ralloc_strdup(NULL, name);
-      bool r = find_and_update_named_uniform_storage(consts, prog, state, var,
-                                                     &name_tmp,
-                                                     strlen(name_tmp), type,
-                                                     stage, &first_element);
+      state->names_found = 0;
+      state->names_missing = 0;
+      find_and_update_named_uniform_storage(consts, prog, state, var,
+                                            &name_tmp, strlen(name_tmp), type,
+                                            stage, &first_element);
       ralloc_free(name_tmp);
 
-      return r;
+      if (state->link_error)
+         return false;
+
+      /* Only some of the names have an entry: another variable uses them,
+       * and creating entries for the rest would not fit the storage
+       * counted.
+       */
+      if (state->names_found && state->names_missing) {
+         linker_error(prog, "%s `%s' names different variables in different "
+                      "stages\n",
+                      nir_variable_is_in_ssbo(var) ? "buffer variable" :
+                                                     "uniform", name);
+         state->link_error = true;
+         return false;
+      }
+
+      return state->names_found > 0;
    }
 
    if (nir_variable_is_in_block(var)) {
@@ -1241,6 +1310,21 @@ static void
 hash_free_uniform_name(struct hash_entry *entry)
 {
    free((void*)entry->key);
+}
+
+static void
+free_link_uniforms_state(struct nir_link_uniforms_state *state)
+{
+   for (unsigned i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
+      _mesa_hash_table_destroy(state->referenced_uniforms[i], NULL);
+      state->referenced_uniforms[i] = NULL;
+   }
+
+   _mesa_hash_table_destroy(state->uniform_hash, hash_free_uniform_name);
+   _mesa_hash_table_destroy(state->buffer_variable_hash,
+                            hash_free_uniform_name);
+   state->uniform_hash = NULL;
+   state->buffer_variable_hash = NULL;
 }
 
 static void
@@ -1613,7 +1697,7 @@ nir_link_uniform(const struct gl_constants *consts,
          add_parameter(uniform, consts, prog, type, state);
 
       if (name) {
-         _mesa_hash_table_insert(state->uniform_hash, strdup(*name),
+         _mesa_hash_table_insert(named_storage_hash(state), strdup(*name),
                                  (void *) (intptr_t)
                                     (prog->data->NumUniformStorage - 1));
       }
@@ -1708,6 +1792,7 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
                                                  storage_size);
       if (!prog->data->UniformStorage) {
          linker_error(prog, "Out of memory while linking uniforms.\n");
+         free_link_uniforms_state(&state);
          return false;
       }
    }
@@ -1715,6 +1800,8 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
    /* Iterate through all linked shaders */
    state.uniform_hash = _mesa_hash_table_create(NULL, _mesa_hash_string,
                                                 _mesa_key_string_equal);
+   state.buffer_variable_hash =
+      _mesa_hash_table_create(NULL, _mesa_hash_string, _mesa_key_string_equal);
 
    for (unsigned shader_type = 0; shader_type < MESA_SHADER_MESH_STAGES; shader_type++) {
       struct gl_linked_shader *sh = prog->_LinkedShaders[shader_type];
@@ -1968,8 +2055,18 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
           * other stage. If so, validate they are compatible and update
           * the active stage mask.
           */
-         if (find_and_update_previous_uniform_storage(consts, prog, &state, var,
-                                                      name, type, shader_type)) {
+         state.block_index = buffer_block_index;
+         bool found =
+            find_and_update_previous_uniform_storage(consts, prog, &state, var,
+                                                     name, type, shader_type);
+         if (state.link_error) {
+            ralloc_free(name);
+            free_type_tree(type_tree);
+            free_link_uniforms_state(&state);
+            return false;
+         }
+
+         if (found) {
             ralloc_free(name);
             free_type_tree(type_tree);
             continue;
@@ -1993,13 +2090,16 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
          free_type_tree(type_tree);
          ralloc_free(name);
 
-         if (res == -1)
+         if (res == -1) {
+            free_link_uniforms_state(&state);
             return false;
+         }
       }
 
       if (!prog->data->spirv) {
          _mesa_hash_table_destroy(state.referenced_uniforms[shader_type],
                                   NULL);
+         state.referenced_uniforms[shader_type] = NULL;
       }
 
       if (state.num_shader_samplers >
@@ -2037,7 +2137,7 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
    setup_uniform_remap_tables(consts, prog);
    gl_nir_set_uniform_initializers(consts, prog);
 
-   _mesa_hash_table_destroy(state.uniform_hash, hash_free_uniform_name);
+   free_link_uniforms_state(&state);
 
    return true;
 }
