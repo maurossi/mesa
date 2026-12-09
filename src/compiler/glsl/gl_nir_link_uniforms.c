@@ -1762,8 +1762,22 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
    /* Count total number of uniforms and allocate storage */
    unsigned storage_size = 0;
    if (!prog->data->spirv) {
-      struct set *storage_counted =
-         _mesa_set_create(NULL, _mesa_hash_string, _mesa_key_string_equal);
+      /* Uniforms are counted once per name. Block names and uniform names
+       * live in different namespaces, a block's entries are named
+       * "block.member" while a uniform's are named after the uniform, so a
+       * uniform and a block sharing a name both need entries. Uniforms and
+       * buffer variables are different shader interfaces, so the same name
+       * can be used once in each. Keep them all in separate sets so one
+       * does not hide another.
+       */
+      struct set *storage_counted[2][2];
+      for (unsigned ssbo = 0; ssbo < 2; ssbo++) {
+         for (unsigned block = 0; block < 2; block++) {
+            storage_counted[ssbo][block] =
+               _mesa_set_create(NULL, _mesa_hash_string,
+                                _mesa_key_string_equal);
+         }
+      }
       for (unsigned stage = 0; stage < MESA_SHADER_MESH_STAGES; stage++) {
          struct gl_linked_shader *sh = prog->_LinkedShaders[stage];
          if (!sh)
@@ -1772,20 +1786,28 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
          nir_foreach_gl_uniform_variable(var, sh->Program->nir) {
             const struct glsl_type *type = var->type;
             const char *name = var->name;
+            bool is_block = false;
             if (nir_variable_is_in_block(var) &&
                 glsl_without_array(type) == var->interface_type) {
                type = glsl_without_array(var->type);
                name = glsl_get_type_name(type);
+               is_block = true;
             }
 
-            struct set_entry *entry = _mesa_set_search(storage_counted, name);
+            struct set *counted =
+               storage_counted[nir_variable_is_in_ssbo(var)][is_block];
+
+            struct set_entry *entry = _mesa_set_search(counted, name);
             if (!entry) {
                storage_size += uniform_storage_size(type);
-               _mesa_set_add(storage_counted, name);
+               _mesa_set_add(counted, name);
             }
          }
       }
-      _mesa_set_destroy(storage_counted, NULL);
+      for (unsigned ssbo = 0; ssbo < 2; ssbo++) {
+         for (unsigned block = 0; block < 2; block++)
+            _mesa_set_destroy(storage_counted[ssbo][block], NULL);
+      }
 
       prog->data->UniformStorage = rzalloc_array(prog->data,
                                                  struct gl_uniform_storage,
