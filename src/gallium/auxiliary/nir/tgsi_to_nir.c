@@ -1527,6 +1527,15 @@ ttn_mem(struct ttn_compile *c, nir_def **src)
 
       nir_intrinsic_set_access(instr, image_deref->var->data.access);
 
+      if (tgsi_inst->Memory.Format != PIPE_FORMAT_NONE) {
+         nir_alu_type
+            nir_base_type = nir_get_nir_type_for_glsl_base_type(base_type);
+         if (tgsi_inst->Instruction.Opcode == TGSI_OPCODE_STORE)
+            nir_intrinsic_set_src_type(instr, nir_base_type);
+         else
+            nir_intrinsic_set_dest_type(instr, nir_base_type);
+      }
+
       instr->src[0] = nir_src_for_ssa(&image_deref->def);
       instr->src[1] = nir_src_for_ssa(src[addr_src_index]);
 
