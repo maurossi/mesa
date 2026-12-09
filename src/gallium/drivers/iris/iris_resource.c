@@ -882,6 +882,8 @@ iris_resource_configure_main(const struct iris_screen *screen,
       tiling_flags = ISL_TILING_LINEAR_BIT;
    } else if (templ->bind & PIPE_BIND_SCANOUT) {
       tiling_flags = ISL_TILING_X_BIT;
+   } else if (templ->bind & PIPE_BIND_SHARED) {
+      tiling_flags = ~ISL_TILING_STD_64KB_MASK;
    } else {
       tiling_flags = ISL_TILING_ANY_MASK;
 
