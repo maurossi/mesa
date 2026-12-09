@@ -285,6 +285,11 @@ if radv_u_trace
   radv_flags += '-DRADV_U_TRACE=1'
 endif
 
+if with_platform_windows
+  # MinGW appears to link a dynamic version implicitly which is not desired for cross builds
+  radv_deps += cc.find_library('winpthread', static: true, required: false)
+endif
+
 libvulkan_radeon = shared_library(
   'vulkan_radeon',
   [libradv_files, radv_entrypoints, radv_drirc, sha1_h, bvh_spv, radv_annotate_layer],
