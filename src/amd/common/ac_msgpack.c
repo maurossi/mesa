@@ -96,10 +96,12 @@ void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
       dst[0] = MSGPACK_FIXMAP_OP | n;
    } else if (n <= 0xffff) {
       dst[0] = MSGPACK_MAP16_OP;
-      *((uint16_t*)&dst[1]) = util_cpu_to_be16(n);
+      uint16_t data = util_cpu_to_be16(n);
+      memcpy(dst + 1, &data, 2);
    } else {
       dst[0] = MSGPACK_MAP32_OP;
-      *((unsigned int*)&dst[1]) = util_cpu_to_be32(n);
+      uint32_t data = util_cpu_to_be32(n);
+      memcpy(dst + 1, &data, 4);
    }
 }
 
@@ -112,10 +114,12 @@ void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
       dst[0] = MSGPACK_FIXARRAY_OP | n;
    } else if (n <= 0xffff) {
       dst[0] = MSGPACK_ARRAY16_OP;
-      *((uint16_t*)&dst[1]) = util_cpu_to_be16(n);
+      uint16_t data = util_cpu_to_be16(n);
+      memcpy(dst + 1, &data, 2);
    } else {
       dst[0] = MSGPACK_ARRAY32_OP;
-      *((uint32_t*)&dst[1]) = util_cpu_to_be32(n);
+      uint32_t data = util_cpu_to_be32(n);
+      memcpy(dst + 1, &data, 4);
    }
 }
 
@@ -135,11 +139,13 @@ void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
       memcpy(dst + 2, str, n);
    } else if (n <= 0xffff) {
       dst[0] = MSGPACK_STR16_OP;
-      *((uint16_t*)&dst[1]) = util_cpu_to_be16(n);
+      uint16_t data = util_cpu_to_be16(n);
+      memcpy(dst + 1, &data, 2);
       memcpy(dst + 3, str, n);
    } else {
       dst[0] = MSGPACK_STR32_OP;
-      *((uint32_t*)&dst[1]) = util_cpu_to_be32(n);
+      uint32_t data = util_cpu_to_be32(n);
+      memcpy(dst + 1, &data, 4);
       memcpy(dst + 5, str, n);
    }
 }
@@ -157,12 +163,15 @@ void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val)
       dst[1] = val;
    } else if (val <= 0xffff) {
       dst[0] = MSGPACK_UINT16_OP;
-      *((uint16_t*)&dst[1]) = util_cpu_to_be16(val);
+      uint16_t data = util_cpu_to_be16(val);
+      memcpy(dst + 1, &data, 2);
    } else if (val <= 0xffffffff) {
       dst[0] = MSGPACK_UINT32_OP;
-      *((uint32_t*)&dst[1]) = util_cpu_to_be32(val);
+      uint32_t data = util_cpu_to_be32(val);
+      memcpy(dst + 1, &data, 4);
    } else {
       dst[0] = MSGPACK_UINT64_OP;
-      *((uint64_t*)&dst[1]) = util_cpu_to_be64(val);
+      uint64_t data = util_cpu_to_be64(val);
+      memcpy(dst + 1, &data, 8);
    }
 }
