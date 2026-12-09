@@ -3023,7 +3023,7 @@ impl fmt::Display for FSwzAddOp {
 }
 
 #[repr(C)]
-#[derive(SrcsAsSlice, DstsAsSlice)]
+#[derive(Clone, SrcsAsSlice, DstsAsSlice)]
 pub struct OpFSwzAdd {
     #[dst_type(F32)]
     pub dst: Dst,
@@ -3036,6 +3036,20 @@ pub struct OpFSwzAdd {
     pub deriv_mode: TexDerivMode,
 
     pub ops: [FSwzAddOp; 4],
+}
+
+impl OpFSwzAdd {
+    #[allow(dead_code)]
+    pub fn fold(&self, a: f32, b: f32, lane: u8) -> f32 {
+        /* Like Foldable, but we also need the low bits of the lane id */
+        use FSwzAddOp::*;
+        match self.ops[usize::from(lane % 4)] {
+            Add => a + b,
+            SubRight => b - a,
+            SubLeft => a - b,
+            MoveLeft => b,
+        }
+    }
 }
 
 impl DisplayOp for OpFSwzAdd {
