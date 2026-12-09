@@ -413,16 +413,16 @@ bool
 check_print_asm_support(Program* program, enum radeon_family family)
 {
 #if AMD_LLVM_AVAILABLE
+#if LLVM_VERSION_MAJOR >= 24
+   /* An unrecognized subarch is fatal in LLVMCreateTargetMachine, so check
+    * it first and fall back to CLRX otherwise.
+    */
+   const char* subarch = ac_get_llvm_subarch_name(family);
+   if (ac_is_llvm_subarch_supported(subarch))
+      return true;
+#else
    if (program->gfx_level >= GFX8) {
       /* LLVM disassembler only supports GFX8+ */
-#if LLVM_VERSION_MAJOR >= 24
-      /* An unrecognized subarch is fatal in LLVMCreateTargetMachine, so check
-       * it first and fall back to CLRX otherwise.
-       */
-      const char* subarch = ac_get_llvm_subarch_name(family);
-      if (ac_is_llvm_subarch_supported(subarch))
-         return true;
-#else
       const char* name = ac_get_llvm_processor_name(family);
       const char* triple = "amdgcn--";
       LLVMTargetRef target = ac_get_llvm_target(triple);
@@ -435,8 +435,8 @@ check_print_asm_support(Program* program, enum radeon_family family)
 
       if (supported)
          return true;
-#endif
    }
+#endif
 #endif
 
 #ifndef _WIN32
@@ -454,9 +454,8 @@ print_asm(Program* program, enum radeon_family family, std::vector<uint32_t>& bi
           unsigned exec_size, FILE* output)
 {
 #if AMD_LLVM_AVAILABLE
-   if (program->gfx_level >= GFX8) {
+   if (program->gfx_level >= GFX8 || LLVM_VERSION_MAJOR >= 24)
       return print_asm_llvm(program, family, binary, exec_size, output);
-   }
 #endif
 
    return print_asm_clrx(program, family, binary, exec_size, output);
