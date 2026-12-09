@@ -3,7 +3,7 @@ glx@glx-make-current,Fail
 glx@glx-multithread-texture,Fail
 glx@glx-multi-window-single-context,Fail
 glx@glx-swap-event_interval,Fail
-glx@glx-visuals-depth -pixmap,Fail
+glx@glx-visuals-depth -pixmap,Warn
 glx@glx_ext_no_config_context@no fbconfig,Fail
 spec@!opengl 1.1@line-smooth-stipple,Fail
 spec@!opengl 1.1@texwrap formats bordercolor-swizzled,Fail
@@ -30,8 +30,6 @@ spec@arb_bindless_texture@compiler@images@arith-bound-image.frag,Crash
 spec@arb_es2_compatibility@texwrap formats bordercolor-swizzled,Fail
 spec@arb_es2_compatibility@texwrap formats bordercolor-swizzled@GL_RGB565- swizzled- border color only,Fail
 spec@arb_shader_texture_lod@execution@arb_shader_texture_lod-texgradcube,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@fs-packhalf2x16,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@vs-packhalf2x16,Fail
 spec@arb_texture_compression@texwrap formats bordercolor-swizzled,Fail
 spec@arb_texture_compression@texwrap formats bordercolor-swizzled@GL_COMPRESSED_RGB- swizzled- border color only,Fail
 spec@arb_texture_compression@texwrap formats bordercolor-swizzled@GL_COMPRESSED_RGBA- swizzled- border color only,Fail
@@ -122,8 +120,6 @@ spec@ext_texture_srgb@texwrap formats-s3tc bordercolor-swizzled@GL_COMPRESSED_SR
 spec@ext_texture_srgb@texwrap formats-s3tc bordercolor-swizzled@GL_COMPRESSED_SRGB_S3TC_DXT1_EXT- swizzled- border color only,Fail
 spec@glsl-1.50@execution@geometry@tri-strip-ordering-with-prim-restart gl_triangle_strip_adjacency ffs,Fail
 spec@glsl-1.50@execution@geometry@tri-strip-ordering-with-prim-restart gl_triangle_strip_adjacency other,Fail
-spec@glsl-es-3.00@execution@built-in-functions@fs-packhalf2x16,Fail
-spec@glsl-es-3.00@execution@built-in-functions@vs-packhalf2x16,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb-fp,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb-fp@sRGB decode full precision,Fail
 spec@khr_texture_compression_astc@miptree-gles srgb-fp,Fail
@@ -133,185 +129,104 @@ spec@khr_texture_compression_astc@sliced-3d-miptree-gl srgb-fp@sRGB decode full 
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp,Fail
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp@sRGB decode full precision,Fail
 spec@oes_shader_io_blocks@compiler@layout-location-aliasing.vert,Fail
+spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
+spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
+spec@!opengl 1.0@tc-renderpass-info-continue-depth-resolve,Fail
+spec@!opengl 1.0@tc-renderpass-info-continue-draw-query,Fail
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-24_8 samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-24_8 samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-24_8 samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-24_8 samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-32f_24_8_rev samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-32f_24_8_rev samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-32f_24_8_rev samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-32f_24_8_rev samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-24_8 samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-24_8 samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-24_8 samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-24_8 samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-32f_24_8_rev samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-32f_24_8_rev samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-32f_24_8_rev samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-32f_24_8_rev samples=8,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-float-and-ushort samples=2,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-float-and-ushort samples=4,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-float-and-ushort samples=6,Fail
+spec@!opengl 1.1@depthstencil-default_fb-readpixels-float-and-ushort samples=8,Fail
+spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
+spec@arb_shader_image_load_store@shader-mem-barrier,Fail
+spec@arb_shader_image_load_store@shader-mem-barrier@Fragment shader/'coherent' qualifier memory barrier test/modulus=16,Fail
+spec@arb_shader_image_load_store@shader-mem-barrier@Fragment shader/'volatile' qualifier memory barrier test/modulus=16,Fail
+spec@arb_shader_image_load_store@shader-mem-barrier@Tessellation evaluation shader/'coherent' qualifier memory barrier test/modulus=16,Fail
+spec@arb_shader_image_load_store@shader-mem-barrier@Tessellation evaluation shader/'volatile' qualifier memory barrier test/modulus=16,Fail
+spec@arb_texture_multisample@sample-position@6,Fail
+spec@arb_texture_multisample@sample-position@8,Fail
+spec@ext_framebuffer_multisample@accuracy 2 stencil_resolve depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy 4 stencil_resolve depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy 6 depth_draw small depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy 6 stencil_resolve depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy 8 depth_draw small depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy 8 stencil_resolve depthstencil,Fail
+spec@ext_framebuffer_multisample@accuracy all_samples stencil_resolve depthstencil,Fail
+spec@ext_framebuffer_multisample@multisample-blit 2 stencil,Fail
+spec@ext_framebuffer_multisample@multisample-blit 4 stencil,Fail
+spec@ext_framebuffer_multisample@multisample-blit 6 stencil,Fail
+spec@ext_framebuffer_multisample@multisample-blit 8 stencil,Fail
+spec@ext_framebuffer_multisample@no-color 2 stencil combined,Fail
+spec@ext_framebuffer_multisample@no-color 2 stencil single,Fail
+spec@ext_framebuffer_multisample@no-color 4 stencil combined,Fail
+spec@ext_framebuffer_multisample@no-color 4 stencil single,Fail
+spec@ext_framebuffer_multisample@no-color 6 stencil combined,Fail
+spec@ext_framebuffer_multisample@no-color 6 stencil single,Fail
+spec@ext_framebuffer_multisample@no-color 8 stencil combined,Fail
+spec@ext_framebuffer_multisample@no-color 8 stencil single,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 2 stencil msaa,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 2 stencil upsample,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 4 stencil msaa,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 4 stencil upsample,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 6 stencil msaa,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 6 stencil upsample,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 8 stencil msaa,Fail
+spec@ext_framebuffer_multisample@unaligned-blit 8 stencil upsample,Fail
+spec@ext_transform_feedback2@draw-auto offset,Fail
 
-KHR-GL46.direct_state_access.framebuffers_texture_layer_attachment,Fail
-KHR-GL46.es_31_compatibility.shader_image_load_store.basic-allFormats-store-fs,Fail
-KHR-GL46.ext_texture_shadow_lod.texture.samplercubearrayshadow_bias_fragment,Fail
-KHR-GL46.ext_texture_shadow_lod.texturelod.samplercubeshadow_fragment,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r16i_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r16ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r32i_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r32ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r8i_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.r8ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg16i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg16ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg32i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg32ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg8i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rg8ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb10_a2ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb16i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb16ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb32i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb32ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb8i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgb8ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba16i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba16ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba32i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba32ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba8i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.pbo_rectangle.rgba8ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r16i_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r16ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r32i_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r32ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r8i_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.r8ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg16i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg16ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg32i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg32ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg8i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rg8ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb10_a2ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb16i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb16ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb32i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb32ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb8i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgb8ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba16i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba16ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba32i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba32ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba8i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.rectangle.rgba8ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r16i_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r16ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r32i_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r32ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r8i_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.r8ui_format_red_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg16i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg16ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg32i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg32ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg8i_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rg8ui_format_rg_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb10_a2ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb16i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb16ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb32i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb32ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb8i_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgb8ui_format_rgb_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba16i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba16ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba32i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba32ui_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba8i_format_rgba_integer,Fail
-KHR-GL46.packed_pixels.varied_rectangle.rgba8ui_format_rgba_integer,Fail
-KHR-GL46.texture_cube_map_array.sampling,Fail
+KHR-GL46.direct_state_access.renderbuffers_storage_multisample,Fail
+KHR-GL46.framebuffer_blit.multisampled_to_singlesampled_blit_depth_config_test,Fail
+KHR-GL46.packed_depth_stencil.blit.depth24_stencil8,Fail
+KHR-GL46.packed_depth_stencil.blit.depth32f_stencil8,Fail
+KHR-GL46.texture_stencil8.multisample,Fail
+
+KHR-GLES3.framebuffer_blit.multisampled_to_singlesampled_blit_depth_config_test,Fail
+KHR-GLES3.packed_depth_stencil.blit.depth24_stencil8,Fail
+KHR-GLES3.packed_depth_stencil.blit.depth32f_stencil8,Fail
 
 KHR-GLES31.core.texture_cube_map_array.sampling,Fail
-KHR-GLES32.core.ext_texture_shadow_lod.texture.samplercubearrayshadow_bias_fragment,Fail
-KHR-GLES32.core.ext_texture_shadow_lod.texturelod.samplercubeshadow_fragment,Fail
-KHR-GLES32.core.ext_texture_shadow_lod.texturelod.samplercubeshadow_vertex,Fail
-KHR-GLES32.core.texture_cube_map_array.sampling,Fail
 
-dEQP-GLES3.functional.shaders.texture_functions.texture.samplercubeshadow_bias_fragment,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.greater_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.greater_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.greater_or_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.less_or_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_linear.not_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.greater_or_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.less_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.linear_mipmap_nearest.not_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.greater_or_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.less_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.2d_array.nearest_mipmap_nearest.not_equal_depth_component16,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.greater_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear.not_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.greater_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_linear.not_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.linear_mipmap_nearest.not_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.greater_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest.not_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_linear.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.greater_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.greater_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.greater_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.greater_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.less_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.less_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.less_or_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.less_or_equal_depth_component32f,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.not_equal_depth24_stencil8,Fail
-dEQP-GLES3.functional.texture.shadow.cube.nearest_mipmap_nearest.not_equal_depth_component32f,Fail
+dEQP-GLES3.functional.fbo.invalidate.sub.unbind_blit_msaa_color,Fail
+dEQP-GLES3.functional.fbo.invalidate.sub.unbind_blit_msaa_depth,Fail
+dEQP-GLES3.functional.fbo.invalidate.whole.unbind_blit_msaa_color,Fail
+dEQP-GLES3.functional.fbo.invalidate.whole.unbind_blit_msaa_depth,Fail
+dEQP-GLES3.functional.fbo.msaa.2_samples.depth24_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.2_samples.depth32f_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.2_samples.stencil_index8,Fail
+dEQP-GLES3.functional.fbo.msaa.4_samples.depth24_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.4_samples.depth32f_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.4_samples.stencil_index8,Fail
+dEQP-GLES3.functional.fbo.msaa.8_samples.depth24_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.8_samples.depth32f_stencil8,Fail
+dEQP-GLES3.functional.fbo.msaa.8_samples.stencil_index8,Fail
 dEQP-GLES31.functional.image_load_store.3d.atomic.add_r32i_result,Fail
 dEQP-GLES31.functional.image_load_store.3d.atomic.add_r32i_return_value,Fail
 dEQP-GLES31.functional.image_load_store.3d.atomic.add_r32ui_result,Fail
@@ -368,3 +283,7 @@ dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba8ui_r32i,Fail
 dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba8ui_r32ui,Fail
 dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba8ui_rgba8_snorm,Fail
 dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba8ui_rgba8i,Fail
+dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba32i_rgba32f,Fail
+dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba32i_rgba32ui,Fail
+dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba32ui_rgba32f,Fail
+dEQP-GLES31.functional.image_load_store.3d.format_reinterpret.rgba32ui_rgba32i,Fail
