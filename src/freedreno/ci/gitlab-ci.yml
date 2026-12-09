@@ -269,7 +269,7 @@ a618-android:
     - .collabora-freedreno-turnip-rules
     - .test-angle
   variables:
-    CUTTLEFISH_GPU_MODE: drm_nctx_guest_angle
+    CUTTLEFISH_GPU_MODE: drm_nctx
     DEQP_SUITE: tu-android
     FDO_CI_CONCURRENT: 6  # We get OOMkills if we go too wide since VKCTS 1.4.4.0
 
@@ -282,7 +282,7 @@ a618-android-cts:
     - .test-angle
   timeout: 2h
   variables:
-    CUTTLEFISH_GPU_MODE: drm_nctx_guest_angle
+    CUTTLEFISH_GPU_MODE: drm_nctx
     DEVICE_HANGING_TIMEOUT_SEC: 5400  # Android CTS might not print anything for minutes
 
 a618-opencl-cts-quick:

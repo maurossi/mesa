@@ -34,7 +34,7 @@ variables:
 
   KERNEL_TAG: "v7.1-mesa-cb36"
   KERNEL_REPO: "gfx-ci/linux"
-  PKG_REPO_REV: "7415b871"
+  PKG_REPO_REV: "97bb0298"
   FIRMWARE_TAG: "0cfe64f2"
   FIRMWARE_REPO: "gfx-ci/firmware"
 

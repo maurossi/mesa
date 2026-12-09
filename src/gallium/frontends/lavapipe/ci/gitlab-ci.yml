@@ -75,7 +75,7 @@ lavapipe-traces:
 
 android-angle-lavapipe:
   variables:
-    CUTTLEFISH_GPU_MODE: mesa_swrast_guest_angle
+    CUTTLEFISH_GPU_MODE: guest_lavapipe
     DEQP_SUITE: android-angle-lavapipe
     GPU_VERSION: lvp-android-angle
     VK_DRIVER: lvp
@@ -87,7 +87,7 @@ android-angle-lavapipe:
 
 android-angle-lavapipe-cts-full:
   variables:
-    CUTTLEFISH_GPU_MODE: mesa_swrast_guest_angle
+    CUTTLEFISH_GPU_MODE: guest_lavapipe
     GPU_VERSION: lvp-android-angle
     VK_DRIVER: lvp
   timeout: 45m
