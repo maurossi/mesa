@@ -21,6 +21,7 @@ lower_ldcx_to_global(nir_builder *b, nir_intrinsic_instr *load,
    assert(load->intrinsic == nir_intrinsic_ldcx_nv);
 
    b->cursor = nir_before_instr(&load->instr);
+   b->constant_fold_alu = true;
 
    nir_def *handle = load->src[0].ssa;
    assert(handle->bit_size == 64);
@@ -63,9 +64,21 @@ lower_ldcx_to_global(nir_builder *b, nir_intrinsic_instr *load,
    nir_def *cond = nir_ult(b, offset, size);
    nir_def *zero_addr = nir_imm_zero(b, addr->num_components,
                                         addr->bit_size);
+
+   /* In case the offset is constant, we can avoid the 64-bit conversion with
+    * constant_fold_alu but not iadd(addr, 0).
+    * Instead, we manually emit a nir_iadd_imm if offset is constant. */
+   nir_def *addr_with_offset;
+   if (nir_def_is_const(offset)) {
+      addr_with_offset =
+         nir_iadd_imm(b, addr, nir_src_as_uint(nir_src_for_ssa(offset)));
+   } else {
+      addr_with_offset = nir_iadd(b, addr, nir_u2u64(b, offset));
+   }
+
    nir_def *val = nir_load_global_nv(b,
       load->def.num_components, load->def.bit_size,
-      nir_iadd(b, addr, nir_u2u64(b, offset)),
+      addr_with_offset,
       zero_addr, cond,
       .align_mul = nir_intrinsic_align_mul(load),
       .align_offset = nir_intrinsic_align_offset(load),
