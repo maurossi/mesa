@@ -223,6 +223,7 @@ lower_alu_instr_width(nir_builder *b, nir_instr *instr, void *_data)
    case name##2:                           \
    case name##3:                           \
    case name##4:                           \
+   case name##5:                           \
    case name##8:                           \
    case name##16:                          \
       return lower_reduction(alu, chan, merge, b, true);
@@ -340,12 +341,14 @@ lower_alu_instr_width(nir_builder *b, nir_instr *instr, void *_data)
    case nir_op_fdot2:
    case nir_op_fdot3:
    case nir_op_fdot4:
+   case nir_op_fdot5:
    case nir_op_fdot8:
    case nir_op_fdot16:
       return lower_fdot(alu, b, false);
    case nir_op_bfdot2:
    case nir_op_bfdot3:
    case nir_op_bfdot4:
+   case nir_op_bfdot5:
    case nir_op_bfdot8:
    case nir_op_bfdot16:
       if (b->shader->options->has_bfdot2_bfadd)
