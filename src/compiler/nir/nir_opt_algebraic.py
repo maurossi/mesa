@@ -2869,8 +2869,11 @@ optimizations.extend([
     ('ufind_msb', ('u2u32', ('iand', 'value', ('ineg', 'value')))),
     'options->lower_find_lsb'),
 
+   # Shift the field to the top of the value, then arithmetic-shift it back
+   # down.
    (('extract_i8', a, 'b@32'),
-    ('ishr', ('ishl', a, ('imul', ('isub', 3, b), 8)), 24),
+    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -8), ('imul', b, 8))),
+     ('iadd', get_bit_size(a), -8)),
     'options->lower_extract_byte'),
 
    (('extract_u8', a, 'b@32'),
@@ -2878,7 +2881,8 @@ optimizations.extend([
     'options->lower_extract_byte'),
 
    (('extract_i16', a, 'b@32'),
-    ('ishr', ('ishl', a, ('imul', ('isub', 1, b), 16)), 16),
+    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -16), ('imul', b, 16))),
+     ('iadd', get_bit_size(a), -16)),
     'options->lower_extract_word'),
 
    (('extract_u16', a, 'b@32'),
