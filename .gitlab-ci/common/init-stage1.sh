@@ -25,6 +25,8 @@ else
   echo "nameserver 8.8.8.8" > /etc/resolv.conf
 fi
 
+echo "127.0.0.1 localhost" >> /etc/hosts
+
 [ -z "$NFS_SERVER_IP" ] || echo "$NFS_SERVER_IP caching-proxy" >> /etc/hosts
 
 # Set the time so we can validate certificates before we fetch anything;
