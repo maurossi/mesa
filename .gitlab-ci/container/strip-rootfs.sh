@@ -102,7 +102,6 @@ directories=(
   /etc/inid.d # sysvinit leftovers
   /etc/rc[0-6S].d
   /etc/init
-  /usr/lib/lsb
   /usr/lib/xtables # xtrables helpers
   /usr/lib/locale/* # should we keep C locale?
   /usr/sbin/*fdisk # partitioning
