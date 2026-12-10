@@ -47,7 +47,7 @@ radv_amdgpu_bo_va_op(struct radv_amdgpu_winsys *ws, uint32_t bo_handle, uint64_t
          flags |= AMDGPU_VM_PAGE_WRITEABLE;
    }
 
-   size = align64(size, getpagesize());
+   size = align64(size, ws->info.virtual_address_alignment);
 
    if (ws->info.has_vm_timeline_syncobj_out && (bo_flags & RADEON_FLAG_VM_UPDATE_WAIT)) {
       /* Wait for VM MAP updates when requested instead of delaying the updates at submit time.
