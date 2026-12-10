@@ -1332,6 +1332,7 @@ static int gfx6_compute_level(struct ac_addrlib *addrlib, const struct ac_surf_c
    struct legacy_surf_dcc_level *dcc_level;
    ADDR_E_RETURNCODE ret;
    bool mode_has_htile = false;
+   bool type_has_dcc = true;
 
    AddrSurfInfoIn->mipLevel = level;
    AddrSurfInfoIn->width = u_minify(config->info.width, level);
@@ -1407,10 +1408,12 @@ static int gfx6_compute_level(struct ac_addrlib *addrlib, const struct ac_surf_c
       break;
    }
 
-   if (is_stencil)
+   if (is_stencil) {
       surf->u.legacy.zs.stencil_tiling_index[level] = AddrSurfInfoOut->tileIndex;
-   else
+   } else {
       surf->u.legacy.tiling_index[level] = AddrSurfInfoOut->tileIndex;
+      type_has_dcc = AddrSurfInfoOut->tileIndex == -1 || AddrSurfInfoOut->tileType != ADDR_THICK;
+   }
 
    if (AddrSurfInfoIn->flags.prt) {
       if (level == 0) {
@@ -1432,7 +1435,7 @@ static int gfx6_compute_level(struct ac_addrlib *addrlib, const struct ac_surf_c
       dcc_level->dcc_offset = 0;
 
    /* The previous level's flag tells us if we can use DCC for this level. */
-   if (AddrSurfInfoIn->flags.dccCompatible && (level == 0 || AddrDccOut->subLvlCompressible)) {
+   if (AddrSurfInfoIn->flags.dccCompatible && (level == 0 || AddrDccOut->subLvlCompressible) && type_has_dcc) {
       bool prev_level_clearable = level == 0 || AddrDccOut->dccRamSizeAligned;
 
       AddrDccIn->colorSurfSize = AddrSurfInfoOut->surfSize;
