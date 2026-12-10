@@ -722,10 +722,15 @@ eglInitialize(EGLDisplay dpy, EGLint *major, EGLint *minor)
          }
       }
 
-      disp->Initialized = EGL_TRUE;
-
       /* limit to APIs supported by core */
       disp->ClientAPIs &= _EGL_API_ALL_BITS;
+
+      if (disp->ClientAPIs == 0) {
+         Driver.Terminate(disp);
+         RETURN_EGL_ERROR(disp, EGL_NOT_INITIALIZED, EGL_FALSE);
+      }
+
+      disp->Initialized = EGL_TRUE;
 
       /* EGL_KHR_get_all_proc_addresses is a corner-case extension. The spec
        * classifies it as an EGL display extension, though conceptually it's an
