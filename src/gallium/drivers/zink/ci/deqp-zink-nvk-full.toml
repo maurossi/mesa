@@ -8,7 +8,7 @@ deqp_args = [
     "--deqp-gl-config-name=rgba8888d24s8ms0",
     "--deqp-visibility=hidden"
 ]
-timeout = 180.0
+timeout = 60.0
 tests_per_group = 1000
 renderer_check = "zink.*NVK"
 
@@ -22,7 +22,7 @@ deqp_args = [
     "--deqp-gl-config-name=rgba8888d24s8ms0",
     "--deqp-visibility=hidden"
 ]
-timeout = 180.0
+timeout = 60.0
 tests_per_group = 1000
 
 [[deqp]]
@@ -35,7 +35,7 @@ deqp_args = [
     "--deqp-gl-config-name=rgba8888d24s8ms0",
     "--deqp-visibility=hidden"
 ]
-timeout = 180.0
+timeout = 60.0
 tests_per_group = 1000
 
 [[deqp]]
@@ -48,14 +48,14 @@ deqp_args = [
     "--deqp-gl-config-name=rgba8888d24s8ms0",
     "--deqp-visibility=hidden"
 ]
-timeout = 180.0
+timeout = 60.0
 tests_per_group = 1000
 
 [[piglit]]
 piglit_folder = "/piglit"
 profile = "gpu"
 process_isolation = true
-timeout = 180.0
+timeout = 60.0
 [piglit.env]
   PIGLIT_NO_WINDOW = "1"
   PIGLIT_PLATFORM = "gbm"

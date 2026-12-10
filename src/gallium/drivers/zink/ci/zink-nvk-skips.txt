@@ -1,2 +1,6 @@
 # Shader runtime exceed nouveau.ko's job timeout
 spec@arb_shader_storage_buffer_object@max-ssbo-size@.*
+
+# Excessive execution time
+KHR-GL46.texture_lod_bias.texture_lod_bias_all
+KHR-GL46.direct_state_access.framebuffers_texture_layer_attachment
