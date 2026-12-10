@@ -1,0 +1,6 @@
+# Tests taking too long to run (over 45s)
+dEQP-VK.api.info.vulkan1p2.feature_bits_influence
+dEQP-VK.api.object_management.multithreaded_shared_resources.device
+dEQP-VK.api.object_management.multithreaded_shared_resources.device_group
+dEQP-VK.memory.pipeline_barrier.graphics.transfer_src_transfer_dst.1048576
+dEQP-VK.wsi.direct.surface.create_simulate_oom
