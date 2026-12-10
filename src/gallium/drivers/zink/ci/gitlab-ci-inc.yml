@@ -338,6 +338,12 @@
     DRIVER_NAME: zink-nvk
     DEQP_SUITE: zink-nvk
 
+.zink-nvk-test-valve-full:
+  extends:
+    - .zink-nvk-test-valve
+  variables:
+    DEQP_SUITE: zink-nvk-full
+
 .tu-zink-test-valve:
   extends:
     - .ci-tron-arm64-test-gl
