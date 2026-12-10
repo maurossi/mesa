@@ -305,6 +305,10 @@ static int si_init_surface(struct si_screen *sscreen, struct radeon_surf *surfac
          if (ptex->bind & PIPE_BIND_USE_FRONT_RENDERING)
             flags |= RADEON_SURF_DISABLE_DCC;
 
+         /* DCC MSAA can't work on GFX10.3 and earlier without FMASK. */
+         if (ptex->nr_samples >= 2 && sscreen->info.gfx_level < GFX10_3 && sscreen->debug_flags & DBG(NO_FMASK))
+            flags |= RADEON_SURF_DISABLE_DCC;
+
          switch (sscreen->info.gfx_level) {
          case GFX8:
             /* Stoney: 128bpp MSAA textures randomly fail piglit tests with DCC. */
