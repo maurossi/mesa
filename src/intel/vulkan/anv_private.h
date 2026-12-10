@@ -4817,7 +4817,7 @@ struct anv_cmd_state {
 
    /**
     * Tracks whether MI commands accessing indirect data need to emit a CS
-    * stall before being executed (Gfx20+ only).
+    * stall before being executed.
     *
     * We can skip the CS_STALL if the indirect data is not loaded from MI
     * commands but instead using EXECUTE_INDIRECT_(DRAW|DISPATCH).

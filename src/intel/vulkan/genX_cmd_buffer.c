@@ -4887,22 +4887,6 @@ anv_pipe_invalidate_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
    u_foreach_bit64(b, flags) {
       switch ((VkAccessFlags2)BITFIELD64_BIT(b)) {
       case VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT:
-#if GFX_VER < 20
-         /* Indirect draw commands take a buffer as input that we're going to
-          * read from the command streamer to load some of the HW registers
-          * (see genX_cmd_buffer.c:load_indirect_parameters). This requires a
-          * command streamer stall so that all the cache flushes have
-          * completed before the command streamer loads from memory.
-          *
-          * On Xe2+ we have indirect instructions :
-          *    - EXECUTE_INDIRECT_DRAW
-          *    - EXECUTE_INDIRECT_DISPATCH
-          *
-          * Using those means we don't have to stall for the data to be
-          * available for the MI commands.
-          */
-         pipe_bits |= ANV_PIPE_CS_STALL_BIT;
-#endif
 #if GFX_VER == 9
          /* Indirect draw commands on Gfx9 also set gl_BaseVertex &
           * gl_BaseIndex through a vertex buffer, so invalidate that cache.

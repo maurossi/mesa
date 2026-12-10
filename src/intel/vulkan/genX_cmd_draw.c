@@ -2004,7 +2004,6 @@ emit_indirect_draws(struct anv_cmd_buffer *cmd_buffer,
       &gfx->shaders[MESA_SHADER_VERTEX]->bin->info;
 #endif
 
-#if GFX_VER >= 20
    if (cmd_buffer->state.mi_indirect_data_needs_cs_stall) {
       anv_add_pending_pipe_bits(cmd_buffer,
                                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
@@ -2012,7 +2011,6 @@ emit_indirect_draws(struct anv_cmd_buffer *cmd_buffer,
                                 ANV_PIPE_CS_STALL_BIT,
                                 "MI commands load indirect data");
    }
-#endif
 
    cmd_buffer_flush_gfx(cmd_buffer);
 
