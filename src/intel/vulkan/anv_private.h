@@ -4843,7 +4843,13 @@ struct anv_cmd_state {
     * push constants data.
     */
    bool                                         deferred_constant_cache_inval;
-   unsigned                                     deferred_constant_cache_stage;
+   /**
+    * Source stages and flushes of the barriers whose constant cache
+    * invalidation got deferred. The deferred invalidation has to repeat
+    * those flushes, otherwise it can run before they've landed.
+    */
+   VkPipelineStageFlags2                        deferred_constant_cache_src_stages;
+   enum anv_pipe_bits                           deferred_constant_cache_flush_bits;
 
    /**
     * Whether the last programmed STATE_BASE_ADDRESS references

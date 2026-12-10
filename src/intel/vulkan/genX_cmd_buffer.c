@@ -2069,8 +2069,9 @@ genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
                           VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
                           VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT_KHR)) == 0) {
          bits &= ~ANV_PIPE_CONSTANT_CACHE_INVALIDATE_BIT;
-         cmd_buffer->state.deferred_constant_cache_stage =
-            resource_barrier_signal_stage(batch->engine_class, src_stages);
+         cmd_buffer->state.deferred_constant_cache_src_stages |= src_stages;
+         cmd_buffer->state.deferred_constant_cache_flush_bits |=
+            bits & ANV_PIPE_FLUSH_BITS;
          cmd_buffer->state.deferred_constant_cache_inval = true;
       }
 
@@ -2490,15 +2491,19 @@ genX(cmd_buffer_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer)
 void
 genX(cmd_buffer_emit_deferred_constant_cache_inval)(struct anv_cmd_buffer *cmd_buffer)
 {
-   anv_batch_emit(&cmd_buffer->batch, GENX(RESOURCE_BARRIER), barrier) {
-      barrier.ResourceBarrierBody.BarrierType = RESOURCE_BARRIER_TYPE_IMMEDIATE;
-      barrier.ResourceBarrierBody.SignalStage = cmd_buffer->state.deferred_constant_cache_stage;
-      barrier.ResourceBarrierBody.WaitStage = RESOURCE_BARRIER_STAGE_TOP;
-      barrier.ResourceBarrierBody.ConstantCache = true;
-
-      anv_dump_rsc_barrier_body(barrier.ResourceBarrierBody,
-                                "deferred constant invalidation");
-   }
+   /* The barrier we split the invalidation from only waits at the pixel
+    * stage, so its flushes can still be in flight when this barrier's
+    * signal stage completes. Flush again here so the constant cache can't
+    * be refilled with data the flushes haven't written back yet.
+    */
+   emit_resource_barrier(&cmd_buffer->batch, cmd_buffer->device->info,
+                         cmd_buffer->state.deferred_constant_cache_src_stages,
+                         VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                         cmd_buffer->state.deferred_constant_cache_flush_bits |
+                         ANV_PIPE_CONSTANT_CACHE_INVALIDATE_BIT,
+                         ANV_NULL_ADDRESS, ANV_NULL_ADDRESS);
+   cmd_buffer->state.deferred_constant_cache_src_stages = 0;
+   cmd_buffer->state.deferred_constant_cache_flush_bits = 0;
 }
 #endif
 
