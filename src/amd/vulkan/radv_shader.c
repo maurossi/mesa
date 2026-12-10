@@ -758,12 +758,14 @@ radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct 
 
    nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
 
+   bool lowered_shared_vars = false;
    if (nir->info.ray_queries > 0) {
       /* Lower shared variables early to prevent the over allocation of shared memory in
        * radv_nir_lower_ray_queries.  */
       if (nir->info.stage == MESA_SHADER_COMPUTE) {
          NIR_PASS(_, nir, nir_lower_vars_to_explicit_types, nir_var_mem_shared, shared_var_info);
          NIR_PASS(_, nir, nir_lower_explicit_io, nir_var_mem_shared, nir_address_format_32bit_offset);
+         lowered_shared_vars = true;
       }
 
       NIR_PASS(_, nir, nir_opt_ray_queries);
@@ -889,7 +891,7 @@ radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct 
    /* Lower deref operations for compute shared memory. */
    if (nir->info.stage == MESA_SHADER_COMPUTE || nir->info.stage == MESA_SHADER_TASK ||
        nir->info.stage == MESA_SHADER_MESH) {
-      nir_variable_mode var_modes = nir_var_mem_shared;
+      nir_variable_mode var_modes = lowered_shared_vars ? 0 : nir_var_mem_shared;
 
       if (nir->info.stage == MESA_SHADER_TASK || nir->info.stage == MESA_SHADER_MESH)
          var_modes |= nir_var_mem_task_payload;
