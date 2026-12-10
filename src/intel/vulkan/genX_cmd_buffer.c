@@ -4488,6 +4488,15 @@ genX(CmdExecuteCommands)(
                                 "query clear flush prior to secondary buffer");
    }
 
+   /* Indirect loading in secondary might need a CS stall here */
+   if (container->state.mi_indirect_data_needs_cs_stall) {
+      anv_add_pending_pipe_bits(container,
+                                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                                ANV_PIPE_CS_STALL_BIT,
+                                "MI commands load indirect data prior to secondary buffer");
+   }
+
    /* Ensure we're in a regular drawing cache mode (assumption for all
     * secondary).
     */
