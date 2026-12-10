@@ -4846,7 +4846,7 @@ anv_pipe_flush_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
           * we are forced to flush those as well.
           */
          pipe_bits |= ANV_PIPE_BARRIER_FLUSH_BITS;
-         pipe_bits |= ANV_PIPE_INVALIDATE_BITS;
+         pipe_bits |= ANV_PIPE_BARRIER_INVALIDATE_BITS;
          break;
       case VK_ACCESS_2_TRANSFORM_FEEDBACK_WRITE_BIT_EXT:
       case VK_ACCESS_2_TRANSFORM_FEEDBACK_COUNTER_WRITE_BIT_EXT:
@@ -4858,7 +4858,7 @@ anv_pipe_flush_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
           * visible to the destination, we need to invalidate the other
           * caches.
           */
-         pipe_bits |= ANV_PIPE_CS_STALL_BIT | ANV_PIPE_INVALIDATE_BITS;
+         pipe_bits |= ANV_PIPE_CS_STALL_BIT | ANV_PIPE_BARRIER_INVALIDATE_BITS;
          break;
       case VK_ACCESS_2_COMMAND_PREPROCESS_WRITE_BIT_EXT:
          if (cmd_buffer->device->vk.enabled_features.deviceGeneratedCommands) {
@@ -4951,7 +4951,7 @@ anv_pipe_invalidate_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
          /* Transitioning a buffer for generic read, invalidate all the
           * caches.
           */
-         pipe_bits |= ANV_PIPE_INVALIDATE_BITS;
+         pipe_bits |= ANV_PIPE_BARRIER_INVALIDATE_BITS;
          break;
       case VK_ACCESS_2_MEMORY_WRITE_BIT:
          /* Generic write, make sure all previously written things land in
