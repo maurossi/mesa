@@ -5814,7 +5814,7 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
                ANV_PIPE_HDC_PIPELINE_FLUSH_BIT : ANV_PIPE_DATA_CACHE_FLUSH_BIT);
    }
 
-   if (expanded_dst_flags & VK_ACCESS_INDIRECT_COMMAND_READ_BIT) {
+   if (expanded_dst_flags & VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT) {
       genX(cmd_buffer_flush_generated_draws)(cmd_buffer);
 #if GFX_VER >= 20
       cmd_buffer->state.mi_indirect_data_needs_cs_stall = true;
