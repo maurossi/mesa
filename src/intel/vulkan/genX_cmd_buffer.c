@@ -5020,15 +5020,19 @@ anv_pipe_invalidate_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
          break;
       case VK_ACCESS_2_DESCRIPTOR_BUFFER_READ_BIT_EXT:
       case VK_ACCESS_2_RESOURCE_HEAP_READ_BIT_EXT:
-         /* Invalidate the state cache (when HW reads RENDER_SURFACE_STATE &
-          * SAMPLER_STATE) and the constant cache (when shaders read the
-          * descriptor buffers)
-          */
-         pipe_bits |= ANV_PIPE_STATE_CACHE_INVALIDATE_BIT |
-                      ANV_PIPE_CONSTANT_CACHE_INVALIDATE_BIT;
+         if (cmd_buffer->device->vk.enabled_features.descriptorBuffer ||
+             cmd_buffer->device->vk.enabled_features.descriptorHeap) {
+            /* Invalidate the state cache (when HW reads RENDER_SURFACE_STATE
+             * & SAMPLER_STATE) and the constant cache (when shaders read the
+             * descriptor buffers)
+             */
+            pipe_bits |= ANV_PIPE_STATE_CACHE_INVALIDATE_BIT |
+                         ANV_PIPE_CONSTANT_CACHE_INVALIDATE_BIT;
+         }
          break;
       case VK_ACCESS_2_SAMPLER_HEAP_READ_BIT_EXT:
-         pipe_bits |= ANV_PIPE_STATE_CACHE_INVALIDATE_BIT;
+         if (cmd_buffer->device->vk.enabled_features.descriptorHeap)
+            pipe_bits |= ANV_PIPE_STATE_CACHE_INVALIDATE_BIT;
          break;
       case VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT:
          /* Preprocess can generate push constant data */
