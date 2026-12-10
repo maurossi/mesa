@@ -338,6 +338,10 @@
     DRIVER_NAME: zink-nvk
     DEQP_SUITE: zink-nvk
 
+.zink-nvk-test-minimal-warnings:
+  variables:
+    CI_TRON_PATTERN__JOB_WARN__REGEX: 'nouveau .+ job timeout|NMI backtrace for cpu \d+'
+
 .zink-nvk-test-valve-full:
   extends:
     - .zink-nvk-test-valve

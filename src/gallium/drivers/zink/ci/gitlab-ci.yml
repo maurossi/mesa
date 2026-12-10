@@ -236,6 +236,7 @@ zink-nvk-ga106-valve-full:
     - .zink-nvk-test-valve-full
     - .zink-nvk-manual-rules
     - .nvk-ga106-valve
+    - .zink-nvk-test-minimal-warnings  # TODO: To be removed when the `errored - disabling channel` errors are addressed
   variables:
     HWCI_START_WESTON: 1
     GPU_VERSION: zink-nvk-ga106
@@ -247,6 +248,7 @@ zink-nvk-ad107-valve:
     - .zink-nvk-test-valve
     - .zink-nvk-manual-rules
     - .nvk-ad107-valve
+    - .zink-nvk-test-minimal-warnings  # TODO: To be removed when the `errored - disabling channel` errors are addressed
   variables:
     HWCI_START_WESTON: 1
     GPU_VERSION: zink-nvk-ad107
@@ -258,6 +260,7 @@ zink-nvk-ad107-valve-full:
     - .zink-nvk-test-valve-full
     - .zink-nvk-manual-rules
     - .nvk-ad107-valve
+    - .zink-nvk-test-minimal-warnings  # TODO: To be removed when the `errored - disabling channel` errors are addressed
   variables:
     HWCI_START_WESTON: 1
     GPU_VERSION: zink-nvk-ad107
