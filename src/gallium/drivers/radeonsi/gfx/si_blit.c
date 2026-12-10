@@ -507,7 +507,14 @@ static void si_blit_decompress_color(struct si_context *sctx, struct si_texture 
 
          if (custom_blend == sctx->custom_blend_fmask_decompress ||
              custom_blend == sctx->custom_blend_dcc_decompress) {
-            si_set_barrier_flags(sctx, AC_BARRIER_SYNC_AND_INV_CB);
+            /* On GFX6-8, the CB FMASK cache writes corrupted data if cache lines are flushed after their
+            * context has been retired. To avoid this, we must flush the CB metadata caches immediately
+            * after every FMASK decompress.
+            */
+            if (sctx->gfx_level <= GFX8 && custom_blend == sctx->custom_blend_fmask_decompress)
+               si_emit_barrier_direct(sctx, AC_BARRIER_SYNC_AND_INV_CB);
+            else
+               si_set_barrier_flags(sctx, AC_BARRIER_SYNC_AND_INV_CB);
          }
 
          /* When running FMASK decompression with DCC, we need to run the "eliminate fast clear" pass

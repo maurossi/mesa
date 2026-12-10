@@ -1,6 +1,3 @@
-spec@arb_texture_multisample@sample-position@4
-spec@arb_texture_multisample@sample-position@6
-spec@arb_texture_multisample@sample-position@8
 glx@glx_arb_sync_control@waitformsc
 glx-multithread-texture
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba_astc_10x5_khr_rgba32ui.texture3d_to_texture2d
