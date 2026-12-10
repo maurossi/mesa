@@ -866,9 +866,18 @@ wsi_win32_queue_present(struct wsi_swapchain *drv_chain,
 
    char *ptr = (char *)image->base.cpu_map;
    char *dptr = (char *)image->sw.ppvBits;
+   /* 32-bit GDI bitmaps are BGRA. */
+   const bool swap_rb = chain->base.image_info.create.format == VK_FORMAT_R8G8B8A8_UNORM;
 
    for (unsigned h = 0; h < chain->extent.height; h++) {
-      memcpy(dptr, ptr, chain->extent.width * 4);
+      if (swap_rb) {
+         const uint32_t *src = (const uint32_t *)ptr;
+         uint32_t *dst = (uint32_t *)dptr;
+         for (unsigned w = 0; w < chain->extent.width; w++)
+            dst[w] = (src[w] & 0xff00ff00) | ((src[w] >> 16) & 0xff) | ((src[w] & 0xff) << 16);
+      } else {
+         memcpy(dptr, ptr, chain->extent.width * 4);
+      }
       dptr += image->sw.bmp_row_pitch;
       ptr += image->base.row_pitches[0];
    }
@@ -880,6 +889,23 @@ wsi_win32_queue_present(struct wsi_swapchain *drv_chain,
    return chain->status;
 }
 
+/* Flip-model swapchains can't have sRGB formats, but sRGB views of their
+ * buffers are allowed.
+ */
+static DXGI_FORMAT
+get_dxgi_swapchain_format(VkFormat vk_format)
+{
+   switch (vk_format) {
+   case VK_FORMAT_B8G8R8A8_UNORM:
+   case VK_FORMAT_B8G8R8A8_SRGB:
+      return DXGI_FORMAT_B8G8R8A8_UNORM;
+   case VK_FORMAT_R8G8B8A8_UNORM:
+      return DXGI_FORMAT_R8G8B8A8_UNORM;
+   default:
+      return DXGI_FORMAT_UNKNOWN;
+   }
+}
+
 static VkResult
 wsi_win32_surface_create_swapchain_dxgi(
    wsi_win32_surface *surface,
@@ -888,6 +914,10 @@ wsi_win32_surface_create_swapchain_dxgi(
    const VkSwapchainCreateInfoKHR *create_info,
    struct wsi_win32_swapchain *chain)
 {
+   const DXGI_FORMAT format = get_dxgi_swapchain_format(create_info->imageFormat);
+   if (format == DXGI_FORMAT_UNKNOWN)
+      return VK_ERROR_INITIALIZATION_FAILED;
+
    IDXGIFactory4 *factory = wsi->dxgi.factory;
    ID3D12CommandQueue *queue =
       (ID3D12CommandQueue *)wsi->wsi->win32.get_d3d12_command_queue(device);
@@ -908,7 +938,7 @@ wsi_win32_surface_create_swapchain_dxgi(
    DXGI_SWAP_CHAIN_DESC1 desc = {
       create_info->imageExtent.width,
       create_info->imageExtent.height,
-      DXGI_FORMAT_B8G8R8A8_UNORM,
+      format,
       create_info->imageArrayLayers > 1,  // Stereo
       { 1 },                              // SampleDesc
       0,                                  // Usage (filled in below)
