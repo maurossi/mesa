@@ -335,6 +335,7 @@
     - .test-piglit
     - .zink-test
   variables:
+    DRIVER_NAME: zink-nvk
     DEQP_SUITE: zink-nvk
 
 .tu-zink-test-valve:

@@ -1,0 +1,2 @@
+# Shader runtime exceed nouveau.ko's job timeout
+spec@arb_shader_storage_buffer_object@max-ssbo-size@.*
