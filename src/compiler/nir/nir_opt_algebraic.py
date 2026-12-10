@@ -171,6 +171,13 @@ def add_fabs_fneg(pattern, replacements, commutative = True):
 def get_bit_size(a):
     return ('bit_count', ('ior', a, -1))
 
+def get_intmin(x):
+    return ('ineg', ('ishl', 1, ('iadd', get_bit_size(x), -1)))
+
+def get_intmax(x):
+    # Don't use bfm because it won't work when x is 64-bit.
+    return ('iadd', ('ishl', 1, ('iadd', get_bit_size(x), -1)), -1)
+
 optimize_fcanonicalize = [
    # Eliminate all fcanonicalize if we are not required to flush denormals.
    # Technically this is inexact for the case where we don't know the denorms
@@ -3110,20 +3117,14 @@ for bit_size in [8, 16, 32, 64]:
       (('bcsel', ('uge', a, b), (add, a, ('ineg', b)), 0), ('usub_sat', a, b), cond),
    ]
 
-# bit_size dependent lowerings
-for bit_size in [8, 16, 32, 64]:
-   # convenience constants
-   intmax = (1 << (bit_size - 1)) - 1
-   intmin = 1 << (bit_size - 1)
-
-   optimizations += [
-      (('iadd_sat@' + str(bit_size), a, b),
-       ('bcsel', ('ige', b, 1), ('bcsel', ('ilt', ('iadd', a, b), a), intmax, ('iadd', a, b)),
-                                ('bcsel', ('ilt', a, ('iadd', a, b)), intmin, ('iadd', a, b))), 'options->lower_iadd_sat'),
-      (('isub_sat@' + str(bit_size), a, b),
-       ('bcsel', ('ilt', b, 0), ('bcsel', ('ilt', ('isub', a, b), a), intmax, ('isub', a, b)),
-                                ('bcsel', ('ilt', a, ('isub', a, b)), intmin, ('isub', a, b))), 'options->lower_iadd_sat'),
-   ]
+optimizations += [
+    (('iadd_sat', a, b),
+     ('bcsel', ('ige', b, 1), ('bcsel', ('ilt', ('iadd', a, b), a), get_intmax(a), ('iadd', a, b)),
+                              ('bcsel', ('ilt', a, ('iadd', a, b)), get_intmin(a), ('iadd', a, b))), 'options->lower_iadd_sat'),
+    (('isub_sat', a, b),
+     ('bcsel', ('ilt', b, 0), ('bcsel', ('ilt', ('isub', a, b), a), get_intmax(a), ('isub', a, b)),
+                              ('bcsel', ('ilt', a, ('isub', a, b)), get_intmin(a), ('isub', a, b))), 'options->lower_iadd_sat'),
+]
 
 invert = OrderedDict([('feq', 'fneu'), ('fneu', 'feq')])
 
