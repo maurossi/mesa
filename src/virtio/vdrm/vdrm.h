@@ -114,6 +114,12 @@ int vdrm_execbuf(struct vdrm_device *vdev, struct vdrm_execbuf_params *p);
 
 void vdrm_host_sync(struct vdrm_device *vdev, const struct vdrm_ccmd_req *req);
 
+static inline void
+vdrm_wait_fence(struct vdrm_device *vdev, uintptr_t fence)
+{
+   vdev->funcs->wait_fence(vdev, fence);
+}
+
 /**
  * Import dmabuf fd returning a GEM handle
  */
