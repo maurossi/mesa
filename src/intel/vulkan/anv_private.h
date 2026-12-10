@@ -4835,6 +4835,18 @@ struct anv_cmd_state {
     */
    bool                                         mi_indirect_data_needs_cs_stall;
 
+   /**
+    * Tracks whether MI commands accessing conditional rendering data need to
+    * emit a CS stall before being executed.
+    */
+   bool                                         conditional_rendering_needs_cs_stall;
+
+   /**
+    * Tracks whether MI commands accessing transform feedback counters need to
+    * emit a CS stall before being executed.
+    */
+   bool                                         xfb_read_needs_cs_stall;
+
    /** Tracks whether 3DSTATE_BINDING_TABLE_POINTERS_* instructions need
     * emissions
     */

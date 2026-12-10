@@ -2467,8 +2467,11 @@ genX(cmd_buffer_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer)
                                     ANV_NULL_ADDRESS, ANV_NULL_ADDRESS,
                                     &emitted_bits);
    anv_cmd_buffer_update_pending_query_bits(cmd_buffer, emitted_bits);
-   if (emitted_bits & ANV_PIPE_CS_STALL_BIT)
+   if (emitted_bits & ANV_PIPE_CS_STALL_BIT) {
       cmd_buffer->state.mi_indirect_data_needs_cs_stall = false;
+      cmd_buffer->state.conditional_rendering_needs_cs_stall = false;
+      cmd_buffer->state.xfb_read_needs_cs_stall = false;
+   }
 
 #if INTEL_WA_1508744258_GFX_VER || INTEL_WA_14024015672_GFX_VER
    if (rhwo_opt_change) {
@@ -4488,8 +4491,10 @@ genX(CmdExecuteCommands)(
                                 "query clear flush prior to secondary buffer");
    }
 
-   /* Indirect loading in secondary might need a CS stall here */
-   if (container->state.mi_indirect_data_needs_cs_stall) {
+   /* Indirect/conditional/xfb loading in secondary might need a CS stall here */
+   if (container->state.mi_indirect_data_needs_cs_stall ||
+       container->state.conditional_rendering_needs_cs_stall ||
+       container->state.xfb_read_needs_cs_stall) {
       anv_add_pending_pipe_bits(container,
                                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
                                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
@@ -4850,15 +4855,11 @@ anv_pipe_flush_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
          break;
       case VK_ACCESS_2_TRANSFORM_FEEDBACK_WRITE_BIT_EXT:
       case VK_ACCESS_2_TRANSFORM_FEEDBACK_COUNTER_WRITE_BIT_EXT:
-         /* We're transitioning a buffer written either from VS stage or from
-          * the command streamer (see CmdEndTransformFeedbackEXT), we just
-          * need to stall the CS.
-          *
-          * Streamout writes apparently bypassing L3, in order to make them
+         /* Streamout writes apparently bypassing L3, in order to make them
           * visible to the destination, we need to invalidate the other
           * caches.
           */
-         pipe_bits |= ANV_PIPE_CS_STALL_BIT | ANV_PIPE_BARRIER_INVALIDATE_BITS;
+         pipe_bits |= ANV_PIPE_BARRIER_INVALIDATE_BITS;
          break;
       case VK_ACCESS_2_COMMAND_PREPROCESS_WRITE_BIT_EXT:
          if (cmd_buffer->device->vk.enabled_features.deviceGeneratedCommands) {
@@ -4961,13 +4962,6 @@ anv_pipe_invalidate_bits_for_access_flags(struct anv_cmd_buffer *cmd_buffer,
          break;
       case VK_ACCESS_2_CONDITIONAL_RENDERING_READ_BIT_EXT:
       case VK_ACCESS_2_TRANSFORM_FEEDBACK_COUNTER_READ_BIT_EXT:
-         /* Transitioning a buffer for conditional rendering or transform
-          * feedback. We'll load the content of this buffer into HW registers
-          * using the command streamer, so we need to stall the command
-          * streamer , so we need to stall the command streamer to make sure
-          * any in-flight flush operations have completed.
-          */
-         pipe_bits |= ANV_PIPE_CS_STALL_BIT;
          /* Prior to Gfx20, CS is not L3 coherent, so make the data available
           * for it by flushing L3.
           */
@@ -5826,6 +5820,10 @@ cmd_buffer_accumulate_barrier_bits(struct anv_cmd_buffer *cmd_buffer,
       cmd_buffer->state.mi_indirect_data_needs_cs_stall = true;
 #endif
    }
+   if (dst_flags & VK_ACCESS_2_CONDITIONAL_RENDERING_READ_BIT_EXT)
+      cmd_buffer->state.conditional_rendering_needs_cs_stall = true;
+   if (dst_flags & VK_ACCESS_2_TRANSFORM_FEEDBACK_COUNTER_READ_BIT_EXT)
+      cmd_buffer->state.xfb_read_needs_cs_stall = true;
 
    *out_src_stages = src_stages;
    *out_dst_stages = dst_stages;
@@ -7360,6 +7358,14 @@ void genX(CmdBeginConditionalRendering2EXT)(
                            VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT;
 
    cmd_state->conditional_render_enabled = true;
+
+   if (cmd_buffer->state.conditional_rendering_needs_cs_stall) {
+      anv_add_pending_pipe_bits(cmd_buffer,
+                                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                                ANV_PIPE_CS_STALL_BIT,
+                                "MI commands load conditional rendering data");
+   }
 
    genX(cmd_buffer_apply_pipe_flushes)(cmd_buffer);
 
