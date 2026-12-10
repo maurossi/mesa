@@ -458,14 +458,8 @@ get_device_extensions(const struct anv_physical_device *device,
       .KHR_video_encode_av1                  = device->info.verx10 == 125 && VIDEO_CODEC_AV1ENC && video_encode_enabled,
       .KHR_video_encode_intra_refresh        = device->info.ver >= 12 && video_encode_enabled &&
                                                (VIDEO_CODEC_H264ENC || VIDEO_CODEC_H265ENC),
-      .KHR_video_maintenance1                = (video_decode_enabled &&
-                                               (VIDEO_CODEC_H264DEC || VIDEO_CODEC_H265DEC)) ||
-                                               (video_encode_enabled &&
-                                               (VIDEO_CODEC_H264ENC || VIDEO_CODEC_H265ENC)),
-      .KHR_video_maintenance2                = (video_decode_enabled &&
-                                               (VIDEO_CODEC_H264DEC || VIDEO_CODEC_H265DEC)) ||
-                                               (video_encode_enabled &&
-                                               (VIDEO_CODEC_H264ENC || VIDEO_CODEC_H265ENC)),
+      .KHR_video_maintenance1                = video_decode_enabled || video_encode_enabled,
+      .KHR_video_maintenance2                = video_decode_enabled || video_encode_enabled,
       .KHR_vulkan_memory_model               = true,
       .KHR_workgroup_memory_explicit_layout  = true,
       .KHR_zero_initialize_workgroup_memory  = true,
