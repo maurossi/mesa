@@ -87,13 +87,3 @@ llvmpipe-deqp-asan:
     - job: debian/x86_64_test-gl
       optional: true
     - job: debian-x86_64-asan
-
-.android-llvmpipe:
-  extends:
-    - .test-android
-    - .llvmpipe-rules
-  variables:
-    CUTTLEFISH_GPU_MODE: mesa_swrast
-    GPU_VERSION: llvmpipe
-    DEQP_SUITE: android-llvmpipe
-    # TODO: define DEQP_FRACTION?
