@@ -168,7 +168,7 @@ def add_fabs_fneg(pattern, replacements, commutative = True):
 
 # Convenience function for use in replacement patterns that need to know
 # a->bit_size as a contant value in the replacement.
-def bit_size(a):
+def get_bit_size(a):
     return ('bit_count', ('ior', a, -1))
 
 optimize_fcanonicalize = [
@@ -511,7 +511,7 @@ optimizations.extend([
 
 # Canonicalize shift counts.
 for op in ['ishr', 'ushr', 'ishl', 'urol', 'uror']:
-    optimizations.append(((op, a, '#b(uint)'), (op, a, ('iand', b, ('iadd', bit_size(a), -1))), when('b >= a->bit_size')))
+    optimizations.append(((op, a, '#b(uint)'), (op, a, ('iand', b, ('iadd', get_bit_size(a), -1))), when('b >= a->bit_size')))
 
 optimizations.extend([
     (('bfm', '#a(uint)', b), ('bfm', ('iand', a, 31), b), when('a >= 32')),
