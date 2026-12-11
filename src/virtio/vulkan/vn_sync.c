@@ -158,7 +158,7 @@ vn_GetFenceStatus(VkDevice device, VkFence _fence)
    } else {
       assert(payload->type == VN_SYNC_TYPE_IMPORTED_SYNC_FD);
 
-      if (payload->fd < 0 || sync_wait(payload->fd, 0) == 0)
+      if (vn_sync_wait(payload->fd, 0) == 0)
          result = VK_SUCCESS;
       else
          result = errno == ETIME ? VK_NOT_READY : VK_ERROR_DEVICE_LOST;
@@ -213,7 +213,7 @@ vn_WaitForFences(VkDevice device,
 
       if (payload->type == VN_SYNC_TYPE_IMPORTED_SYNC_FD) {
          const int poll_timeout = vn_timeout_to_poll_timeout(timeout);
-         if (payload->fd >= 0 && sync_wait(payload->fd, poll_timeout)) {
+         if (vn_sync_wait(payload->fd, poll_timeout)) {
             result = errno == ETIME ? VK_TIMEOUT : VK_ERROR_DEVICE_LOST;
             goto out_stack_arr_fini;
          } else if (waitAll == VK_FALSE) {
@@ -252,10 +252,24 @@ out_stack_arr_fini:
 static inline bool
 vn_sync_valid_fd(int fd)
 {
+#if DETECT_OS_WINDOWS
+   return fd == -1;
+#else
    /* the special value -1 for fd is treated like a valid sync file descriptor
     * referring to an object that has already signaled
     */
    return (fd >= 0 && sync_valid_fd(fd)) || fd == -1;
+#endif
+}
+
+int
+vn_sync_wait(int fd, int timeout) {
+#if DETECT_OS_WINDOWS
+   assert(fd == -1);
+   return fd >= 0 ? -1 : 0;
+#else
+   return fd >= 0 ? sync_wait(fd, timeout) : 0;
+#endif
 }
 
 VKAPI_ATTR VkResult VKAPI_CALL
@@ -283,6 +297,7 @@ vn_ImportFenceFdKHR(VkDevice device,
    return VK_SUCCESS;
 }
 
+#if !DETECT_OS_WINDOWS
 VKAPI_ATTR VkResult VKAPI_CALL
 vn_GetFenceFdKHR(VkDevice device,
                  const VkFenceGetFdInfoKHR *pGetFdInfo,
@@ -316,6 +331,7 @@ vn_GetFenceFdKHR(VkDevice device,
    *pFd = fd;
    return VK_SUCCESS;
 }
+#endif
 
 /* semaphore commands */
 
@@ -347,10 +363,8 @@ vn_semaphore_wait_sync_fd(VkDevice dev_handle, VkSemaphore sem_handle)
    assert(payload->type == VN_SYNC_TYPE_IMPORTED_SYNC_FD &&
           payload == &sem->temporary);
 
-   if (payload->fd >= 0) {
-      if (sync_wait(payload->fd, -1))
-         return false;
-   }
+   if (vn_sync_wait(payload->fd, -1))
+      return false;
 
    vn_sync_payload_release(dev, &sem->temporary);
    sem->payload = &sem->permanent;
@@ -824,6 +838,7 @@ vn_ImportSemaphoreFdKHR(
    return VK_SUCCESS;
 }
 
+#if !DETECT_OS_WINDOWS
 VKAPI_ATTR VkResult VKAPI_CALL
 vn_GetSemaphoreFdKHR(VkDevice device,
                      const VkSemaphoreGetFdInfoKHR *pGetFdInfo,
@@ -861,6 +876,7 @@ vn_GetSemaphoreFdKHR(VkDevice device,
    *pFd = fd;
    return VK_SUCCESS;
 }
+#endif
 
 /* event commands */
 

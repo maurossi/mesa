@@ -115,4 +115,7 @@ vn_signal_semaphore_is_sync_fd(VkSemaphore sem_handle)
 bool
 vn_semaphore_wait_sync_fd(VkDevice dev_handle, VkSemaphore sem_handle);
 
+int
+vn_sync_wait(int fd, int timeout);
+
 #endif /* VN_SYNC_H */
