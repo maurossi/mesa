@@ -60,6 +60,13 @@ os_same_file_description(int fd1, int fd2);
 int
 os_mkdir(const char *pathname, int mode);
 
+/*
+ * Resolve a pathname to its absolute path.
+ * Returns a char* that the caller must free(), NULL on failure.
+ */
+char *
+os_realpath(const char *path);
+
 
 #ifdef __cplusplus
 }
