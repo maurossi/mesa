@@ -358,3 +358,13 @@ os_realpath(const char *path)
    return realpath(path, NULL);
 #endif
 }
+
+long
+os_name_max(const char *path)
+{
+#if DETECT_OS_WINDOWS
+   return 255;
+#else
+   return pathconf(path, _PC_NAME_MAX);
+#endif
+}

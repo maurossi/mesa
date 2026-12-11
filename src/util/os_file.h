@@ -67,6 +67,12 @@ os_mkdir(const char *pathname, int mode);
 char *
 os_realpath(const char *path);
 
+/*
+ * Return the maximum filename length for the filesystem containing 'path'.
+ */
+long
+os_name_max(const char *path);
+
 
 #ifdef __cplusplus
 }
