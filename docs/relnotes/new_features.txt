@@ -61,3 +61,4 @@ VK_EXT_external_semaphore_drm_syncobj on ANV
 VK_EXT_external_semaphore_drm_syncobj on hasvk
 VK_EXT_external_semaphore_drm_syncobj on panvk
 VK_EXT_device_address_binding_report on pvr
+GL_ARB_texture_gather on etnaviv/HALTI5
