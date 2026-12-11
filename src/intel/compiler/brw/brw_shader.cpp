@@ -904,11 +904,11 @@ brw_allocate_registers(brw_shader &s, bool allow_spilling)
        * initialized with -INFINITY, so it will end up towards the end of the
        * list after sorting, as desired for a low-performance mode.
        */
-      std::sort(pre_modes, pre_modes + ARRAY_SIZE(pre_modes),
-                [&](brw_instruction_scheduler_mode m,
-                    brw_instruction_scheduler_mode n) {
-                   return perf_of_pre_modes[m] > perf_of_pre_modes[n];
-                });
+      std::stable_sort(pre_modes, pre_modes + ARRAY_SIZE(pre_modes),
+                       [&](brw_instruction_scheduler_mode m,
+                           brw_instruction_scheduler_mode n) {
+                          return perf_of_pre_modes[m] > perf_of_pre_modes[n];
+                       });
 
       for (unsigned i = 0; i < ARRAY_SIZE(pre_modes); i++) {
          enum brw_instruction_scheduler_mode sched_mode = pre_modes[i];
