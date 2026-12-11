@@ -69,6 +69,7 @@ color_outputs_need_ps_epilog(const struct vk_graphics_pipeline_state *state,
    if (BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_CB_BLEND_ENABLES) ||
        BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_CB_WRITE_MASKS) ||
        BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_CB_BLEND_EQUATIONS) ||
+       BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_CB_LOGIC_OP_ENABLE) ||
        BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_ALPHA_TO_ONE_ENABLE))
       return true;
 
@@ -835,7 +836,7 @@ radv_pipeline_generate_ps_epilog_key(const struct radv_compiler_info *compiler_i
          if (!((ps_epilog.color_blend_enable >> i) & 0x1u))
             continue;
 
-         if (i == 0 && radv_can_enable_dual_src(&state->cb->attachments[i])) {
+         if (i == 0 && !state->cb->logic_op_enable && radv_can_enable_dual_src(&state->cb->attachments[i])) {
             ps_epilog.mrt0_is_dual_src = true;
          }
 
