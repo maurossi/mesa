@@ -1921,6 +1921,9 @@ nir_def_all_uses_ignore_sign_bit(const nir_def *def)
          /* a * a doesn't care about sign of a. */
          if (src_index < 2 && nir_alu_srcs_equal(alu, alu, 0, 1))
             continue;
+      } else if (nir_op_is_vec_or_mov(alu->op) &&
+                 nir_def_all_uses_ignore_sign_bit(&alu->def)) {
+         continue;
       }
 
       return false;
