@@ -210,10 +210,17 @@ lower_fragcoord(lower_wpos_ytransform_state *state, nir_intrinsic_instr *intr)
  * Lower 'ddy(p)' into 'fmul(ddy(p), transform.x))'. We could multiply either
  * inside or outside the derivative (due to linearity), but multiplying outside
  * exposes more CSE and FMA fusion opportunities on average.
+ *
+ * Note that transform.x is ±1 so this isn't necessary if the users ignore the
+ * sign, which is the case for fwidth.
  */
 static bool
 lower_ddy(lower_wpos_ytransform_state *state, nir_intrinsic_instr *ddy)
 {
+   if (nir_def_all_uses_ignore_sign_bit(&ddy->def)) {
+      return false;
+   }
+
    nir_builder *b = &state->b;
    nir_def *wpostrans = get_transform(state);
 
