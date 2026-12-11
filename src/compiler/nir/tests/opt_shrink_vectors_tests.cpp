@@ -260,6 +260,26 @@ TEST_F(nir_opt_shrink_vectors_test, opt_shrink_vectors_vec8)
    nir_validate_shader(b->shader, NULL);
 }
 
+TEST_F(nir_opt_shrink_vectors_test, opt_shrink_phis_comparison_used_by_if)
+{
+   nir_if *nif = nir_push_if(b, nir_flt_imm(b, nir_channel(b, in_def, 0), 0.0f));
+   nir_def *neg = nir_fneg(b, in_def);
+   nir_pop_if(b, nif);
+   nir_def *phi = nir_if_phi(b, neg, in_def);
+
+   nir_def *equal = nir_ball_fequal2(b, phi, nir_imm_vec2(b, 1, 2));
+   nif = nir_push_if(b, equal);
+   nir_store_var(b, out_var, nir_channel(b, phi, 1), 1);
+   nir_pop_if(b, nif);
+
+   nir_validate_shader(b->shader, NULL);
+   nir_opt_shrink_vectors(b->shader, false);
+   nir_validate_shader(b->shader, NULL);
+
+   EXPECT_EQ(phi->num_components, 2);
+   check_swizzle(&nir_def_as_alu(equal)->src[0], "xy");
+}
+
 TEST_F(nir_opt_shrink_vectors_test, opt_shrink_phis_loop_simple)
 {
    /* Test that the phi is shrinked in the following case.

@@ -519,9 +519,10 @@ opt_shrink_vectors_phi(nir_builder *b, nir_phi_instr *instr)
       /* We don't mark the channels used if the only reader is the original phi.
        * This can happen in the case of loops.
        */
-      nir_foreach_use(alu_use_src, alu_def) {
-         if (nir_src_use_instr(alu_use_src) != &instr->instr) {
+      nir_foreach_use_including_if(alu_use_src, alu_def) {
+         if (nir_src_is_if(alu_use_src) || nir_src_use_instr(alu_use_src) != &instr->instr) {
             mask |= src_read_mask;
+            break;
          }
       }
 
