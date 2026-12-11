@@ -13381,20 +13381,10 @@ radv_get_ngg_state_num_verts_per_prim(struct radv_cmd_buffer *cmd_buffer)
 static uint32_t
 radv_get_ngg_state_provoking_vtx(struct radv_cmd_buffer *cmd_buffer)
 {
-   const struct radv_shader *last_vgt_shader = cmd_buffer->state.last_vgt_shader;
    const struct radv_dynamic_state *d = &cmd_buffer->state.dynamic;
-   const unsigned stage = last_vgt_shader->info.stage;
-   unsigned provoking_vtx = 0;
 
-   if (d->vk.rs.provoking_vertex == VK_PROVOKING_VERTEX_MODE_LAST_VERTEX_EXT) {
-      if (stage == MESA_SHADER_VERTEX) {
-         provoking_vtx = cmd_buffer->state.vgt_outprim_type;
-      } else if (stage == MESA_SHADER_GEOMETRY) {
-         provoking_vtx = last_vgt_shader->info.gs.vertices_in - 1;
-      }
-   }
-
-   return provoking_vtx;
+   return d->vk.rs.provoking_vertex == VK_PROVOKING_VERTEX_MODE_LAST_VERTEX_EXT ? cmd_buffer->state.vgt_outprim_type
+                                                                                : 0;
 }
 
 static uint32_t

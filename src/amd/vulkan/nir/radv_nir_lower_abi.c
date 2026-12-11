@@ -320,7 +320,7 @@ lower_abi_instr(nir_builder *b, nir_intrinsic_instr *intrin, void *state)
             if (stage == MESA_SHADER_VERTEX) {
                provoking_vertex = radv_get_num_vertices_per_prim(s->gfx_level, s->gfx_state) - 1;
             } else if (stage == MESA_SHADER_GEOMETRY) {
-               provoking_vertex = b->shader->info.gs.vertices_in - 1;
+               provoking_vertex = radv_conv_gl_prim_to_gs_out(b->shader->info.gs.output_primitive);
             } else {
                /* TES won't use this intrinsic, because it can get primitive id directly
                 * instead of using this intrinsic to pass primitive id by LDS.
