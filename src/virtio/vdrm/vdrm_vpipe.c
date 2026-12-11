@@ -299,6 +299,10 @@ vpipe_submit_cmd(struct vpipe_device *vtdev,
 
    // TODO if fencep!=NULL then we need a way to get a fence that
    // can be later waited on..
+   // For now, pass UINTPTR_MAX as a workaround. vpipe_wait_fence will use
+   // this value as a sentinel to skip the sync_wait
+   if (fencep)
+      *fencep = UINTPTR_MAX;
 }
 
 static int
@@ -365,7 +369,13 @@ static void
 vpipe_wait_fence(struct vdrm_device *vdev, uintptr_t fence)
 {
    MESA_TRACE_FUNC();
-   // TODO
+   if (fence == UINTPTR_MAX)
+      return;
+
+   int fence_fd = fence;
+
+   sync_wait(fence_fd, -1);
+   close(fence_fd);
 }
 
 /**
