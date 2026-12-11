@@ -2587,8 +2587,16 @@ lvp_unpack_texcompress(uint8_t *dst_row,
    case UTIL_FORMAT_LAYOUT_RGTC:
    case UTIL_FORMAT_LAYOUT_BPTC: {
       enum pipe_format dst_format;
-      if (format == PIPE_FORMAT_BPTC_RGB_FLOAT ||
-          format == PIPE_FORMAT_BPTC_RGB_UFLOAT)
+      if (format == PIPE_FORMAT_RGTC1_UNORM)
+         dst_format = PIPE_FORMAT_R8_UNORM;
+      else if (format == PIPE_FORMAT_RGTC1_SNORM)
+         dst_format = PIPE_FORMAT_R8_SNORM;
+      else if (format == PIPE_FORMAT_RGTC2_UNORM)
+         dst_format = PIPE_FORMAT_R8G8_UNORM;
+      else if (format == PIPE_FORMAT_RGTC2_SNORM)
+         dst_format = PIPE_FORMAT_R8G8_SNORM;
+      else if (format == PIPE_FORMAT_BPTC_RGB_FLOAT ||
+               format == PIPE_FORMAT_BPTC_RGB_UFLOAT)
          dst_format = PIPE_FORMAT_R16G16B16A16_FLOAT;
       else if (desc->is_snorm)
          dst_format = PIPE_FORMAT_R8G8B8A8_SNORM;

@@ -813,6 +813,14 @@ lvp_texcompress_bc_emulation_format(VkFormat format)
    if (format == VK_FORMAT_BC6H_UFLOAT_BLOCK ||
        format == VK_FORMAT_BC6H_SFLOAT_BLOCK)
       return VK_FORMAT_R16G16B16A16_SFLOAT;
+   else if (format == VK_FORMAT_BC4_UNORM_BLOCK)
+      return VK_FORMAT_R8_UNORM;
+   else if (format == VK_FORMAT_BC4_SNORM_BLOCK)
+      return VK_FORMAT_R8_SNORM;
+   else if (format == VK_FORMAT_BC5_UNORM_BLOCK)
+      return VK_FORMAT_R8G8_UNORM;
+   else if (format == VK_FORMAT_BC5_SNORM_BLOCK)
+      return VK_FORMAT_R8G8_SNORM;
 
    if (desc->is_snorm)
       return VK_FORMAT_R8G8B8A8_SNORM;
