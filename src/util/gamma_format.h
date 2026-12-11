@@ -13,6 +13,8 @@ enum gamma_driver {
    gamma_driver_radv,
 };
 
+#pragma pack(push, 1)
+
 struct gamma_header {
    uint32_t version;
    enum gamma_driver driver;
@@ -29,6 +31,7 @@ enum gamma_chunk_type {
 struct gamma_chunk_header {
    /* enum gamma_chunk_type or driver-specific type if GAMMA_CHUNK_TYPE_DRIVER_BIT is set */
    uint32_t type;
+   uint32_t padding;
    uint64_t size;
 };
 
@@ -41,6 +44,7 @@ struct gamma_acceleration_structure_header {
    VkBuildAccelerationStructureFlagsKHR build_flags;
    uint32_t geometry_count;
    uint32_t name_size;
+   uint32_t padding;
 };
 
 /* Source data info for rebuilding the same acceleration
@@ -71,3 +75,5 @@ struct gamma_acceleration_structure_build_info_header {
     * gamma_acceleration_structure_geometry_data
     */
 };
+
+#pragma pack(pop)

@@ -15,6 +15,8 @@ enum radv_gamma_chunk_type {
 
 #define RADV_GAMMA_CHUNK_TYPE(type) (GAMMA_CHUNK_TYPE_DRIVER_BIT | radv_gamma_chunk_type_##type)
 
+#pragma pack(push, 1)
+
 struct radv_gamma_trace_info {
    uint64_t bvh8 : 1;
    uint64_t padding : 63;
@@ -99,3 +101,5 @@ struct radv_packed_accel_struct_token {
    uint32_t dispatch_index;
    uint64_t accel_struct;
 };
+
+#pragma pack(pop)
