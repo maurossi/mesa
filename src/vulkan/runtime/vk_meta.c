@@ -87,6 +87,9 @@ vk_meta_device_init(struct vk_device *device,
 
    meta->cache = _mesa_hash_table_create(NULL, cache_key_hash,
                                                cache_key_equal);
+   if (!meta->cache)
+      return VK_ERROR_OUT_OF_HOST_MEMORY;
+
    simple_mtx_init(&meta->cache_mtx, mtx_plain);
 
    meta->cmd_draw_rects = vk_meta_draw_rects;
