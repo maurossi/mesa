@@ -100,7 +100,7 @@ debug_archiver_open(void *mem_ctx, const char *name, const char *info)
       output_dir = ".";
    }
 
-   char *absolute_output_dir = realpath(output_dir, NULL);
+   char *absolute_output_dir = os_realpath(output_dir);
    output_dir = absolute_output_dir ? ralloc_strdup(da, absolute_output_dir) : NULL;
    free(absolute_output_dir);
    if (!output_dir) {
@@ -142,7 +142,7 @@ debug_archiver_open(void *mem_ctx, const char *name, const char *info)
    da->archive_path = ralloc_asprintf(da, "%s/%s.mda.tar", output_dir, filename);
    /* Leave room for the temporary suffix without splitting UTF-8. */
    size_t temporary_len = strlen(filename);
-   long stem_max = pathconf(output_dir, _PC_NAME_MAX) -
+   long stem_max = os_name_max(output_dir) -
                    (long)strlen(".tmp-XXXXXX.mda.tar");
    if (stem_max >= 0 && temporary_len > (size_t)stem_max) {
       temporary_len = stem_max;
