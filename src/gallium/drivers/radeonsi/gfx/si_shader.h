@@ -647,7 +647,7 @@ struct si_shader_key_ge {
       uint16_t vs_fetch_opencode;
       union si_vs_fix_fetch vs_fix_fetch[SI_MAX_ATTRIBS];
 
-      union {
+      struct {
          /* When PS needs PrimID and GS is disabled. */
          unsigned vs_export_prim_id : 1;    /* VS and TES only */
          unsigned gs_tri_strip_adj_fix : 1; /* GS only */

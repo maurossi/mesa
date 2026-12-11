@@ -9,13 +9,11 @@ glx@glx_ext_no_config_context@no fbconfig,Fail
 spec@!opengl 1.1@line-smooth-stipple,Fail
 spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
 spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
-spec@!opengl 3.2@gl-3.2-adj-prims cull-back pv-last,Fail
-spec@!opengl 3.2@gl-3.2-adj-prims cull-front pv-last,Fail
-spec@!opengl 3.2@gl-3.2-adj-prims line cull-back pv-last,Fail
-spec@!opengl 3.2@gl-3.2-adj-prims line cull-front pv-last,Fail
-spec@!opengl 3.2@gl-3.2-adj-prims pv-last,Fail
-spec@arb_shader_image_load_store@shader-mem-barrier@Geometry shader/'coherent' qualifier memory barrier test/modulus=64,Fail
-spec@glsl-1.50@execution@geometry@primitive-types gl_triangle_strip_adjacency,Fail
+spec@!opengl 3.2@gl-3.2-adj-prims cull-back pv-first,Fail
+spec@!opengl 3.2@gl-3.2-adj-prims cull-front pv-first,Fail
+spec@!opengl 3.2@gl-3.2-adj-prims line cull-back pv-first,Fail
+spec@!opengl 3.2@gl-3.2-adj-prims line cull-front pv-first,Fail
+spec@!opengl 3.2@gl-3.2-adj-prims pv-first,Fail
 spec@arb_bindless_texture@compiler@images@arith-bound-image.frag,Crash
 spec@arb_shader_image_load_store@shader-mem-barrier,Fail
 spec@arb_shader_image_load_store@shader-mem-barrier@Fragment shader/'coherent' qualifier memory barrier test/modulus=16,Fail
@@ -45,8 +43,6 @@ wgl@wgl-multi-window-single-context,Fail
 wgl@wgl-sanity,Fail
 
 # glcts failures
-KHR-GL46.geometry_shader.rendering.rendering.triangles_with_adjacency_input_line_strip_output_triangle_strip_adjacency_drawcall,Fail
-KHR-GL46.geometry_shader.rendering.rendering.triangles_with_adjacency_input_triangle_strip_output_triangle_strip_adjacency_drawcall,Fail
 KHR-GL46.direct_state_access.framebuffers_texture_attachment,Fail
 KHR-GL46.direct_state_access.framebuffers_texture_layer_attachment,Fail
 # AMD_DEBUG=nodcc fixes this
@@ -439,9 +435,3 @@ KHR-GL46.sparse_texture_clamp_tests.SparseTextureClampLookupColor_texture_1d_rgb
 KHR-GL46.sparse_texture_clamp_tests.SparseTextureClampLookupColor_texture_1d_rgba8_snorm,Fail
 KHR-GL46.sparse_texture_clamp_tests.SparseTextureClampLookupColor_texture_1d_rgba8i,Fail
 KHR-GL46.sparse_texture_clamp_tests.SparseTextureClampLookupColor_texture_1d_rgba8ui,Fail
-
-# escts failures
-KHR-GLES31.core.geometry_shader.rendering.rendering.triangles_with_adjacency_input_line_strip_output_triangle_strip_adjacency_drawcall,Fail
-KHR-GLES31.core.geometry_shader.rendering.rendering.triangles_with_adjacency_input_triangle_strip_output_triangle_strip_adjacency_drawcall,Fail
-KHR-GLES32.core.geometry_shader.rendering.rendering.triangles_with_adjacency_input_line_strip_output_triangle_strip_adjacency_drawcall,Fail
-KHR-GLES32.core.geometry_shader.rendering.rendering.triangles_with_adjacency_input_triangle_strip_output_triangle_strip_adjacency_drawcall,Fail
