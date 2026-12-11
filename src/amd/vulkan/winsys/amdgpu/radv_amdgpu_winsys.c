@@ -294,6 +294,8 @@ radv_amdgpu_winsys_create(int fd, const struct radeon_info *info, const struct r
    return result;
 
 winsys_fail:
+   if (ws->bo_history_logfile)
+      fclose(ws->bo_history_logfile);
    if (ws->alloc_tracker)
       radv_amdgpu_alloc_tracker_release(ws->alloc_tracker);
    free(ws);
