@@ -255,7 +255,7 @@ zink-nvk-ad107-valve:
     CI_TRON_TIMEOUT__OVERALL__MINUTES: 13
 
 zink-nvk-ad107-valve-full:
-  timeout: 40m
+  timeout: 20m
   extends:
     - .zink-nvk-test-valve-full
     - .zink-nvk-manual-rules
@@ -264,7 +264,8 @@ zink-nvk-ad107-valve-full:
   variables:
     HWCI_START_WESTON: 1
     GPU_VERSION: zink-nvk-ad107
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 38  # usual run time: 30min
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 18  # usual run time: 16min
+  parallel: 2
 
 zink-radv-polaris10-valve:
   extends:
