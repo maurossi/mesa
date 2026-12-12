@@ -1710,7 +1710,7 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
    const unsigned dst_pixel_size = d.dst_bpe * d.effective_dst_samples;
    unsigned num_lanes_divide_samples = 1;
 
-   if (info->gfx_level >= GFX11 && dst_pixel_size > bytes_per_lane) {
+   if (!info->compiler_info.has_fmask && dst_pixel_size > bytes_per_lane) {
       assert(!d.clear_sample0_only);
       num_lanes_divide_samples = dst_pixel_size / bytes_per_lane;
    }
