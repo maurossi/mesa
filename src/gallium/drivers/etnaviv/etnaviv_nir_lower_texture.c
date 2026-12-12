@@ -619,24 +619,57 @@ lower_tg4_halves(nir_builder *b, nir_tex_instr *tex, void *data)
 
    const unsigned sampler = tex->sampler_index;
 
-   if (!(key->tex_is_128bit & BITFIELD_BIT(sampler)))
-      return false;
-
-   const unsigned companion = key->sampler_companion[sampler];
-
-   if (companion == ~0U)
+   if (!(key->tex_gather_halves & BITFIELD_BIT(sampler)))
       return false;
 
    b->cursor = nir_after_instr(&tex->instr);
+
+   unsigned component = tex->component;
+
+   /* The HW does not apply the view swizzle to these gathers. For the
+    * 128-bit formats nir_lower_tex(..) applied it already.
+    */
+   if (!(key->tex_is_128bit & BITFIELD_BIT(sampler))) {
+      const nir_lower_tex_shadow_swizzle *swizzle = &key->tex_swizzle[sampler];
+      const unsigned channels[4] = {
+         swizzle->swizzle_r, swizzle->swizzle_g,
+         swizzle->swizzle_b, swizzle->swizzle_a,
+      };
+
+      component = channels[component];
+
+      if (component == PIPE_SWIZZLE_0 || component == PIPE_SWIZZLE_1) {
+         const unsigned bit_size = tex->def.bit_size;
+         nir_def *value;
+
+         if (component == PIPE_SWIZZLE_0)
+            value = nir_imm_intN_t(b, 0, bit_size);
+         else if (nir_alu_type_get_base_type(tex->dest_type) == nir_type_float)
+            value = nir_imm_floatN_t(b, 1.0, bit_size);
+         else
+            value = nir_imm_intN_t(b, 1, bit_size);
+
+         nir_def_replace(&tex->def, nir_replicate(b, value, 4));
+         return true;
+      }
+   }
 
    /* The first plane holds R and G, the companion of a 128-bit format B
     * and A.
     */
    unsigned plane = sampler;
-   if (tex->component >= 2)
-      plane = companion;
+   if (component >= 2) {
+      assert(key->tex_is_128bit & BITFIELD_BIT(sampler));
 
-   const unsigned channel = tex->component % 2;
+      const unsigned companion = key->sampler_companion[sampler];
+
+      if (companion == ~0U)
+         return false;
+
+      plane = companion;
+   }
+
+   const unsigned channel = component % 2;
    nir_def *halves[2];
 
    for (unsigned i = 0; i < 2; i++) {
@@ -738,7 +771,7 @@ etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct 
          nir_metadata_control_flow, NULL);
    }
 
-   if (key->tex_is_128bit && s->info.uses_texture_gather)
+   if (key->tex_gather_halves)
       NIR_PASS(progress, s, nir_shader_tex_pass, lower_tg4_halves,
          nir_metadata_control_flow, key);
 

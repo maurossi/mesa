@@ -75,6 +75,7 @@ struct etna_shader_key
    unsigned tex_border_s : 16;
    unsigned tex_border_t : 16;
 
+   unsigned tex_gather_halves : 16;
    unsigned tex_is_128bit : 16;
    unsigned tex_mag_switchover : 16;
    unsigned sampler_companion[16];
@@ -91,6 +92,7 @@ etna_shader_key_equal(const struct etna_shader_key* const a,
    if (unlikely(a->tex_lower_compare || b->tex_lower_compare) ||
        unlikely(a->tex_border_s || b->tex_border_s) ||
        unlikely(a->tex_border_t || b->tex_border_t) ||
+       unlikely(a->tex_gather_halves || b->tex_gather_halves) ||
        unlikely(a->tex_is_128bit || b->tex_is_128bit) ||
        unlikely(a->tex_mag_switchover || b->tex_mag_switchover) ||
        unlikely(a->rt_is_128bit || b->rt_is_128bit))

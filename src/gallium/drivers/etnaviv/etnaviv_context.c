@@ -216,6 +216,25 @@ etna_shader_key_set_tex_border(const struct etna_context *ctx,
    }
 }
 
+/* Mark the samplers that need lower_tg4_halves(..). */
+static void
+etna_shader_key_set_tex_gather(const struct etna_context *ctx,
+                               struct etna_shader_key *key,
+                               const struct etna_shader *shader,
+                               unsigned first)
+{
+   u_foreach_bit(i, shader->tex_tg4_samplers) {
+      const struct pipe_sampler_view *view = ctx->sampler_view[first + i];
+
+      if (!view || !texture_gathers_halves(view->format))
+         continue;
+
+      key->tex_gather_halves |= BITFIELD_BIT(i);
+
+      etna_shader_key_set_tex_swizzle(key, i, view);
+   }
+}
+
 static unsigned
 etna_tex_mag_switchover(struct etna_context *ctx, unsigned lod_samplers,
                         unsigned first)
@@ -265,6 +284,7 @@ etna_get_vs(struct etna_context *ctx, struct etna_shader_key* const key)
 
    etna_shader_key_set_tex_compare(ctx, key, vs, offset);
    etna_shader_key_set_tex_border(ctx, key, vs, offset);
+   etna_shader_key_set_tex_gather(ctx, key, vs, offset);
 
    key->tex_is_128bit = ctx->tex_is_128bit[MESA_SHADER_VERTEX];
 
@@ -300,6 +320,7 @@ etna_get_fs(struct etna_context *ctx, struct etna_shader_key* const key)
 
    etna_shader_key_set_tex_compare(ctx, key, fs, 0);
    etna_shader_key_set_tex_border(ctx, key, fs, 0);
+   etna_shader_key_set_tex_gather(ctx, key, fs, 0);
 
    key->tex_is_128bit = ctx->tex_is_128bit[MESA_SHADER_FRAGMENT];
 
