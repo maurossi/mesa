@@ -551,6 +551,11 @@ applegl_create_screen(int screen, struct glx_display * priv)
    __glXForceEnableExtension(psc, "GLX_MESA_swap_control");
    __glXForceEnableExtension(psc, "GLX_EXT_swap_control");
 
+   /* All rendering goes through CGL in the client.  An indirect context would go to the X server, which does not know
+    * client-side drawables such as GLX pixmaps.
+    */
+   psc->force_direct_context = true;
+
    priv->driver = GLX_DRIVER_APPLEGL;
 
    return psc;
