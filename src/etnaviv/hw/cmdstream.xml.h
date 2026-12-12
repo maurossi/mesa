@@ -8,7 +8,7 @@ http://0x04.net/cgit/index.cgi/rules-ng-ng
 git clone git://0x04.net/rules-ng-ng
 
 The rules-ng-ng source files this header was generated from are:
-- cmdstream.xml (  17524 bytes, from 2026-11-28 11:11:27)
+- cmdstream.xml (  17524 bytes, from 2026-12-14 12:59:19)
 - copyright.xml (   1597 bytes, from 2026-03-02 22:49:28)
 - common.xml    (  35664 bytes, from 2026-09-14 08:57:29)
 
