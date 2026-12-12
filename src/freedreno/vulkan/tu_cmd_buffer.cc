@@ -5081,7 +5081,12 @@ tu_bind_descriptor_sets(struct tu_cmd_buffer *cmd,
    }
    assert(dyn_idx == info->dynamicOffsetCount);
 
-   if (dynamic_offset_offset) {
+   /* dynamic_offset_offset also counts sets below firstSet, so it
+    * can be nonzero even when this call consumed no dynamic
+    * offsets. Only refresh the reserved set when dyn_idx shows
+    * that we wrote new dynamic descriptors above.
+    */
+   if (dyn_idx) {
       descriptors_state->max_dynamic_offset_size =
          MAX2(descriptors_state->max_dynamic_offset_size, dynamic_offset_offset);
 
