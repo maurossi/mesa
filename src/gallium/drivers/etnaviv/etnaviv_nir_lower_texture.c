@@ -604,6 +604,58 @@ lower_tg4_border_depth(nir_builder *b, nir_tex_instr *tex, void *data)
    return true;
 }
 
+/* The HW returns a 32-bit channel as two 16-bit halves. Component 2*c
+ * contains the low half of channel c and component 2*c + 1 the high half.
+ * Gather both and combine them, like the blob. This works for both
+ * float and integer formats.
+ */
+static bool
+lower_tg4_halves(nir_builder *b, nir_tex_instr *tex, void *data)
+{
+   const struct etna_shader_key *key = data;
+
+   if (tex->op != nir_texop_tg4)
+      return false;
+
+   const unsigned sampler = tex->sampler_index;
+
+   if (!(key->tex_is_128bit & BITFIELD_BIT(sampler)))
+      return false;
+
+   const unsigned companion = key->sampler_companion[sampler];
+
+   if (companion == ~0U)
+      return false;
+
+   b->cursor = nir_after_instr(&tex->instr);
+
+   /* The first plane holds R and G, the companion of a 128-bit format B
+    * and A.
+    */
+   unsigned plane = sampler;
+   if (tex->component >= 2)
+      plane = companion;
+
+   const unsigned channel = tex->component % 2;
+   nir_def *halves[2];
+
+   for (unsigned i = 0; i < 2; i++) {
+      nir_tex_instr *half =
+         nir_instr_as_tex(nir_instr_clone(b->shader, &tex->instr));
+      half->dest_type = nir_type_uint32;
+      half->texture_index = plane;
+      half->sampler_index = plane;
+      half->component = channel * 2 + i;
+      nir_builder_instr_insert(b, &half->instr);
+      halves[i] = &half->def;
+   }
+
+   nir_def_replace(&tex->def,
+                   nir_ior(b, halves[0], nir_ishl_imm(b, halves[1], 16)));
+
+   return true;
+}
+
 bool
 etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct etna_core_info *info)
 {
@@ -685,6 +737,10 @@ etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct 
       NIR_PASS(progress, s, nir_shader_tex_pass, legalize_src,
          nir_metadata_control_flow, NULL);
    }
+
+   if (key->tex_is_128bit && s->info.uses_texture_gather)
+      NIR_PASS(progress, s, nir_shader_tex_pass, lower_tg4_halves,
+         nir_metadata_control_flow, key);
 
    return progress;
 }

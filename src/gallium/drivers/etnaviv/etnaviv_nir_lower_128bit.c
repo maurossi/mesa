@@ -139,6 +139,10 @@ lower_128bit_sampler(nir_builder *b, nir_tex_instr *tex, void *_data)
 {
    struct lower_128bit_data *data = _data;
 
+   /* lower_tg4_halves(..) already split it. */
+   if (tex->op == nir_texop_tg4)
+      return false;
+
    /* txf and txf_ms have no sampler state but still reference a texture
     * descriptor. Pair them via texture_index. All other tex ops use
     * sampler_index.
@@ -154,50 +158,6 @@ lower_128bit_sampler(nir_builder *b, nir_tex_instr *tex, void *_data)
    const unsigned companion = data->key->sampler_companion[idx];
    if (companion == ~0U)
       return false;
-
-   /* Blob's gather lowering for paired G32R32F emulation of 128-bit formats:
-    * each gather of one 32-bit channel becomes two HW tg4 calls returning
-    * 16-bit halves, reassembled via (hi << 16) | lo. Works for both float
-    * and int 128-bit formats - the bit pattern reconstructs the original
-    * value either way.
-    */
-   if (tex->op == nir_texop_tg4) {
-      const unsigned orig_comp = tex->component;
-      const unsigned sampler_idx = (orig_comp < 2) ? tex->sampler_index : companion;
-      const unsigned lo_comp = (orig_comp & 1) ? 2 : 0;
-      const unsigned hi_comp = lo_comp + 1;
-
-      b->cursor = nir_after_instr(&tex->instr);
-
-      nir_def *halves[2];
-      const unsigned comps[2] = { lo_comp, hi_comp };
-      for (unsigned i = 0; i < 2; i++) {
-         nir_tex_instr *g = nir_tex_instr_create(b->shader, tex->num_srcs);
-         g->op = nir_texop_tg4;
-         g->coord_components = tex->coord_components;
-         g->sampler_dim = tex->sampler_dim;
-         g->is_array = tex->is_array;
-         g->dest_type = nir_type_uint32;
-         g->texture_index = sampler_idx;
-         g->sampler_index = sampler_idx;
-         g->component = comps[i];
-
-         for (unsigned j = 0; j < tex->num_srcs; j++) {
-            g->src[j].src = nir_src_for_ssa(tex->src[j].src.ssa);
-            g->src[j].src_type = tex->src[j].src_type;
-         }
-
-         nir_def_init(&g->instr, &g->def,
-                      nir_tex_instr_dest_size(g), tex->def.bit_size);
-         nir_builder_instr_insert(b, &g->instr);
-         halves[i] = &g->def;
-      }
-
-      nir_def *combined = nir_ior(b, halves[0], nir_ishl_imm(b, halves[1], 16));
-      nir_def_rewrite_uses_after(&tex->def, combined);
-      nir_instr_remove(&tex->instr);
-      return true;
-   }
 
    b->cursor = nir_after_instr(&tex->instr);
 
