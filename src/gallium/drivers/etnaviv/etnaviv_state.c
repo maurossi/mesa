@@ -784,8 +784,7 @@ etna_vertex_elements_state_create(struct pipe_context *pctx,
       /* guaranteed by pipe_caps.max_vertex_buffers */
       assert(buffer_idx < screen->info->gpu.stream_count);
 
-      /* maximum vertex size is 256 bytes */
-      assert(element_size != 0 && (end_offset - start_offset) < 256);
+      assert(element_size != 0);
 
       /* check whether next element is consecutive to this one */
       nonconsecutive = (idx == (num_elements - 1)) ||
@@ -800,6 +799,10 @@ etna_vertex_elements_state_create(struct pipe_context *pctx,
       assert(normalize != ETNA_NO_MATCH);
 
       if (screen->info->halti < 5) {
+         assert(end_offset - start_offset <=
+                VIVS_FE_VERTEX_ELEMENT_CONFIG_END__MASK >>
+                VIVS_FE_VERTEX_ELEMENT_CONFIG_END__SHIFT);
+
          cs->FE_VERTEX_ELEMENT_CONFIG[idx] =
             COND(nonconsecutive, VIVS_FE_VERTEX_ELEMENT_CONFIG_NONCONSECUTIVE) |
             format_type |
@@ -809,6 +812,10 @@ etna_vertex_elements_state_create(struct pipe_context *pctx,
             VIVS_FE_VERTEX_ELEMENT_CONFIG_START(elements[idx].src_offset) |
             VIVS_FE_VERTEX_ELEMENT_CONFIG_END(end_offset - start_offset);
       } else { /* HALTI5 spread vertex attrib config over two registers */
+         assert(end_offset - start_offset <=
+                VIVS_NFE_GENERIC_ATTRIB_CONFIG1_END__MASK >>
+                VIVS_NFE_GENERIC_ATTRIB_CONFIG1_END__SHIFT);
+
          cs->NFE_GENERIC_ATTRIB_CONFIG0[idx] =
             format_type |
             VIVS_NFE_GENERIC_ATTRIB_CONFIG0_NUM(util_format_get_nr_components(elements[idx].src_format)) |
