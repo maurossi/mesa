@@ -104,7 +104,7 @@ util_streaming_load_memcpy(void *restrict dst, void *restrict src, size_t len)
 
          /* Based on ARM optimized routines, using non-temporal loads:
           * https://github.com/ARM-software/optimized-routines/blob/master/string/aarch64/memcpy-sve.S */
-         "loop64:\n"
+         "Lloop64:\n"
          "  ldnp q0, q1, [%[s]]\n"
          "  stp q0, q1, [%[d]]\n"
          "  ldnp q0, q1, [%[s], #32]\n"
@@ -112,7 +112,7 @@ util_streaming_load_memcpy(void *restrict dst, void *restrict src, size_t len)
          "  add %[s], %[s], #64\n"
          "  add %[d], %[d], #64\n"
          "  subs %[len], %[len], #64\n"
-         "  b.pl loop64\n"
+         "  b.pl Lloop64\n"
 
          /* Restore <len>. */
          "  add %[len], %[len], #64\n"
