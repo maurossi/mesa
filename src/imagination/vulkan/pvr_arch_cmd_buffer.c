@@ -8834,9 +8834,6 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
 
    pvr_cmd_pack(VDMCTRL_INDEX_LIST0)(&word0, list_hdr);
 
-   /* TODO: See if we can pre-upload the code section of all the pds programs
-    * and reuse them here.
-    */
    /* Generate and upload the PDS programs (code + data). */
    for (uint32_t i = 0U; i < count; i++) {
       struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
