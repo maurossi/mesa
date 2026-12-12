@@ -7048,7 +7048,8 @@ texture_image_multisample(struct gl_context *ctx, GLuint dims,
    dimensionsOK = _mesa_legal_texture_dimensions(ctx, target, 0,
          width, height, depth, 0);
 
-   sizeOK = st_TestProxyTexImage(ctx, target, 0, 0, texFormat,
+   /* Multisample textures always have exactly one level. */
+   sizeOK = st_TestProxyTexImage(ctx, target, 1, 0, texFormat,
                                  samples, width, height, depth);
 
    if (_mesa_is_proxy_texture(target)) {
