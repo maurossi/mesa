@@ -194,10 +194,7 @@ etna_shader_key_set_tex_border(const struct etna_context *ctx,
                                const struct etna_shader *shader,
                                unsigned first)
 {
-   if (!shader->nir->info.uses_texture_gather)
-      return;
-
-   u_foreach_bit(i, shader->textures_used) {
+   u_foreach_bit(i, shader->tex_tg4_samplers) {
       const struct pipe_sampler_state *sampler = ctx->sampler[first + i];
       const struct pipe_sampler_view *view = ctx->sampler_view[first + i];
 

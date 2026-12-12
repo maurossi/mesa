@@ -663,7 +663,8 @@ create_initial_variants_async(void *job, void *gdata, int thread_index)
 }
 
 static void
-gather_tex_lod_samplers(const nir_shader *nir, uint16_t *mask)
+gather_tex_samplers(const nir_shader *nir, uint16_t *lod_mask,
+                    uint16_t *tg4_mask)
 {
    nir_foreach_function_impl(impl, nir) {
       nir_foreach_block(block, impl) {
@@ -672,11 +673,12 @@ gather_tex_lod_samplers(const nir_shader *nir, uint16_t *mask)
                continue;
 
             const nir_tex_instr *tex = nir_instr_as_tex(instr);
+            assert(tex->sampler_index < 16);
 
-            if (tex->op == nir_texop_txl) {
-               assert(tex->sampler_index < 16);
-               *mask |= BITFIELD_BIT(tex->sampler_index);
-            }
+            if (tex->op == nir_texop_txl)
+               *lod_mask |= BITFIELD_BIT(tex->sampler_index);
+            else if (tex->op == nir_texop_tg4)
+               *tg4_mask |= BITFIELD_BIT(tex->sampler_index);
          }
       }
    }
@@ -706,8 +708,9 @@ etna_create_shader_state(struct pipe_context *pctx,
    shader->nir = (pss->type == PIPE_SHADER_IR_NIR) ? pss->ir.nir :
                   tgsi_to_nir(pss->tokens, pctx->screen, false);
 
-   if (ctx->mag_switchover_half)
-      gather_tex_lod_samplers(shader->nir, &shader->tex_lod_samplers);
+   if (ctx->mag_switchover_half || shader->nir->info.uses_texture_gather)
+      gather_tex_samplers(shader->nir, &shader->tex_lod_samplers,
+                          &shader->tex_tg4_samplers);
 
    shader->textures_used = shader->nir->info.textures_used[0];
 
