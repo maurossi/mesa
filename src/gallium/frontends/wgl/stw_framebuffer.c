@@ -249,8 +249,21 @@ stw_call_window_proc(int nCode, WPARAM wParam, LPARAM lParam)
                 * of the client area via GetClientRect.
                 */
                stw_framebuffer_get_size(fb);
+               if ((lpWindowPos->flags & SWP_SHOWWINDOW) &&
+                   fb->winsys_framebuffer &&
+                   fb->winsys_framebuffer->invalidate_background)
+                  fb->winsys_framebuffer->invalidate_background(fb->winsys_framebuffer);
                stw_framebuffer_unlock(fb);
             }
+         }
+      }
+      else if (pParams->message == WM_ERASEBKGND) {
+         fb = stw_framebuffer_from_hwnd( pParams->hwnd );
+         if (fb) {
+            if (fb->winsys_framebuffer &&
+                fb->winsys_framebuffer->invalidate_background)
+               fb->winsys_framebuffer->invalidate_background(fb->winsys_framebuffer);
+            stw_framebuffer_unlock(fb);
          }
       }
       else if (pParams->message == WM_DESTROY) {

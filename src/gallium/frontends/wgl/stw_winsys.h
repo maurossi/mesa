@@ -65,6 +65,9 @@ struct stw_winsys_framebuffer
    void
    (*set_latency)(struct stw_winsys_framebuffer *fb,
                   int latency);
+
+   void
+   (*invalidate_background)(struct stw_winsys_framebuffer *fb);
 };
 
 struct stw_winsys
