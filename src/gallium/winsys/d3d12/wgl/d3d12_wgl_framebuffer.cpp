@@ -60,7 +60,8 @@ struct d3d12_wgl_framebuffer {
    ComPtr<IDCompositionTarget> target;
    ComPtr<IDCompositionVisual> visual;
    ComPtr<IDXGISwapChain3> swapchain;
-   bool need_fillrect = true;
+   bool use_dcomp = false;
+   bool need_fillrect = false;
    HANDLE waitable_object;
    int latency = 2;
    struct pipe_resource *buffers[num_buffers];
@@ -145,6 +146,29 @@ dcomp_get_device()
    return device;
 }
 
+static bool
+window_has_redirection_bitmap(HWND window)
+{
+   HWND root = GetAncestor(window, GA_ROOT);
+   return !(GetWindowLong(root ? root : window, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP);
+}
+
+static bool
+should_use_dcomp(HWND window, enum pipe_format format)
+{
+   if (!util_format_has_alpha(format))
+      return false;
+
+   /* Child windows cannot use DWM per-pixel transparency and share their
+    * parent's GDI redirection bitmap, so use an HWND swapchain unless the
+    * root ancestor has no redirection bitmap.
+    */
+   if (GetWindowLong(window, GWL_STYLE) & WS_CHILD)
+      return !window_has_redirection_bitmap(window);
+
+   return true;
+}
+
 static void
 d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
                              pipe_context *ctx,
@@ -152,6 +176,9 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
 {
    struct d3d12_wgl_framebuffer *framebuffer = d3d12_wgl_framebuffer(fb);
    struct d3d12_dxgi_screen *screen = d3d12_dxgi_screen(framebuffer->screen);
+
+   if (!framebuffer->swapchain)
+      framebuffer->use_dcomp = should_use_dcomp(framebuffer->window, templ->format);
 
    DXGI_SWAP_CHAIN_DESC1 desc = {};
    desc.BufferCount = num_buffers;
@@ -163,14 +190,14 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
    desc.Width = templ->width0;
    desc.Height = templ->height0;
    desc.SampleDesc.Count = 1;
-   desc.AlphaMode = util_format_has_alpha(templ->format) ?
+   desc.AlphaMode = framebuffer->use_dcomp ?
       DXGI_ALPHA_MODE_PREMULTIPLIED : DXGI_ALPHA_MODE_IGNORE;
    desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
    desc.Scaling = DXGI_SCALING_STRETCH;
 
    framebuffer->pformat = templ->format;
 
-   if (desc.AlphaMode != DXGI_ALPHA_MODE_IGNORE) {
+   if (framebuffer->use_dcomp) {
       if (!framebuffer->dcomp) {
          framebuffer->dcomp.Attach(dcomp_get_device());
          if (!framebuffer->dcomp) {
@@ -189,7 +216,7 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
 
    if (!framebuffer->swapchain) {
       ComPtr<IDXGISwapChain1> swapchain1;
-      if (desc.AlphaMode != DXGI_ALPHA_MODE_IGNORE) {
+      if (framebuffer->use_dcomp) {
          if (FAILED(screen->factory->CreateSwapChainForComposition(
             screen->base.cmdqueue,
             &desc,
@@ -246,7 +273,7 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
       }
    }
 
-   if (!framebuffer->visual && desc.AlphaMode != DXGI_ALPHA_MODE_IGNORE) {
+   if (!framebuffer->visual && framebuffer->use_dcomp) {
       if (FAILED(framebuffer->dcomp->CreateVisual(&framebuffer->visual)) ||
           FAILED(framebuffer->target->SetRoot(framebuffer->visual.Get())) ||
           FAILED(framebuffer->visual->SetContent(framebuffer->swapchain.Get())) ||
@@ -304,7 +331,8 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
       framebuffer->offscreen_buffer = screen->base.base.resource_create(&screen->base.base, &local_templ);
    }
 
-   framebuffer->need_fillrect = util_format_has_alpha(templ->format);
+   framebuffer->need_fillrect = framebuffer->use_dcomp &&
+      window_has_redirection_bitmap(framebuffer->window);
 }
 
 static bool
@@ -316,17 +344,24 @@ d3d12_wgl_framebuffer_present(stw_winsys_framebuffer *fb, int interval)
       return false;
    }
 
-   if (framebuffer->need_fillrect && IsWindowVisible(framebuffer->window)) {
-      HDC hdc = GetWindowDC(framebuffer->window);
-      RECT rect;
-      GetWindowRect(framebuffer->window, &rect);
-      rect.right -= rect.left;
-      rect.bottom -= rect.top;
-      rect.left = 0;
-      rect.top = 0;
-      FillRect(hdc, &rect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-      ReleaseDC(framebuffer->window, hdc);
-      framebuffer->need_fillrect = false;
+   if (framebuffer->use_dcomp) {
+      if (!IsWindowVisible(framebuffer->window) || IsIconic(framebuffer->window)) {
+         framebuffer->need_fillrect = window_has_redirection_bitmap(framebuffer->window);
+      } else if (framebuffer->need_fillrect) {
+         RECT rect;
+         if (GetClientRect(framebuffer->window, &rect) && !IsRectEmpty(&rect)) {
+            LONG style = GetWindowLong(framebuffer->window, GWL_STYLE);
+            DWORD dcx_flags = DCX_CACHE |
+               ((style & WS_CLIPCHILDREN) ? DCX_CLIPCHILDREN : 0) |
+               ((style & WS_CLIPSIBLINGS) ? DCX_CLIPSIBLINGS : 0);
+            HDC hdc = GetDCEx(framebuffer->window, NULL, dcx_flags);
+            if (hdc) {
+               if (FillRect(hdc, &rect, (HBRUSH)GetStockObject(BLACK_BRUSH)))
+                  framebuffer->need_fillrect = false;
+               ReleaseDC(framebuffer->window, hdc);
+            }
+         }
+      }
    }
 
    HRESULT hr;
@@ -419,6 +454,14 @@ d3d12_wgl_framebuffer_set_latency(struct stw_winsys_framebuffer *pframebuffer,
       framebuffer->swapchain->SetMaximumFrameLatency(latency);
 }
 
+static void
+d3d12_wgl_framebuffer_invalidate_background(struct stw_winsys_framebuffer *fb)
+{
+   auto framebuffer = d3d12_wgl_framebuffer(fb);
+   if (framebuffer->use_dcomp && window_has_redirection_bitmap(framebuffer->window))
+      framebuffer->need_fillrect = true;
+}
+
 struct stw_winsys_framebuffer *
 d3d12_wgl_create_framebuffer(struct pipe_screen *screen,
                              HWND hWnd,
@@ -452,6 +495,7 @@ d3d12_wgl_create_framebuffer(struct pipe_screen *screen,
    fb->base.get_resource = d3d12_wgl_framebuffer_get_resource;
    fb->base.flush_frontbuffer = d3d12_wgl_framebuffer_flush_frontbuffer;
    fb->base.set_latency = d3d12_wgl_framebuffer_set_latency;
+   fb->base.invalidate_background = d3d12_wgl_framebuffer_invalidate_background;
 
    return &fb->base;
 }
