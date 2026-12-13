@@ -855,8 +855,10 @@ static void u_vbuf_translate_end(struct u_vbuf *mgr)
    unsigned i;
 
    /* Restore vertex elements. */
-   mgr->pipe->bind_vertex_elements_state(mgr->pipe, mgr->ve->driver_cso);
-   mgr->using_translate = false;
+   if (mgr->using_translate) {
+      mgr->pipe->bind_vertex_elements_state(mgr->pipe, mgr->ve->driver_cso);
+      mgr->using_translate = false;
+   }
 
    /* Release the now-unused VBOs. */
    for (i = 0; i < VB_NUM; i++) {
@@ -1500,13 +1502,13 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
          }
 
          if (!draw_count)
-            return;
+            goto out;
 
          unsigned data_size = (draw_count - 1) * indirect->stride +
                               (new_info.index_size ? 20 : 16);
          unsigned *data = malloc(data_size);
          if (!data)
-            return; /* report an error? */
+            goto out; /* report an error? */
 
          /* Read the used buffer range only once, because the read can be
           * uncached.
@@ -1526,7 +1528,7 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
                                               indirect->stride, draw_count);
                free(data);
                /* We're done (as num_draws is 1), so return early. */
-               return;
+               goto out;
             }
 
             /* See if index_bias is the same for all draws. */
@@ -1543,7 +1545,7 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
                                               indirect->stride, draw_count);
                free(data);
                /* We're done (as num_draws is 1), so return early. */
-               return;
+               goto out;
             }
 
             /* If we don't need to use the translate path and index_bias is
@@ -1606,7 +1608,7 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
             new_info.instance_count = end_instance - new_info.start_instance;
 
             if (new_info.start_instance == ~0u || !new_info.instance_count)
-               return;
+               goto out;
          } else {
             /* Non-indexed multidraw.
              *
@@ -1643,11 +1645,17 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
             new_info.instance_count = end_instance - new_info.start_instance;
 
             if (new_draw.start == ~0u || !new_draw.count || !new_info.instance_count)
-               return;
+               goto out;
          }
       } else {
-         if ((!indirect && !new_draw.count) || !new_info.instance_count)
-            return;
+         if (!new_info.instance_count)
+            goto out;
+
+         if (!indirect && !new_draw.count) {
+            if (info->increment_draw_id)
+               drawid_offset++;
+            continue;
+         }
       }
 
       if (new_info.index_size) {
@@ -1768,11 +1776,11 @@ void u_vbuf_draw_vbo(struct pipe_context *pipe, const struct pipe_draw_info *inf
          drawid_offset++;
    }
 
-   if (mgr->using_translate) {
+out:
+   if (mgr->using_translate || mgr->fallback_vbs_mask) {
       u_vbuf_translate_end(mgr);
    }
 
-out:
    pipe_resource_release(pipe, releasebuf);
    for (unsigned i = 0; i < release_count; i++)
       pipe_resource_release(pipe, releasebufs[i]);
