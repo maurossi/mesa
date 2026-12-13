@@ -10,6 +10,16 @@
 
 #include "vn_wsi.h"
 
+#ifdef HAVE_LIBDRM
+#include <sys/stat.h>
+#ifdef MAJOR_IN_MKDEV
+#include <sys/mkdev.h>
+#endif
+#ifdef MAJOR_IN_SYSMACROS
+#include <sys/sysmacros.h>
+#endif
+#endif
+
 #include "vk_enum_to_str.h"
 #include "wsi_common_entrypoints.h"
 
@@ -128,6 +138,34 @@ vn_wsi_proc_addr(VkPhysicalDevice physicalDevice, const char *pName)
       &physical_dev->instance->base.vk, pName);
 }
 
+static bool
+vn_wsi_can_present_on_device(VkPhysicalDevice physicalDevice, int fd)
+{
+#ifdef HAVE_LIBDRM
+   VK_FROM_HANDLE(vk_physical_device, vk_physical_dev, physicalDevice);
+
+   /* vn_wsi_init hides this extension to force prime blit. */
+   if (!vk_physical_dev->supported_extensions.EXT_physical_device_drm)
+      return false;
+
+   struct stat st;
+   if (fstat(fd, &st) || !S_ISCHR(st.st_mode))
+      return false;
+
+   const struct vk_properties *props = &vk_physical_dev->properties;
+   return (props->drmHasRender &&
+           major(st.st_rdev) == props->drmRenderMajor &&
+           minor(st.st_rdev) == props->drmRenderMinor) ||
+          (props->drmHasPrimary &&
+           major(st.st_rdev) == props->drmPrimaryMajor &&
+           minor(st.st_rdev) == props->drmPrimaryMinor);
+#else
+   (void)physicalDevice;
+   (void)fd;
+   return false;
+#endif
+}
+
 VkResult
 vn_wsi_init(struct vn_physical_device *physical_dev)
 {
@@ -163,7 +201,9 @@ vn_wsi_init(struct vn_physical_device *physical_dev)
       props->pciDevice = 0;
       props->pciFunction = 0;
 
-      /* Fail same_gpu check on wayland. See wsi_wl_display_init. */
+      /* Fail same_gpu check on wayland and non-PCI x11. See
+       * wsi_wl_display_init and vn_wsi_can_present_on_device.
+       */
       physical_dev->base.vk.supported_extensions.EXT_physical_device_drm =
          false;
       props->drmHasPrimary = false;
@@ -185,6 +225,18 @@ vn_wsi_init(struct vn_physical_device *physical_dev)
       });
    if (result != VK_SUCCESS)
       return result;
+
+   /* The default wsi_device_matches_drm_fd only matches PCI devices, so it
+    * fails when the guest's virtio-gpu is on virtio-mmio. Conditionally
+    * override to compare device numbers then.
+    */
+   const struct vn_renderer *renderer = physical_dev->instance->renderer;
+   if (!renderer->info.pci.has_bus_info &&
+       (renderer->info.drm.props.hasPrimary ||
+        renderer->info.drm.props.hasRender)) {
+      physical_dev->wsi_device.can_present_on_device =
+         vn_wsi_can_present_on_device;
+   }
 
    physical_dev->wsi_device.supports_scanout = false;
    physical_dev->wsi_device.supports_modifiers =
