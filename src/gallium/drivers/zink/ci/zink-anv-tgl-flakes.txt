@@ -22,6 +22,10 @@ glx@glx-visuals-stencil
 #        after 130 requests (128 known processed) with 0 events remaining."
 glx@glx-multi-context-single-window
 
+# https://gitlab.freedesktop.org/mesa/mesa/-/jobs/117394502
+# round 0, after swapping: window shows 1.000000 1.000000 0.000000, expected 0.000000 1.000000 1.000000
+glx@glx-read-back-after-swap
+
 spec@!opengl 1.1@depthstencil-default_fb-blit samples=.*
 
 # PIGLIT: {"subtest": {"Tessellation control-Fragment shader/'coherent' qualifier coherency test/256x256" : "pass"}}
