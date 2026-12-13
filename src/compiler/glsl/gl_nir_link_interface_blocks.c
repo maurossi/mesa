@@ -776,9 +776,25 @@ gl_nir_validate_interstage_uniform_blocks(struct gl_shader_program *prog,
 {
    void *mem_ctx = ralloc_context(NULL);
 
-   /* Hash table mapping interface block name to a nir_variable */
-   struct hash_table *ht = _mesa_hash_table_create(mem_ctx, _mesa_hash_string,
-                                                   _mesa_key_string_equal);
+   /* Hash tables mapping interface block name to a nir_variable. Uniform
+    * blocks and buffer blocks are different shader interfaces, so a block
+    * name is only matched against blocks of the same kind. From the GLSL
+    * 4.60 spec, section 4.3.9 "Interface Blocks":
+    *
+    *    "A shader interface is defined to be one of these:
+    *
+    *       - All the uniform variables and uniform blocks declared in a
+    *         program. This spans all compilation units linked together
+    *         within one program.
+    *
+    *       - All the buffer blocks declared in a program."
+    */
+   struct hash_table *uniform_blocks =
+      _mesa_hash_table_create(mem_ctx, _mesa_hash_string,
+                              _mesa_key_string_equal);
+   struct hash_table *buffer_blocks =
+      _mesa_hash_table_create(mem_ctx, _mesa_hash_string,
+                              _mesa_key_string_equal);
 
    for (int i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
       if (stages[i] == NULL)
@@ -791,6 +807,8 @@ gl_nir_validate_interstage_uniform_blocks(struct gl_shader_program *prog,
               var->data.mode != nir_var_mem_ssbo))
             continue;
 
+         bool is_ssbo = var->data.mode == nir_var_mem_ssbo;
+         struct hash_table *ht = is_ssbo ? buffer_blocks : uniform_blocks;
          struct ifc_var *ifc_var = ifc_lookup(ht, var);
          if (ifc_var == NULL) {
             ifc_store(mem_ctx, ht, var, stage->Program->nir);
@@ -801,8 +819,9 @@ gl_nir_validate_interstage_uniform_blocks(struct gl_shader_program *prog,
              */
             nir_variable *old_def = ifc_var->var;
             if (!intrastage_match(old_def, var, prog, ifc_var->shader, false)) {
-               linker_error(prog, "definitions of uniform block `%s' do not "
-                            "match\n", glsl_get_type_name(var->interface_type));
+               linker_error(prog, "definitions of %s block `%s' do not "
+                            "match\n", is_ssbo ? "shader storage" : "uniform",
+                            glsl_get_type_name(var->interface_type));
                ralloc_free(mem_ctx);
                return;
             }

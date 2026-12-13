@@ -1855,9 +1855,17 @@ static void
 cross_validate_globals(void *mem_ctx, const struct gl_constants *consts,
                        struct gl_shader_program *prog,
                        nir_shader *shader, struct hash_table *variables,
+                       struct hash_table *buffer_variables,
                        bool uniforms_only)
 {
    nir_foreach_variable_in_shader(var, shader) {
+      /* Uniforms and buffer variables have separate name spaces across
+       * stages, when the caller gives them separate tables.
+       */
+      struct hash_table *names =
+         buffer_variables && var->data.mode == nir_var_mem_ssbo ?
+         buffer_variables : variables;
+
       if (uniforms_only &&
           (var->data.mode != nir_var_uniform &&
            var->data.mode != nir_var_mem_ubo &&
@@ -1888,7 +1896,7 @@ cross_validate_globals(void *mem_ctx, const struct gl_constants *consts,
        * initializers, the values of the initializers must be the same.
        */
       struct hash_entry *entry =
-         _mesa_hash_table_search(variables, var->name);
+         _mesa_hash_table_search(names, var->name);
       if (entry != NULL) {
          struct ifc_var *existing_ifc = (struct ifc_var *) entry->data;
          nir_variable *existing = existing_ifc->var;
@@ -2057,7 +2065,7 @@ cross_validate_globals(void *mem_ctx, const struct gl_constants *consts,
                 * replace the former with the later.
                 */
                if (!var->data.is_implicit_initializer)
-                  _mesa_hash_table_insert(variables, existing->name, var);
+                  _mesa_hash_table_insert(names, existing->name, var);
             }
          }
 
@@ -2150,7 +2158,7 @@ cross_validate_globals(void *mem_ctx, const struct gl_constants *consts,
          struct ifc_var *ifc_var = ralloc(mem_ctx, struct ifc_var);
          ifc_var->var = var;
          ifc_var->shader = shader;
-         _mesa_hash_table_insert(variables, var->name, ifc_var);
+         _mesa_hash_table_insert(names, var->name, ifc_var);
       }
    }
 }
@@ -2163,7 +2171,23 @@ cross_validate_uniforms(const struct gl_constants *consts,
                         struct gl_shader_program *prog)
 {
    void *mem_ctx = ralloc_context(NULL);
+
+   /* From the GLSL 4.60 spec, section 4.3.5 "Uniform Variables":
+    *
+    *    "Uniforms in shaders all share a single global name space when
+    *    linked into a program or separable program."
+    *
+    * and section 4.3.7 "Buffer Variables":
+    *
+    *    "If multiple shaders are linked together, then they will share a
+    *    single global buffer variable name space."
+    *
+    * so a uniform and a buffer variable in different stages can share a
+    * name.
+    */
    struct hash_table *variables =
+      _mesa_hash_table_create(mem_ctx, _mesa_hash_string, _mesa_key_string_equal);
+   struct hash_table *buffer_variables =
       _mesa_hash_table_create(mem_ctx, _mesa_hash_string, _mesa_key_string_equal);
    for (unsigned i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
       if (prog->_LinkedShaders[i] == NULL)
@@ -2171,7 +2195,7 @@ cross_validate_uniforms(const struct gl_constants *consts,
 
       cross_validate_globals(mem_ctx, consts, prog,
                              prog->_LinkedShaders[i]->Program->nir,
-                             variables, true);
+                             variables, buffer_variables, true);
    }
 
    ralloc_free(mem_ctx);
@@ -2948,7 +2972,7 @@ link_intrastage_shaders(void *mem_ctx,
       if (shader_list[i] == NULL)
          continue;
       cross_validate_globals(mem_ctx, &ctx->Const, prog, shader_list[i]->nir,
-                             variables, false);
+                             variables, NULL, false);
       if (shader_list[i]->ARB_fragment_coord_conventions_enable)
          arb_fragment_coord_conventions_enable = true;
       if (shader_list[i]->KHR_shader_subgroup_basic_enable)
