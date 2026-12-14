@@ -149,7 +149,7 @@ rra_dump_asic_info(const struct radeon_info *gpu_info, struct ac_rdf_writer *rdf
 static struct rra_accel_struct_header
 rra_fill_accel_struct_header_common(const struct radv_physical_device *pdev, struct radv_accel_struct_header *header,
                                     size_t parent_id_table_size, struct rra_bvh_info *bvh_info,
-                                    uint64_t primitive_count)
+                                    uint32_t primitive_count)
 {
    struct rra_accel_struct_header result = {
       .post_build_info =
@@ -192,7 +192,7 @@ rra_fill_accel_struct_header_common(const struct radv_physical_device *pdev, str
 
 static void
 rra_dump_tlas_header(const struct radv_physical_device *pdev, struct radv_accel_struct_header *header,
-                     size_t parent_id_table_size, struct rra_bvh_info *bvh_info, uint64_t primitive_count,
+                     size_t parent_id_table_size, struct rra_bvh_info *bvh_info, uint32_t primitive_count,
                      struct ac_rdf_writer *rdf_writer)
 {
    struct rra_accel_struct_header file_header =
@@ -206,7 +206,7 @@ rra_dump_tlas_header(const struct radv_physical_device *pdev, struct radv_accel_
 static void
 rra_dump_blas_header(const struct radv_physical_device *pdev, struct radv_accel_struct_header *header,
                      size_t parent_id_table_size, struct radv_accel_struct_geometry_info *geometry_infos,
-                     struct rra_bvh_info *bvh_info, uint64_t primitive_count, struct ac_rdf_writer *rdf_writer)
+                     struct rra_bvh_info *bvh_info, uint32_t primitive_count, struct ac_rdf_writer *rdf_writer)
 {
    struct rra_accel_struct_header file_header =
       rra_fill_accel_struct_header_common(pdev, header, parent_id_table_size, bvh_info, primitive_count);
@@ -312,7 +312,7 @@ rra_dump_acceleration_structure(const struct radv_physical_device *pdev,
       goto exit;
    }
 
-   uint64_t primitive_count = 0;
+   uint32_t primitive_count = 0;
 
    struct radv_accel_struct_geometry_info *geometry_infos =
       (struct radv_accel_struct_geometry_info *)(data + geometry_infos_offset);
