@@ -2045,39 +2045,39 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
                  sentinel = '[';
                }
 
+               /* Only search the block the variable is in: the member
+                * names of another block can start with the same name, for
+                * example "N.a" of a block N matches a struct called N.
+                */
                const unsigned l = strlen(state.current_var->name);
-               for (unsigned i = 0; i < num_blocks; i++) {
-                  for (unsigned j = 0; j < blocks[i].NumUniforms; j++) {
-                    if (sentinel) {
-                        const char *begin = blocks[i].Uniforms[j].Name;
-                        const char *end = strchr(begin, sentinel);
+               struct gl_uniform_block *block = &blocks[buffer_block_index];
+               for (unsigned j = 0; j < block->NumUniforms; j++) {
+                  if (sentinel) {
+                     const char *begin = block->Uniforms[j].Name;
+                     const char *end = strchr(begin, sentinel);
 
-                        if (end == NULL)
-                           continue;
+                     if (end == NULL)
+                        continue;
 
-                        if ((ptrdiff_t) l != (end - begin))
-                           continue;
-                        found = strncmp(state.current_var->name, begin, l) == 0;
-                     } else {
-                        found = strcmp(state.current_var->name, blocks[i].Uniforms[j].Name) == 0;
-                     }
-
-                     if (found) {
-                        location = j;
-
-                        struct hash_entry *entry =
-                           _mesa_hash_table_search(referenced_table(state.referenced_uniforms[shader_type],
-                                                                    var),
-                                                   var->name);
-                        if (entry)
-                           blocks[i].stageref |= 1U << shader_type;
-
-                        break;
-                     }
+                     if ((ptrdiff_t) l != (end - begin))
+                        continue;
+                     found = strncmp(state.current_var->name, begin, l) == 0;
+                  } else {
+                     found = strcmp(state.current_var->name, block->Uniforms[j].Name) == 0;
                   }
 
-                  if (found)
+                  if (found) {
+                     location = j;
+
+                     struct hash_entry *entry =
+                        _mesa_hash_table_search(referenced_table(state.referenced_uniforms[shader_type],
+                                                                 var),
+                                                var->name);
+                     if (entry)
+                        block->stageref |= 1U << shader_type;
+
                      break;
+                  }
                }
                assert(found);
                var->data.location = location;
