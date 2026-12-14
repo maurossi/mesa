@@ -2062,6 +2062,14 @@ anv_image_init(struct anv_device *device, struct anv_image *image,
          isl_extra_usage_flags |= ISL_SURF_USAGE_DISABLE_AUX_BIT;
       }
 
+      if ((image->vk.create_flags & VK_IMAGE_CREATE_ALIAS_BIT) &&
+          device->info->has_aux_map && !image->from_wsi) {
+         anv_perf_warn(VK_LOG_OBJS(&image->vk.base),
+                       "Disabling aux: "
+                       "aliased image has_aux_map and not from WSI");
+         isl_extra_usage_flags |= ISL_SURF_USAGE_DISABLE_AUX_BIT;
+      }
+
       if (device->info->verx10 == 125 &&
           image->vk.tiling != VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT &&
           (image->vk.usage & VK_IMAGE_USAGE_2_STORAGE_BIT_KHR) &&
