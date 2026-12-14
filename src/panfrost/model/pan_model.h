@@ -22,14 +22,14 @@ struct pan_tiler_features {
    unsigned max_levels;
 };
 
-#define PAN_ARCH_MAJOR(x)    (((x) & BITFIELD_RANGE(28, 4)) >> 28)
-#define PAN_ARCH_MINOR(x)    (((x) & BITFIELD_RANGE(24, 4)) >> 24)
-#define PAN_ARCH_REV(x)      (((x) & BITFIELD_RANGE(20, 4)) >> 20)
-#define PAN_PRODUCT_MAJOR(x) (((x) & BITFIELD_RANGE(16, 4)) >> 16)
+#define PAN_ID32_ARCH_MAJOR(x)    (((x) & BITFIELD_RANGE(28, 4)) >> 28)
+#define PAN_ID32_ARCH_MINOR(x)    (((x) & BITFIELD_RANGE(24, 4)) >> 24)
+#define PAN_ID32_ARCH_REV(x)      (((x) & BITFIELD_RANGE(20, 4)) >> 20)
+#define PAN_ID32_PRODUCT_MAJOR(x) (((x) & BITFIELD_RANGE(16, 4)) >> 16)
 
-#define PAN_VERSION_MAJOR(x)  (((x) & BITFIELD_RANGE(12, 4)) >> 12)
-#define PAN_VERSION_MINOR(x)  (((x) & BITFIELD_RANGE(4, 8)) >> 4)
-#define PAN_VERSION_STATUS(x) ((x) & BITFIELD_RANGE(0, 4))
+#define PAN_ID32_VERSION_MAJOR(x)  (((x) & BITFIELD_RANGE(12, 4)) >> 12)
+#define PAN_ID32_VERSION_MINOR(x)  (((x) & BITFIELD_RANGE(4, 8)) >> 4)
+#define PAN_ID32_VERSION_STATUS(x) ((x) & BITFIELD_RANGE(0, 4))
 
 /* GPU product id for Midgard */
 #define MIDGARD_PROD_ID(x) (((x) & BITFIELD_RANGE(16, 16)) >> 16)
@@ -126,7 +126,7 @@ pan_arch(uint64_t gpu_id)
    case 0x880:
       return 5;
    default:
-      return PAN_ARCH_MAJOR(gpu_id);
+      return PAN_ID32_ARCH_MAJOR(gpu_id);
    }
 }
 
@@ -136,14 +136,15 @@ pan_prod_id(uint64_t gpu_id)
    unsigned arch = pan_arch(gpu_id);
    if (arch < 6)
       return MIDGARD_PROD_ID(gpu_id);
-   return PAN_PROD_ID(PAN_ARCH_MAJOR(gpu_id), PAN_ARCH_MINOR(gpu_id),
-                      PAN_PRODUCT_MAJOR(gpu_id));
+   return PAN_PROD_ID(PAN_ID32_ARCH_MAJOR(gpu_id), PAN_ID32_ARCH_MINOR(gpu_id),
+                      PAN_ID32_PRODUCT_MAJOR(gpu_id));
 }
 
 static inline uint32_t
 pan_rev(uint64_t gpu_id)
 {
-   return PAN_REV(PAN_VERSION_MAJOR(gpu_id), PAN_VERSION_MINOR(gpu_id));
+   return PAN_REV(PAN_ID32_VERSION_MAJOR(gpu_id),
+                  PAN_ID32_VERSION_MINOR(gpu_id));
 }
 
 static inline int

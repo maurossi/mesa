@@ -838,8 +838,8 @@ cmd_preload_zs_attachments(struct panvk_cmd_buffer *cmdbuf,
    struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
    struct panvk_physical_device *pdev =
       to_panvk_physical_device(dev->vk.physical);
-   unsigned arch_major = PAN_ARCH_MAJOR(pdev->kmod.dev->props.gpu_id);
-   unsigned arch_minor = PAN_ARCH_MINOR(pdev->kmod.dev->props.gpu_id);
+   unsigned arch_major = PAN_ID32_ARCH_MAJOR(pdev->kmod.dev->props.gpu_id);
+   unsigned arch_minor = PAN_ID32_ARCH_MINOR(pdev->kmod.dev->props.gpu_id);
 
    if (arch_major > 7 || (arch_major == 7 && arch_minor >= 2))
       fs->modes[dcd_idx] = MALI_PRE_POST_FRAME_SHADER_MODE_EARLY_ZS_ALWAYS;
