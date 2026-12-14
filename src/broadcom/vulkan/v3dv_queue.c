@@ -355,7 +355,7 @@ export_perfmon_last_job_sync(struct v3dv_queue *queue, struct v3dv_job *job, int
 }
 
 static VkResult
-handle_end_query_cpu_job(struct v3dv_queue *queue, struct v3dv_job *job, uint32_t counter_pass_idx)
+handle_end_query_cpu_job(struct v3dv_queue *queue, struct v3dv_job *job)
 {
    MESA_TRACE_FUNC();
    VkResult result = VK_SUCCESS;
@@ -369,28 +369,22 @@ handle_end_query_cpu_job(struct v3dv_queue *queue, struct v3dv_job *job, uint32_
 
    assert(info->pool->query_type == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR);
 
-   if (info->pool->query_type == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR) {
-      result = export_perfmon_last_job_sync(queue, job, &fd);
+   result = export_perfmon_last_job_sync(queue, job, &fd);
+   if (result != VK_SUCCESS)
+      goto fail;
 
-      if (result != VK_SUCCESS)
-         goto fail;
-
-      assert(fd >= 0);
-   }
+   assert(fd >= 0);
 
    for (uint32_t i = 0; i < info->count; i++) {
       assert(info->query + i < info->pool->query_count);
       struct v3dv_query *query = &info->pool->queries[info->query + i];
+      uint32_t syncobj = vk_sync_as_drm_syncobj(query->perf.last_job_sync)->syncobj;
 
-      if (info->pool->query_type == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR) {
-         uint32_t syncobj = vk_sync_as_drm_syncobj(query->perf.last_job_sync)->syncobj;
-
-         err = drmSyncobjImportSyncFile(job->device->fd, syncobj, fd);
-         if (err) {
-            result = vk_errorf(queue, VK_ERROR_UNKNOWN,
-                               "sync file import failed: %m");
-            goto fail;
-         }
+      err = drmSyncobjImportSyncFile(job->device->fd, syncobj, fd);
+      if (err) {
+         result = vk_errorf(queue, VK_ERROR_UNKNOWN,
+                            "sync file import failed: %m");
+         goto fail;
       }
 
       query->maybe_available = true;
@@ -984,7 +978,7 @@ queue_handle_job(struct v3dv_queue *queue,
    case V3DV_JOB_TYPE_CPU_RESET_QUERIES:
       return handle_reset_query_cpu_job(queue, job, sync_info);
    case V3DV_JOB_TYPE_CPU_END_QUERY:
-      return handle_end_query_cpu_job(queue, job, counter_pass_idx);
+      return handle_end_query_cpu_job(queue, job);
    case V3DV_JOB_TYPE_CPU_COPY_QUERY_RESULTS:
       return handle_copy_query_results_cpu_job(queue, job, sync_info);
    case V3DV_JOB_TYPE_CPU_CSD_INDIRECT:
