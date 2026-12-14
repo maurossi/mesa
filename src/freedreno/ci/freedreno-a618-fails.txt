@@ -183,8 +183,6 @@ spec@arb_base_instance@arb_base_instance-drawarrays,Fail
 spec@arb_gpu_shader_fp64@execution@fs-indirect-temp-double-src,Crash
 spec@ext_base_instance@arb_base_instance-baseinstance-doesnt-affect-gl-instance-id_gles3,Fail
 spec@ext_base_instance@arb_base_instance-drawarrays_gles3,Fail
-spec@ext_framebuffer_multisample@depth-blit-after-fast-clear 2,Crash
-spec@ext_framebuffer_multisample@depth-blit-after-fast-clear 4,Crash
 spec@khr_texture_compression_astc@miptree-gl srgb,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb@sRGB decode,Fail
 spec@khr_texture_compression_astc@miptree-gles srgb-fp,Fail
