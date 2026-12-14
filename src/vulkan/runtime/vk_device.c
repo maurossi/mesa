@@ -250,14 +250,6 @@ vk_device_init(struct vk_device *device,
       UNREACHABLE("Invalid timeline mode");
    }
 
-   mtx_init(&device->swapchain_private_mtx, mtx_plain);
-   device->swapchain_private = NULL;
-
-   mtx_init(&device->swapchain_name_mtx, mtx_plain);
-   device->swapchain_name = NULL;
-
-   simple_mtx_init(&device->trace_mtx, mtx_plain);
-
    vk_foreach_struct_const (sType, ext, pCreateInfo->pNext) {
       switch (sType) {
       case VK_STRUCTURE_TYPE_DEVICE_PIPELINE_BINARY_INTERNAL_CACHE_CONTROL_KHR: {
@@ -297,6 +289,14 @@ vk_device_init(struct vk_device *device,
    result = vk_device_memory_report_init(device, pCreateInfo);
    if (result != VK_SUCCESS)
       return result;
+
+   mtx_init(&device->swapchain_private_mtx, mtx_plain);
+   device->swapchain_private = NULL;
+
+   mtx_init(&device->swapchain_name_mtx, mtx_plain);
+   device->swapchain_name = NULL;
+
+   simple_mtx_init(&device->trace_mtx, mtx_plain);
 
    device->robustness_state = (struct vk_pipeline_robustness_state) {
       .uniform_buffers = vk_device_default_robust_buffer_behavior(device),
