@@ -1104,7 +1104,7 @@ llvmpipe_create_screen(struct sw_winsys *winsys)
       screen->base.nir_options[i] = &gallivm_nir_options;
 
 #if defined(HAVE_LIBDRM) && defined(HAVE_LINUX_UDMABUF_H)
-   screen->udmabuf_fd = open("/dev/udmabuf", O_RDWR);
+   screen->udmabuf_fd = open("/dev/udmabuf", O_RDONLY | O_CLOEXEC);
    llvmpipe_init_screen_fence_funcs(&screen->base);
 #endif
 
