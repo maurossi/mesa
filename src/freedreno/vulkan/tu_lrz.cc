@@ -1525,6 +1525,16 @@ tu6_calculate_lrz_state(struct tu_cmd_buffer *cmd,
       tu_lrz_disable_write_for_rp(cmd, "Depth write + blending");
    }
 
+   /* Reading input attachments is the same case as blending: the draw reads
+    * results of earlier draws, which may be culled by LRZ writes of later
+    * draws (including the next draws with the same state). It's only a
+    * problem if they were written by draws in the render pass.
+    */
+   if (fs->fs.reads_input_attachments && cmd->state.subpass->input_attachments_written &&
+       z_write_enable && !cmd->device->instance->drirc.misc.disable_conservative_lrz) {
+      tu_lrz_disable_write_for_rp(cmd, "Depth write + input attachment read");
+   }
+
    /* This is a special case because we want to avoid disabling LRZ when a
     * renderpass starts with depth-only draw calls, or consists entirely
     * of them, but also has color attachments.

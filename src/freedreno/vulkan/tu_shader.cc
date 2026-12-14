@@ -1153,6 +1153,7 @@ lower_input_attachment(nir_builder *b, nir_tex_instr *tex,
    /* Record which input attachments are used for tracking feedback loops */
    if (dynamic_renderpass)
       shader->fs.dynamic_input_attachments_used |= (1u << (idx / 2));
+   shader->fs.reads_input_attachments = true;
 
    BITSET_SET_RANGE_INSIDE_WORD(b->shader->info.textures_used, idx, (idx + offset_range * 2) - 2);
 

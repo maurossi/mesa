@@ -107,6 +107,7 @@ struct tu_shader
          bool has_fdm;
 
          uint16_t dynamic_input_attachments_used;
+         bool reads_input_attachments;
 
          struct {
             uint32_t status;

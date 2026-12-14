@@ -509,6 +509,42 @@ tu_render_pass_patch_input_gmem(struct tu_render_pass *pass)
    STACK_ARRAY_FINISH(written);
 }
 
+/* LRZ writes of later draws may cull fragments of earlier draws, whose
+ * results could be read via input attachments. Mark subpasses reading input
+ * attachments that may have been written as a color or depth/stencil
+ * attachment in this or an earlier subpass.
+ */
+static void
+tu_render_pass_mark_input_attachments_written(struct tu_render_pass *pass)
+{
+   if (pass->attachment_count == 0)
+      return;
+
+   STACK_ARRAY(bool, written, pass->attachment_count);
+   memset(written, 0, pass->attachment_count);
+
+   for (unsigned i = 0; i < pass->subpass_count; i++) {
+      struct tu_subpass *subpass = &pass->subpasses[i];
+
+      for (unsigned j = 0; j < subpass->color_count; j++) {
+         uint32_t a = subpass->color_attachments[j].attachment;
+         if (a != VK_ATTACHMENT_UNUSED)
+            written[a] = true;
+      }
+
+      if (subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED)
+         written[subpass->depth_stencil_attachment.attachment] = true;
+
+      for (unsigned j = 0; j < subpass->input_count; j++) {
+         uint32_t a = subpass->input_attachments[j].attachment;
+         if (a != VK_ATTACHMENT_UNUSED && written[a])
+            subpass->input_attachments_written = true;
+      }
+   }
+
+   STACK_ARRAY_FINISH(written);
+}
+
 static void
 tu_render_pass_check_feedback_loop(struct tu_render_pass *pass)
 {
@@ -1373,6 +1409,7 @@ tu_CreateRenderPass2(VkDevice _device,
    }
 
    tu_render_pass_patch_input_gmem(pass);
+   tu_render_pass_mark_input_attachments_written(pass);
 
    tu_render_pass_check_feedback_loop(pass);
 
@@ -1468,6 +1505,7 @@ tu_setup_dynamic_render_pass(struct tu_cmd_buffer *cmd_buffer,
       resolve_subpass->color_attachments =
          cmd_buffer->dynamic_custom_resolve_attachments;
       resolve_subpass->input_attachments = cmd_buffer->dynamic_input_attachments;
+      resolve_subpass->input_attachments_written = true;
       resolve_subpass->multiview_mask = info->viewMask;
       resolve_subpass->legacy_dithering_enabled = info->flags &
          VK_RENDERING_ENABLE_LEGACY_DITHERING_BIT_EXT;
@@ -1498,6 +1536,8 @@ tu_setup_dynamic_render_pass(struct tu_cmd_buffer *cmd_buffer,
    subpass->input_count = info->colorAttachmentCount + 1;
    subpass->color_attachments = cmd_buffer->dynamic_color_attachments;
    subpass->input_attachments = cmd_buffer->dynamic_input_attachments;
+   /* Input attachments are always attachments of the current rendering. */
+   subpass->input_attachments_written = true;
    subpass->unresolve_attachments = cmd_buffer->dynamic_unresolve_attachments;
    subpass->multiview_mask = info->viewMask;
    subpass->legacy_dithering_enabled = info->flags &
@@ -1930,6 +1970,7 @@ tu_setup_dynamic_inheritance(struct tu_cmd_buffer *cmd_buffer,
    subpass->feedback_invalidate = false;
    subpass->feedback_loop_ds = subpass->feedback_loop_color = false;
    subpass->input_count = 0;
+   subpass->input_attachments_written = true;
    subpass->samples = static_cast<VkSampleCountFlagBits>(0);
    subpass->srgb_cntl = 0;
    subpass->raster_order_attachment_access = false;

@@ -7742,13 +7742,13 @@ tu_next_subpass_lrz(struct tu_cmd_buffer *cmd,
                     const struct tu_subpass *subpass,
                     const struct tu_subpass *new_subpass)
 {
+   /* LRZ state depends on tu_subpass::input_attachments_written */
+   cmd->state.dirty |= TU_CMD_DIRTY_LRZ;
+
    /* If custom resolve writes depth LRZ shouldn't be used for it. */
    if (new_subpass->custom_resolve) {
-      if (new_subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED) {
+      if (new_subpass->depth_stencil_attachment.attachment != VK_ATTACHMENT_UNUSED)
          tu_lrz_disable_during_renderpass<CHIP>(cmd, "Custom resolve writes depth");
-      } else {
-         cmd->state.dirty |= TU_CMD_DIRTY_LRZ;
-      }
       return;
    }
 

@@ -63,6 +63,11 @@ struct tu_subpass
    /* True if we must invalidate UCHE thanks to a feedback loop. */
    bool feedback_invalidate;
 
+   /* True if some input attachment may have been written as a color or
+    * depth/stencil attachment in this or an earlier subpass.
+    */
+   bool input_attachments_written;
+
    /* In other words - framebuffer fetch support */
    bool raster_order_attachment_access;
 
