@@ -514,7 +514,7 @@ radv_rra_trace_clear_ray_history(VkDevice _device, struct radv_rra_trace_data *d
 }
 
 void
-radv_radv_rra_accel_struct_buffer_ref(struct radv_rra_accel_struct_buffer *buffer)
+radv_rra_accel_struct_buffer_ref(struct radv_rra_accel_struct_buffer *buffer)
 {
    assert(buffer->ref_cnt >= 1);
    p_atomic_inc(&buffer->ref_cnt);

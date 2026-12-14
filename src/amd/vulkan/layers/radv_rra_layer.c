@@ -251,7 +251,7 @@ handle_accel_struct_write(VkCommandBuffer commandBuffer, VkAccelerationStructure
    VK_FROM_HANDLE(vk_buffer, dst_buffer, data->buffer->buffer.buffer);
 
    if (!_mesa_set_search(cmd_buffer->accel_struct_buffers, data->buffer)) {
-      radv_radv_rra_accel_struct_buffer_ref(data->buffer);
+      radv_rra_accel_struct_buffer_ref(data->buffer);
       _mesa_set_add(cmd_buffer->accel_struct_buffers, data->buffer);
    }
 

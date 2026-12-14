@@ -133,7 +133,7 @@ VkResult radv_rra_trace_init(struct radv_device *device);
 
 void radv_rra_trace_clear_ray_history(VkDevice _device, struct radv_rra_trace_data *data);
 
-void radv_radv_rra_accel_struct_buffer_ref(struct radv_rra_accel_struct_buffer *buffer);
+void radv_rra_accel_struct_buffer_ref(struct radv_rra_accel_struct_buffer *buffer);
 
 void radv_rra_accel_struct_buffer_unref(struct radv_device *device, struct radv_rra_accel_struct_buffer *buffer);
 
