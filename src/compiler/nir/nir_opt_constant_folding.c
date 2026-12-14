@@ -515,7 +515,7 @@ try_fold_txd_to_txl(nir_builder *b, nir_tex_instr *tex)
    const int ddy_idx = nir_tex_instr_src_index(tex, nir_tex_src_ddy);
    const int min_lod_idx = nir_tex_instr_src_index(tex, nir_tex_src_min_lod);
 
-   if (ddx_idx < 0 || ddx_idx < 0)
+   if (ddx_idx < 0 || ddy_idx < 0)
       return false;
 
    /* min_lod is applied after the sampler bias is added, so we can't use it as lod */
