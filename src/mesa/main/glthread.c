@@ -236,6 +236,7 @@ _mesa_glthread_init(struct gl_context *ctx)
 
    _mesa_glthread_init_dispatch(ctx, ctx->MarshalExec);
    _mesa_init_pixelstore_attrib(ctx, &glthread->Unpack);
+   glthread->MatrixMode = GL_MODELVIEW;
 
    for (unsigned i = 0; i < MARSHAL_MAX_BATCHES; i++) {
       glthread->batches[i].ctx = ctx;
