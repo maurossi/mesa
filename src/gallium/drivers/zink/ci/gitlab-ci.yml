@@ -127,6 +127,12 @@ zink-anv-tgl:
     # Xorg: ../src/gallium/drivers/zink/zink_batch.c:599: zink_end_batch: Assertion `!ctx->batch_states' failed.
     PIGLIT_PLATFORM: gbm
     FDO_CI_CONCURRENT: 6 # higher is too much, and leads to OOM
+    # deqp-runner 0.24.0 counts expected fails of prefixed suites towards
+    # --max-fails, and shard 2/4 has 40 expected wayland- fails, so a single
+    # flake aborts it. Drop this once the fix from
+    # https://gitlab.freedesktop.org/mesa/deqp-runner/-/merge_requests/117
+    # is in the deqp-runner release Mesa uses.
+    DEQP_RUNNER_MAX_FAILS: null
   parallel: 4
 
 # Manual full run when you want to double-check the full status.
