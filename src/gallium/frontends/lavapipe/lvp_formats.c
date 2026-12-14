@@ -382,7 +382,7 @@ static VkResult lvp_get_image_format_properties(struct lvp_physical_device *phys
       ((info->usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
        !(format_feature_flags & VK_FORMAT_FEATURE_2_STORAGE_IMAGE_BIT));
 
-   if (((info->flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) ||
+   if (((info->flags & VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT) ||
         (info->flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT)) &&
        storage_not_supported &&
        (lvp_is_compressed_format_emulated(info->format)))

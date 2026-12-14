@@ -13,27 +13,27 @@ path = "unigine/tropics-d3d9.trace-dxgi"
 [[traces]]
 path = "unigine/heaven-scene1-low-d3d9.trace-dxgi"
 nonloopable = true
-devices = { lvp = { checksum = "5516a96c5c2d80d807221e1724e6cc8e0adac1418df5ba53cdc6395fd40590df" } }
+devices = { lvp = { checksum = "34f493506f28e8b8ed0a51421cd178453455ea325c47d7abf2fc3ded2739cabd" } }
 
 [[traces]]
 path = "unigine/heaven-scene1-low-d3d11.trace-dxgi"
 nonloopable = true
-devices = { lvp = { checksum = "f682f9037b9ced196aa284c83bb43574b5fa1b3c929423e7587cf1a52f7e85a9" } }
+devices = { lvp = { checksum = "5b558d3e5e341939b095c0a179f54c797d55b306b22c1d910c9b0f3a388608a0" } }
 
 [[traces]]
 path = "unigine/heaven-scene1-ultra-d3d11.trace-dxgi"
 nonloopable = true
-devices = { lvp = { checksum = "31a99f77ad46271f3c7e8853a81571065eccb6f8825a058220b4def0cbb19ce0" } }
+devices = { lvp = { checksum = "c96f30749a3c8d0f674e05723e4d7491c61b3213f2adfa10c5c71e373d89fd29" } }
 
 [[traces]]
 path = "unigine/heaven-scene12-low-d3d9.trace-dxgi"
 nonloopable = true
-devices = { lvp = { checksum = "54e7cf604b25b21595a0fb279393f0e0e3052761e27fb6fdbc0af366b83717bf" } }
+devices = { lvp = { checksum = "bf93b281936eb71311d04a8676fad3744fd957014b91f3ff4cc31ed29b96ef4e" } }
 
 [[traces]]
 path = "unigine/heaven-scene12-ultra-d3d11.trace-dxgi"
 nonloopable = true
-devices = { lvp = { checksum = "7108b7e7120e1fc5021714851e035d15e13c52bc5d1069eb0da09f8aca20586c" } }
+devices = { lvp = { checksum = "78476029e97c6b6ce4ea23d4f87b510be380c3c0d6405cd9e1d036a92d6a4485" } }
 
 [[traces]]
 path = "./LunarG-VulkanSamples/amd/polaris10/Hologram:-w:640:-h:480.gfxr"
