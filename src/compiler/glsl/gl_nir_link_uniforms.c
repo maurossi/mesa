@@ -220,6 +220,7 @@ referenced_table(struct hash_table *const referenced[NUM_REFERENCED_TABLES],
 static void
 update_array_sizes(struct gl_shader_program *prog, nir_variable *var,
                    struct hash_table *referenced_uniforms[][NUM_REFERENCED_TABLES],
+                   struct set *initialized_uniforms,
                    unsigned current_var_stage)
 {
    /* For now we only resize 1D arrays.
@@ -240,8 +241,14 @@ update_array_sizes(struct gl_shader_program *prog, nir_variable *var,
     * Subroutine uniforms are not removed.
     */
    if (nir_variable_is_in_block(var) || glsl_contains_atomic(var->type) ||
-       glsl_get_base_type(glsl_without_array(var->type)) == GLSL_TYPE_SUBROUTINE ||
-       var->constant_initializer)
+       glsl_get_base_type(glsl_without_array(var->type)) == GLSL_TYPE_SUBROUTINE)
+      return;
+
+   /* An initializer is only needed in one of the stages that declare a
+    * uniform, but every declaration must keep the same size: the uniform
+    * storage is counted from one of them.
+    */
+   if (_mesa_set_search(initialized_uniforms, var->name))
       return;
 
    struct uniform_array_info *ainfo = NULL;
@@ -1782,6 +1789,21 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
       }
 
       if(!consts->DisableUniformArrayResize) {
+         /* Uniforms with an initializer in any stage keep their size. */
+         struct set *initialized_uniforms =
+            _mesa_set_create(NULL, _mesa_hash_string, _mesa_key_string_equal);
+         for (unsigned stage = 0; stage < MESA_SHADER_MESH_STAGES; stage++) {
+            struct gl_linked_shader *sh = prog->_LinkedShaders[stage];
+            if (!sh)
+               continue;
+
+            nir_foreach_gl_uniform_variable(var, sh->Program->nir) {
+               if (var->constant_initializer &&
+                   !nir_variable_is_in_block(var))
+                  _mesa_set_add(initialized_uniforms, var->name);
+            }
+         }
+
          /* Resize uniform arrays based on the maximum array index */
          for (unsigned stage = 0; stage < MESA_SHADER_MESH_STAGES; stage++) {
             struct gl_linked_shader *sh = prog->_LinkedShaders[stage];
@@ -1789,8 +1811,11 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
                continue;
 
             nir_foreach_gl_uniform_variable(var, sh->Program->nir)
-               update_array_sizes(prog, var, state.referenced_uniforms, stage);
+               update_array_sizes(prog, var, state.referenced_uniforms,
+                                  initialized_uniforms, stage);
          }
+
+         _mesa_set_destroy(initialized_uniforms, NULL);
       }
    }
 
