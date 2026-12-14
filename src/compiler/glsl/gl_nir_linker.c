@@ -1151,6 +1151,15 @@ nir_build_program_resource_list(const struct gl_constants *consts,
          continue;
       }
 
+      /* The top level array of one block says nothing about the next one,
+       * which starts again at offset 0.
+       */
+      if (uniform->block_index != block_index) {
+         top_level_array_base_offset = -1;
+         top_level_array_size_in_bytes = -1;
+         second_element_offset = -1;
+      }
+
       if (!link_util_should_add_buffer_variable(prog, uniform,
                                                 top_level_array_base_offset,
                                                 top_level_array_size_in_bytes,
