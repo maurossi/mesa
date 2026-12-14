@@ -10,39 +10,6 @@ dEQP-VK.api.copy_and_blit.core.use_after_copy.x8_d24_unorm_pack32.general.32x32x
 dEQP-VK.api.copy_and_blit.core.use_after_copy.x8_d24_unorm_pack32.general.32x32x2_regions,Fail
 dEQP-VK.drm_format_modifiers.export_import_fmt_features2.b10g11r11_ufloat_pack32,Fail
 
-# New failures with the MR #43854.
-# See https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/43854#note_3632141
-# This is not a fault of ANV, needs to be discussed with CTS developers.
-dEQP-VK.video.encode.h265.i_p_b_13_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_cbr_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.query_with_status_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.intra_refresh_column_based_midway_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.intra_refresh_any_block_based_empty_region_layered_src_video_layout,Fail
-
-# Nightly run expectations update
-dEQP-VK.video.encode.h265.i_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_p_b_13_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_p_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_p_not_matching_order_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_p_not_matching_order_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_p_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.i_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.inline_query_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.inline_query_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.quality_level_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.quality_level_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.query_with_status_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_cbr_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_disable_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_disable_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_vbr_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.rc_vbr_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.resolution_change_dpb_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.resolution_change_dpb_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.resources_without_profiles_layered_src_video_layout,Fail
-dEQP-VK.video.encode.h265.resources_without_profiles_separated_src_video_layout,Fail
-dEQP-VK.video.encode.h265.usage_separated_src_video_layout,Fail
-
 dEQP-VK.api.driver_properties.conformance_version,Fail
 
 # VKCTS 1.4.6.2 -> 1.4.7.0 uprev
