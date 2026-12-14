@@ -45,6 +45,7 @@ struct vdrm_device_funcs {
                          struct vdrm_ccmd_req *req);
    int (*bo_wait)(struct vdrm_device *vdev, uint32_t handle);
    void *(*bo_map)(struct vdrm_device *vdev, uint32_t handle, size_t size, void *placed_addr);
+   int (*bo_unmap)(struct vdrm_device *vdev, uint32_t handle, void *addr, size_t size);
    int (*bo_export_dmabuf)(struct vdrm_device *vdev, uint32_t handle);
    void (*bo_close)(struct vdrm_device *vdev, uint32_t handle);
 
@@ -150,6 +151,12 @@ static inline void *
 vdrm_bo_map(struct vdrm_device *vdev, uint32_t handle, size_t size, void *placed_addr)
 {
    return vdev->funcs->bo_map(vdev, handle, size, placed_addr);
+}
+
+static inline int
+vdrm_bo_unmap(struct vdrm_device *vdev, uint32_t handle, void *addr, size_t size)
+{
+   return vdev->funcs->bo_unmap(vdev, handle, addr, size);
 }
 
 static inline int

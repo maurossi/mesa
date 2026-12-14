@@ -19,6 +19,7 @@
 #include "util/libsync.h"
 #include "util/log.h"
 #include "util/os_time.h"
+#include "util/os_mman.h"
 #include "util/perf/cpu_trace.h"
 #include "util/u_dynarray.h"
 #include "util/u_idalloc.h"
@@ -484,6 +485,12 @@ vpipe_bo_map(struct vdrm_device *vdev, uint32_t handle, size_t size, void *place
 }
 
 static int
+vpipe_bo_unmap(struct vdrm_device *vdev, uint32_t handle, void *addr, size_t size)
+{
+   return os_munmap(addr, size);
+}
+
+static int
 vpipe_bo_export_dmabuf(struct vdrm_device *vdev, uint32_t handle)
 {
    struct vpipe_device *vtdev = to_vpipe_device(vdev);
@@ -565,6 +572,7 @@ static const struct vdrm_device_funcs funcs = {
    .bo_create = vpipe_bo_create,
    .bo_wait = vpipe_bo_wait,
    .bo_map = vpipe_bo_map,
+   .bo_unmap = vpipe_bo_unmap,
    .bo_export_dmabuf = vpipe_bo_export_dmabuf,
    .bo_close = vpipe_bo_close,
    .close = vpipe_close,
