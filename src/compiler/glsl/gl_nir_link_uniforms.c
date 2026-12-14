@@ -193,20 +193,33 @@ uniform_storage_size(const struct glsl_type *type)
  *     determines the highest index used.  There will be only one
  *     active uniform reported by the GL per uniform array.
  */
-/* Uniforms and buffer variables have separate name spaces, and after
- * linking one stage can hold both kinds of variable with the same name, so
- * the variables referenced by each stage are tracked in one table for each.
+/* The variables referenced by each stage are tracked by name, in one table
+ * for uniforms outside blocks, one for uniform blocks and one for buffer
+ * blocks:
+ *
+ *  - Uniforms and buffer variables have separate name spaces, and after
+ *    linking one stage can hold both kinds of variable with the same name.
+ *
+ *  - Uniform block instances share a table with nothing else, so the
+ *    elements used of a block instance array called x do not count as used
+ *    elements of a uniform array called x in another stage.
  */
+#define NUM_REFERENCED_TABLES 3
+
 static struct hash_table *
-referenced_table(struct hash_table *const referenced[2],
+referenced_table(struct hash_table *const referenced[NUM_REFERENCED_TABLES],
                  const nir_variable *var)
 {
-   return referenced[nir_variable_is_in_ssbo(var)];
+   if (nir_variable_is_in_ssbo(var))
+      return referenced[2];
+   if (nir_variable_is_in_ubo(var))
+      return referenced[1];
+   return referenced[0];
 }
 
 static void
 update_array_sizes(struct gl_shader_program *prog, nir_variable *var,
-                   struct hash_table *referenced_uniforms[][2],
+                   struct hash_table *referenced_uniforms[][NUM_REFERENCED_TABLES],
                    unsigned current_var_stage)
 {
    /* For now we only resize 1D arrays.
@@ -503,7 +516,8 @@ setup_uniform_remap_tables(const struct gl_constants *consts,
 }
 
 static void
-add_var_use_deref(nir_deref_instr *deref, struct hash_table *const lives[2],
+add_var_use_deref(nir_deref_instr *deref,
+                  struct hash_table *const lives[NUM_REFERENCED_TABLES],
                   struct array_deref_range **derefs, unsigned *derefs_size)
 {
    nir_deref_path path;
@@ -611,7 +625,8 @@ add_var_use_deref(nir_deref_instr *deref, struct hash_table *const lives[2],
 
 /* Iterate over the shader and collect infomation about uniform use */
 static void
-add_var_use_shader(nir_shader *shader, struct hash_table *const live[2])
+add_var_use_shader(nir_shader *shader,
+                   struct hash_table *const live[NUM_REFERENCED_TABLES])
 {
    /* Currently allocated buffer block of derefs. */
    struct array_deref_range *derefs = NULL;
@@ -740,7 +755,7 @@ struct nir_link_uniforms_state {
    int top_level_array_stride;
 
    struct type_tree_entry *current_type;
-   struct hash_table *referenced_uniforms[MESA_SHADER_MESH_STAGES][2];
+   struct hash_table *referenced_uniforms[MESA_SHADER_MESH_STAGES][NUM_REFERENCED_TABLES];
 
    /* Entries by API name. Uniforms and buffer variables are separate shader
     * interfaces, so the same name can be used once in each.
@@ -1331,7 +1346,7 @@ static void
 free_link_uniforms_state(struct nir_link_uniforms_state *state)
 {
    for (unsigned i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
-      for (unsigned j = 0; j < 2; j++) {
+      for (unsigned j = 0; j < NUM_REFERENCED_TABLES; j++) {
          _mesa_hash_table_destroy(state->referenced_uniforms[i][j], NULL);
          state->referenced_uniforms[i][j] = NULL;
       }
@@ -1748,7 +1763,7 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
          if (!sh)
             continue;
 
-         for (unsigned i = 0; i < 2; i++) {
+         for (unsigned i = 0; i < NUM_REFERENCED_TABLES; i++) {
             state.referenced_uniforms[stage][i] =
                _mesa_hash_table_create(NULL, _mesa_hash_string,
                                        _mesa_key_string_equal);
@@ -2143,7 +2158,7 @@ gl_nir_link_uniforms(const struct gl_constants *consts,
       }
 
       if (!prog->data->spirv) {
-         for (unsigned i = 0; i < 2; i++) {
+         for (unsigned i = 0; i < NUM_REFERENCED_TABLES; i++) {
             _mesa_hash_table_destroy(state.referenced_uniforms[shader_type][i],
                                      NULL);
             state.referenced_uniforms[shader_type][i] = NULL;
