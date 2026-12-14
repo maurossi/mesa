@@ -317,7 +317,7 @@ v3dv-rpi5-vk:arm64:
     DEQP_FRACTION: 6
     FLAKES_CHANNEL: "#videocore-ci"
 
-.ci-tron-v3dv-rpi5-vk:arm64:
+v3dv-rpi5-vk-ci-tron:arm64:
   extends:
     - .ci-tron-arm64-test-vk
     - .ci-tron-broadcom-rpi5:arm64
@@ -325,14 +325,14 @@ v3dv-rpi5-vk:arm64:
   timeout: 25m
   parallel: 2
   variables:
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 145
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 20
     HWCI_START_WESTON: 1
     DEQP_SUITE: broadcom-rpi5-vk
     DEQP_FRACTION: 6
 
 v3dv-rpi5-vk-full:arm64:
   extends:
-    - .ci-tron-v3dv-rpi5-vk:arm64
+    - v3dv-rpi5-vk-ci-tron:arm64
     - .v3dv-manual-rules
   timeout: 2h 30m
   variables:
