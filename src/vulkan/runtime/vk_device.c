@@ -253,6 +253,9 @@ vk_device_init(struct vk_device *device,
    mtx_init(&device->swapchain_private_mtx, mtx_plain);
    device->swapchain_private = NULL;
 
+   mtx_init(&device->swapchain_name_mtx, mtx_plain);
+   device->swapchain_name = NULL;
+
    simple_mtx_init(&device->trace_mtx, mtx_plain);
 
    vk_foreach_struct_const (sType, ext, pCreateInfo->pNext) {
@@ -335,6 +338,13 @@ vk_device_finish(struct vk_device *device)
       ralloc_free(device->swapchain_private);
    }
    mtx_destroy(&device->swapchain_private_mtx);
+
+   if (device->swapchain_name) {
+      hash_table_foreach(device->swapchain_name, entry)
+         vk_free(&device->alloc, entry->data);
+      _mesa_hash_table_destroy(device->swapchain_name, NULL);
+   }
+   mtx_destroy(&device->swapchain_name_mtx);
 
    simple_mtx_destroy(&device->trace_mtx);
 
