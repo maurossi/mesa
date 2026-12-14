@@ -784,10 +784,6 @@ _mesa_program_resource_find_name(struct gl_shader_program *shProg,
          case GL_TESS_EVALUATION_SUBROUTINE:
          case GL_TASK_SUBROUTINE_EXT:
          case GL_MESH_SUBROUTINE_EXT:
-            if (name[rname.length] == '.') {
-               return res;
-            }
-            FALLTHROUGH;
          case GL_PROGRAM_INPUT:
          case GL_PROGRAM_OUTPUT:
             if (name[rname.length] == '\0') {
