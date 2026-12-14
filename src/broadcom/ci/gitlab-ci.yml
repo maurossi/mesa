@@ -231,18 +231,6 @@ v3dv-rpi4-vk-ubsan:arm64:
 
 v3d-rpi5-gl:arm64:
   extends:
-    - .igalia-bcm2712-rpi-5
-    - .broadcom-test:arm64-gl
-    - .test-piglit
-    - .v3d-rules
-  timeout: 25m
-  variables:
-    HWCI_START_WESTON: 1
-    DEQP_SUITE: broadcom-rpi5-gl
-    DEQP_FRACTION: 3
-
-v3d-rpi5-gl-ci-tron:arm64:
-  extends:
     - .ci-tron-arm64-test-gl
     - .ci-tron-broadcom-rpi5:arm64
     - .test-piglit
@@ -256,7 +244,7 @@ v3d-rpi5-gl-ci-tron:arm64:
 
 v3d-rpi5-gl-full:arm64:
   extends:
-    - v3d-rpi5-gl-ci-tron:arm64
+    - v3d-rpi5-gl:arm64
     - .v3d-manual-rules
   timeout: 1h
   variables:
