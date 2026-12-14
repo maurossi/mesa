@@ -1,0 +1,35 @@
+# Please include a comment with the log message and a testcase triggering each
+# VUID at the bottom of the file.
+khronos_validation.message_id_filter = VUID-VkPhysicalDeviceProperties2-pNext-pNext,VUID-VkDeviceCreateInfo-pNext-pNext,VUID-RuntimeSpirv-Location-06272,07753,VUID-RuntimeSpirv-OpEntryPoint-08743,10909,VUID-vkDestroyDevice-device-05137,08879,VUID-VkDeviceAddress-size-11364,VUID-VkStridedDeviceAddressRangeKHR-address-11365,VUID-StandaloneSpirv-OpEntryPoint-08721,VUID-VkImageDrmFormatModifierListCreateInfoEXT-pDrmFormatModifiers-02263,VUID-VkMemoryAllocateInfo-pNext-12539,VUID-vkCmdBeginQuery-queryPool-01922,VUID-vkDestroyShaderEXT-shader-08482,VUID-vkGetImageSubresourceLayout-image-07790,VUID-VkPresentInfoKHR-pImageIndices-01430,UNASSIGNED-vkAllocateMemory-maxMemoryAllocationSize,VUID-VkImageCreateInfo-pNext-00990,VUID-VkSparseMemoryBind-resourceOffset-09491
+khronos_validation.report_flags = error
+khronos_validation.debug_action = VK_DBG_LAYER_ACTION_LOG_MSG,VK_DBG_LAYER_ACTION_BREAK
+VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+khronos_validation.printf_buffer_size = 40960
+khronos_validation.printf_to_stdout = true
+khronos_validation.log_filename = stdout
+
+# spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d
+#
+# Validation Error: [ VUID-VkRenderingInfo-pNext-06080 ] | MessageID = 0xd5a22a71
+# vkCmdBeginRendering(): pRenderingInfo->pDepthAttachment->imageView height (1) is less than pRenderingInfo->renderArea.offset.y (0) + pRenderingInfo->renderArea.extent.height (15).
+# The Vulkan spec states: If the pNext chain does not contain VkDeviceGroupRenderPassBeginInfo or its deviceRenderAreaCount member is equal to 0, the height of the imageView member of each element of pColorAttachments, pDepthAttachment, or pStencilAttachment that is not VK_NULL_HANDLE must be greater than or equal to renderArea.offset.y + renderArea.extent.height (https://docs.vulkan.org/spec/latest/chapters/renderpass.html#VUID-VkRenderingInfo-pNext-06080)
+# Objects: 3
+#     [0] VkCommandBuffer 0x55c5923ecb00[zink barrier cmdbuf]
+#     [1] VkImageView 0x240000000024
+#     [2] VkImage 0x200000000020
+
+# spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d_array
+#
+# Validation Error: [ VUID-VkRenderingInfo-pNext-06080 ] | MessageID = 0xd5a22a71
+# vkCmdBeginRendering(): pRenderingInfo->pDepthAttachment->imageView height (1) is less than pRenderingInfo->renderArea.offset.y (0) + pRenderingInfo->renderArea.extent.height (15).
+# The Vulkan spec states: If the pNext chain does not contain VkDeviceGroupRenderPassBeginInfo or its deviceRenderAreaCount member is equal to 0, the height of the imageView member of each element of pColorAttachments, pDepthAttachment, or pStencilAttachment that is not VK_NULL_HANDLE must be greater than or equal to renderArea.offset.y + renderArea.extent.height (https://docs.vulkan.org/spec/latest/chapters/renderpass.html#VUID-VkRenderingInfo-pNext-06080)
+# Objects: 3
+#     [0] VkCommandBuffer 0x5606e9a6be80[zink barrier cmdbuf]
+#     [1] VkImageView 0x240000000024
+#     [2] VkImage 0x200000000020
+
+# glx@glx_ext_no_config_context@no fbconfig
+#
+# Validation Error: [ VUID-vkDestroyImage-image-01000 ] | MessageID = 0xf2d29b5a
+# vkDestroyImage(): can't be called on VkImage 0xb800000000b8 that is currently in use by VkCommandBuffer 0x564332fcc830[zink barrier cmdbuf].
+# The Vulkan spec states: All submitted commands that refer to image, either directly or via a VkImageView, must have completed execution (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-vkDestroyImage-image-01000)

@@ -61,6 +61,7 @@ fraction = 6
   PIGLIT_NO_WINDOW = "1"
   PIGLIT_PLATFORM = "gbm"
   WAFFLE_PLATFORM = "gbm"
+  ZINK_DEBUG = "validation"
 
 [[piglit]]
 piglit_folder = "/piglit"

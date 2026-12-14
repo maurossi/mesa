@@ -69,6 +69,7 @@ dEQP-GLES31.functional.shaders.builtin_functions.integer.findlsb.uint_lowp_tess_
 dEQP-GLES31.functional.synchronization.inter_invocation.ssbo_overwrite
 
 glx@glx-buffer-age
+glx@glx_ext_no_config_context@no fbconfig
 glx@glx-read-back-after-swap
 glx@glx-tfp
 
@@ -113,6 +114,8 @@ spec@arb_shader_storage_buffer_object@max-ssbo-size@vs
 spec@arb_shader_storage_buffer_object@max-ssbo-size@vsexceed
 spec@arb_shader_texture_lod@execution@glsl-fs-shadow2dgradarb-cumulative
 spec@arb_shader_texture_lod@execution@tex-miplevel-selection *projgradarb 1dshadow
+spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d
+spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d_array
 spec@arb_tessellation_shader@execution
 spec@arb_texture_barrier@arb_texture_barrier-blending-in-shader 32 42 1 64 4
 spec@arb_texture_multisample@texelfetch@6-gs-isampler2dmsarray
