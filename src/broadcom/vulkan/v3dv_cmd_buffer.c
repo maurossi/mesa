@@ -625,15 +625,10 @@ cmd_buffer_add_pending_jobs(struct v3dv_cmd_buffer *cmd_buffer)
    struct v3dv_cmd_buffer_state *state = &cmd_buffer->state;
    const uint32_t count = state->query.end.used_count;
    for (uint32_t i = 0; i < count; i++) {
-      assert(i < state->query.end.used_count);
       struct v3dv_end_query_info *info = &state->query.end.states[i];
-       if (info->pool->query_type == VK_QUERY_TYPE_OCCLUSION) {
-         v3dv_cmd_buffer_emit_set_query_availability(cmd_buffer, info->pool,
-                                                     info->query, info->count, 1);
-      } else {
-         cmd_buffer_emit_end_query_cpu(cmd_buffer, info->pool,
-                                       info->query, info->count);
-      }
+      assert(info->pool->query_type == VK_QUERY_TYPE_OCCLUSION);
+      v3dv_cmd_buffer_emit_set_query_availability(cmd_buffer, info->pool,
+                                                  info->query, info->count, 1);
    }
    state->query.end.used_count = 0;
 }
