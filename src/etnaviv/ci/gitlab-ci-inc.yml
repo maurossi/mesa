@@ -19,9 +19,13 @@
         - src/etnaviv/ci/$GPU_VERSION-flakes.txt
         - src/etnaviv/ci/$GPU_VERSION-gles2-extensions.txt
         - src/etnaviv/ci/$GPU_VERSION-skips.txt
+        - src/etnaviv/common/**/*
         - src/etnaviv/drm/**/*
         - src/etnaviv/drm-shim/**/*
+        - src/etnaviv/hw/**/*
+        - src/etnaviv/hwdb/**/*
         - src/etnaviv/isa/**/*
+        - src/etnaviv/layout/**/*
         - src/gallium/drivers/etnaviv/**/*
         - src/gallium/winsys/etnaviv/**/*
         - src/gallium/auxiliary/renderonly/**/*
