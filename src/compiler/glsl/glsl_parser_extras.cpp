@@ -2326,8 +2326,7 @@ opt_shader(const struct pipe_screen *screen,
    OPT(do_minmax_prune, shader->ir);
    OPT(do_rebalance_tree, shader->ir);
    OPT(do_algebraic, shader->ir);
-   OPT(do_lower_jumps, shader->ir, true,
-       !screen->shader_caps[shader->Stage].cont_supported);
+   OPT(do_lower_jumps, shader->ir, true);
 
 #undef OPT
 

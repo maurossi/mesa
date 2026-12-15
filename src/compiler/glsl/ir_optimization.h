@@ -39,7 +39,7 @@ bool do_algebraic(ir_exec_list *instructions);
 bool do_dead_code(ir_exec_list *instructions);
 bool do_dead_code_local(ir_exec_list *instructions);
 bool do_dead_code_unlinked(ir_exec_list *instructions);
-bool do_lower_jumps(ir_exec_list *instructions, bool pull_out_jumps = true, bool lower_continue = false);
+bool do_lower_jumps(ir_exec_list *instructions, bool pull_out_jumps = true);
 bool do_if_simplification(ir_exec_list *instructions);
 bool opt_flatten_nested_if_blocks(ir_exec_list *instructions);
 bool do_mat_op_to_vec(ir_exec_list *instructions);
