@@ -59,7 +59,7 @@ dril_dri = shared_library(
   # Will be deleted during installation, see install_megadrivers.py
   install : true,
   install_dir : dri_drivers_path,
-  name_suffix : libname_suffix,
+  name_suffix : dri_driver_suffix,
 )
 
 foreach d : [[with_gallium_kmsro, [
@@ -128,7 +128,7 @@ foreach d : [[with_gallium_kmsro, [
              [with_gallium_asahi, ['asahi']]]
   if d[0]
     foreach name : d[1]
-      dril_drivers += '@0@_dri.@1@'.format(name, libname_suffix)
+      dril_drivers += '@0@_dri.@1@'.format(name, dri_driver_suffix)
     endforeach
   endif
 endforeach
@@ -147,7 +147,7 @@ endif
 
 if dril_drivers.length() > 0
   meson.add_install_script(
-    install_megadrivers,
+    install_dri_megadrivers,
     dril_dri.full_path(),
     dri_drivers_path,
     dril_drivers,

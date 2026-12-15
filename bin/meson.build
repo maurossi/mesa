@@ -15,6 +15,10 @@ install_megadrivers = [
   install_megadrivers_py.full_path(),
   '--libname-suffix', libname_suffix,
 ]
+install_dri_megadrivers = [
+  install_megadrivers_py.full_path(),
+  '--libname-suffix', dri_driver_suffix,
+]
 
 configure_file(
   input: 'drm-shim.py',
