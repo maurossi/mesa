@@ -65,11 +65,6 @@ private:
    void find_msb_to_float_cast(ir_expression *ir);
    void imul_high_to_mul(ir_expression *ir);
    void sqrt_to_abs_sqrt(ir_expression *ir);
-
-   static ir_constant *_imm_fp(void *mem_ctx,
-                               const glsl_type *type,
-                               double f,
-                               unsigned vector_elements=1);
 };
 
 } /* anonymous namespace */
