@@ -274,12 +274,14 @@ int amdvgpu_bo_import(amdvgpu_device_handle dev, enum amdgpu_bo_handle_type type
    }
    uint32_t res_id = vdrm_handle_to_res_id(dev->vdev, kms_handle);
    if (res_id == 0) {
+      vdrm_bo_close(dev->vdev, kms_handle);
       simple_mtx_unlock(&dev->handle_to_vbo_mutex);
       return -1;
    }
 
    off_t size = lseek(handle, 0, SEEK_END);
    if (size == (off_t) -1) {
+      vdrm_bo_close(dev->vdev, kms_handle);
       simple_mtx_unlock(&dev->handle_to_vbo_mutex);
       mesa_loge("lseek failed (%s)\n", strerror(errno));
       return -1;
@@ -287,12 +289,18 @@ int amdvgpu_bo_import(amdvgpu_device_handle dev, enum amdgpu_bo_handle_type type
    lseek(handle, 0, SEEK_CUR);
 
    bo = calloc(1, sizeof(struct amdvgpu_bo));
+   if (!bo) {
+      vdrm_bo_close(dev->vdev, kms_handle);
+      simple_mtx_unlock(&dev->handle_to_vbo_mutex);
+      return -ENOMEM;
+   }
    bo->dev = dev;
    bo->size = size;
    bo->host_blob = create_host_blob(kms_handle, res_id, size, NULL);
    if (!bo->host_blob) {
       vdrm_bo_close(dev->vdev, kms_handle);
       free(bo);
+      simple_mtx_unlock(&dev->handle_to_vbo_mutex);
       return -1;
    }
    p_atomic_set(&bo->refcount, 1);
