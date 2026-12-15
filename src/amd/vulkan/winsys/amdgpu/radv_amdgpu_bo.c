@@ -666,7 +666,7 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
                                flags | RADEON_FLAG_READ_ONLY, 0, AMDGPU_VA_OP_MAP);
       if (r) {
          result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-         goto error_va_map;
+         goto error_pad_map;
       }
    }
 
@@ -682,7 +682,7 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
    if (ws->debug_all_bos) {
       result = radv_amdgpu_global_bo_list_add(ws, bo);
       if (result != VK_SUCCESS)
-         goto error_va_map;
+         goto error_global_list;
    }
 
    if (initial_domain & RADEON_DOMAIN_VRAM) {
@@ -708,6 +708,18 @@ radv_amdgpu_winsys_bo_create(struct radeon_winsys *_ws, uint64_t size, unsigned 
 
    *out_bo = (struct radeon_winsys_bo *)bo;
    return VK_SUCCESS;
+
+error_global_list:
+   if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
+      radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(size, va_padding), 0, 0,
+                           AMDGPU_VA_OP_UNMAP);
+   }
+
+error_pad_map:
+   radv_amdgpu_bo_va_op(ws, kms_handle, 0, size, va, 0, 0, AMDGPU_VA_OP_UNMAP);
+
 error_va_map:
    ac_drm_bo_free(ws->dev, buf_handle);
 
@@ -876,7 +888,7 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
                                AMDGPU_VA_OP_MAP);
       if (r) {
          result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
-         goto error_va_map;
+         goto error_pad_map;
       }
    }
 
@@ -896,7 +908,7 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
    if (ws->debug_all_bos) {
       result = radv_amdgpu_global_bo_list_add(ws, bo);
       if (result != VK_SUCCESS)
-         goto error_va_map;
+         goto error_global_list;
    }
 
    p_atomic_add(&ws->alloc_tracker->allocated_gtt, align64(bo->base.size, ws->info.gart_page_size));
@@ -905,6 +917,17 @@ radv_amdgpu_winsys_bo_from_ptr(struct radeon_winsys *_ws, void *pointer, uint64_
 
    *out_bo = (struct radeon_winsys_bo *)bo;
    return VK_SUCCESS;
+
+error_global_list:
+   if (flags & RADEON_FLAG_VM_PAD_1PAGE) {
+      const uint64_t va_padding = ws->info.virtual_address_alignment;
+
+      radv_amdgpu_bo_va_op(ws, kms_handle, 0, va_padding, va + align64(size, va_padding), 0, 0,
+                           AMDGPU_VA_OP_UNMAP);
+   }
+
+error_pad_map:
+   radv_amdgpu_bo_va_op(ws, kms_handle, 0, size, va, 0, 0, AMDGPU_VA_OP_UNMAP);
 
 error_va_map:
    ac_drm_va_range_free(va_handle);
