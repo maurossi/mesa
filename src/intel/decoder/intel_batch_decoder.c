@@ -1290,22 +1290,22 @@ decode_load_register_imm(struct intel_batch_decode_ctx *ctx, const uint32_t *p)
 static void
 decode_store_data_imm(struct intel_batch_decode_ctx *ctx, const uint32_t *p)
 {
-   /* Record a _potential_ shader hash. (We won't know if the data is a hash
-    * from a dummy MI_STORE_DATA_IMM or a real case of the same command until
-    * the next command gets parsed.)
-    *
-    * Since shader hash injection is supported, a hash was 32 bit and then
-    * is extended to 64 bit. There is a chance that a decoder supporting 64
-    * bit hash is used to parse an older dump generated with 32 bit hash. We
-    * have to look into the dword length field (bits 9:0 of BG 0) to
-    * determine the width of the hash.
-    *
-    * So far, dword 3 and 4 of MI_STORE_DATA_IMM are defined same way among
-    * all GFX generations, so we simply use the hard-coded indexes to get
-    * their values.
+   struct intel_group *inst = intel_ctx_find_instruction(ctx, p);
+   const unsigned length = intel_group_get_length(inst, p);
+   if (length != 5)
+      return;
+
+   /* Record a _potential_ shader hash or address modification in a following
+    * MI_BATCH_BUFFER_START.
     */
-   uint64_t hash_hi = (*p & 0x3ff) == 2 ? 0 : p[4];
-   ctx->shader_hash.hash = (hash_hi << 32) + p[3];
+   const uint64_t store_address = (((uint64_t)p[2]) << 32) + (p[1] & 0xfffffffc);
+   const uint64_t store_value = (((uint64_t)p[4]) << 32) + p[3];
+   if (store_address == ctx->workaround_address) {
+      ctx->shader_hash.hash = store_value;
+   } else {
+      ctx->jump_edit_location = store_address;
+      ctx->jump_edit_address = store_value;
+   }
 }
 
 static void
@@ -1733,11 +1733,11 @@ intel_print_batch(struct intel_batch_decode_ctx *ctx,
       assert(inst == NULL || length > 0);
       length = MAX2(1, length);
 
-      uint64_t offset;
-      if (ctx->flags & INTEL_BATCH_DECODE_OFFSETS)
-         offset = batch_addr + ((char *)p - (char *)batch);
-      else
-         offset = 0;
+      const uint64_t inst_addr =
+         batch_addr + ((char *)p - (char *)batch);
+      const uint64_t offset =
+         (ctx->flags & INTEL_BATCH_DECODE_OFFSETS) ?
+         inst_addr : 0;
 
       if (inst == NULL) {
          fprintf(ctx->fp, "%s0x%08"PRIx64": unknown instruction %08x%s\n",
@@ -1800,6 +1800,9 @@ intel_print_batch(struct intel_batch_decode_ctx *ctx,
                predicate = iter.raw_value;
             }
          }
+
+         if (inst_addr + 4 == ctx->jump_edit_location)
+            next_batch_addr = ctx->jump_edit_address;
 
          if (!predicate) {
             struct intel_batch_decode_bo next_batch = ctx_get_bo(ctx, ppgtt, next_batch_addr);

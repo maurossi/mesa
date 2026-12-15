@@ -906,28 +906,6 @@ VkResult anv_CreateDevice(
 
    device->vk.shader_ops = &anv_device_shader_ops;
 
-   if (INTEL_DEBUG(DEBUG_BATCH) || INTEL_DEBUG(DEBUG_BATCH_STATS)) {
-      for (unsigned i = 0; i < physical_device->queue.family_count; i++) {
-         struct intel_batch_decode_ctx *decoder = &device->decoder[i];
-
-         const unsigned decode_flags = INTEL_BATCH_DECODE_DEFAULT_FLAGS;
-
-         intel_batch_decode_ctx_init_gen(decoder,
-                                         &physical_device->info,
-                                         stderr, decode_flags, NULL,
-                                         decode_get_bo, NULL, device);
-         intel_batch_stats_reset(decoder);
-
-         decoder->use_efficient_64bit = physical_device->uses_efficient_64bit;
-         decoder->engine = physical_device->queue.families[i].engine_class;
-         if (!physical_device->uses_efficient_64bit) {
-            decoder->dynamic_base = anv_physical_device_get_dynamic_state_pool_va(physical_device)->addr;
-            decoder->surface_base = anv_physical_device_get_internal_surface_state_pool_va(physical_device)->addr;
-            decoder->instruction_base = physical_device->va.shader_heap.addr;
-         }
-      }
-   }
-
    anv_device_set_physical(device, physical_device);
    device->kmd_backend = anv_kmd_backend_get(device->info->kmd_type);
 
@@ -1304,6 +1282,31 @@ VkResult anv_CreateDevice(
    if (result != VK_SUCCESS) {
       result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
       goto fail_rt_shaders;
+   }
+
+   if (INTEL_DEBUG(DEBUG_BATCH) || INTEL_DEBUG(DEBUG_BATCH_STATS)) {
+      for (unsigned i = 0; i < physical_device->queue.family_count; i++) {
+         struct intel_batch_decode_ctx *decoder = &device->decoder[i];
+
+         const unsigned decode_flags = INTEL_BATCH_DECODE_DEFAULT_FLAGS;
+
+         intel_batch_decode_ctx_init_gen(decoder,
+                                         &physical_device->info,
+                                         stderr, decode_flags, NULL,
+                                         decode_get_bo, NULL, device);
+         intel_batch_stats_reset(decoder);
+
+         decoder->use_efficient_64bit = physical_device->uses_efficient_64bit;
+         decoder->engine = physical_device->queue.families[i].engine_class;
+         decoder->workaround_address = anv_address_physical(
+            device->info, device->workaround_address);
+
+         if (!physical_device->uses_efficient_64bit) {
+            decoder->dynamic_base = anv_physical_device_get_dynamic_state_pool_va(physical_device)->addr;
+            decoder->surface_base = anv_physical_device_get_internal_surface_state_pool_va(physical_device)->addr;
+            decoder->instruction_base = physical_device->va.shader_heap.addr;
+         }
+      }
    }
 
    anv_device_init_blorp(device);

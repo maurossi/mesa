@@ -306,6 +306,7 @@ struct intel_batch_decode_ctx {
    uint64_t bt_pool_base;
    uint64_t dynamic_base;
    uint64_t instruction_base;
+   uint64_t workaround_address;
 
    int max_vbo_decoded_lines;
 
@@ -318,6 +319,9 @@ struct intel_batch_decode_ctx {
    struct hash_table *filters;
    struct hash_table *stats;
    struct intel_batch_decode_hash shader_hash;
+
+   uint64_t jump_edit_location;
+   uint64_t jump_edit_address;
 
    void (*disassemble_program)(struct intel_batch_decode_ctx *ctx,
                                uint64_t ksp,
