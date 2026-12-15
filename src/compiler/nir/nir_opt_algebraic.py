@@ -2814,6 +2814,21 @@ optimizations.extend([
     ('isub', 31, ('uclz', 'value')),
     'options->lower_ufind_msb && options->has_uclz'),
 
+   # Similar to http://graphics.stanford.edu/~seander/bithacks.html#ZerosOnRightFloatCast
+   # - use floating point convert (without rounding)
+   # - extract the exponent
+   # - adjust for exponent bias
+   # - imax to ensure that ufind_msb(0) is -1
+   (('ufind_msb', 'value@32'),
+    ('imax', -1, ('iadd', ('ushr', ('u2f32', ('bcsel', ('uge', 'value', 0x100), ('iand', 'value', ~0xff), 'value')), 23), -0x7f)),
+    'options->lower_ufind_msb && !options->has_uclz && !options->has_find_msb_rev'),
+
+   # Optimize the case where the ufind_msb above was a lowered find_lsb
+   # Because a & -a is a single bit, the rounding prevention is not needed.
+   (('bcsel', ('uge', ('iand', a, ('ineg', a)), '#b(uint)'), ('iand', ('iand', a, ('ineg', a)), ('#c(uint)')), ('iand', a, ('ineg', a))),
+    ('iand', a, ('ineg', a)),
+    when('b > (~c & u_uintN_max(a->bit_size))')),
+
    (('uclz', a), ('umin', 32, ('ufind_msb_rev', a)), '!options->has_uclz && options->has_find_msb_rev'),
 
    (('find_lsb', 'value@64'),
