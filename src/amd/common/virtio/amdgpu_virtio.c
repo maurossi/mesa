@@ -487,10 +487,11 @@ int amdvgpu_vm_reserve_vmid(amdvgpu_device_handle dev, int reserve) {
 
    uint8_t buf[req_len];
    struct amdgpu_ccmd_reserve_vmid_req *req = (void *)buf;
-   struct amdgpu_ccmd_rsp *rsp = vdrm_alloc_rsp(dev->vdev, &req->hdr, sizeof(struct amdgpu_ccmd_rsp));
 
    req->hdr = AMDGPU_CCMD(RESERVE_VMID, req_len);
    req->flags = reserve ? 0 : AMDGPU_CCMD_RESERVE_VMID_UNRESERVE;
+
+   struct amdgpu_ccmd_rsp *rsp = vdrm_alloc_rsp(dev->vdev, &req->hdr, sizeof(struct amdgpu_ccmd_rsp));
 
    return vdrm_send_req_wrapper(dev, &req->hdr, rsp, true);
 }
