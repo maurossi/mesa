@@ -435,7 +435,7 @@ enum tgsi_opcode {
    /* gap */
    TGSI_OPCODE_TXF                = 94,
    TGSI_OPCODE_TXQ                = 95,
-   TGSI_OPCODE_CONT               = 96,
+   /* gap */
    TGSI_OPCODE_EMIT               = 97,
    TGSI_OPCODE_ENDPRIM            = 98,
    TGSI_OPCODE_BGNLOOP            = 99,

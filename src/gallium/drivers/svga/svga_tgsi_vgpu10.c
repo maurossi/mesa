@@ -910,8 +910,6 @@ translate_opcode(enum tgsi_opcode opcode)
       return VGPU10_OPCODE_OR;
    case TGSI_OPCODE_XOR:
       return VGPU10_OPCODE_XOR;
-   case TGSI_OPCODE_CONT:
-      return VGPU10_OPCODE_CONTINUE;
    case TGSI_OPCODE_EMIT:
       return VGPU10_OPCODE_EMIT;
    case TGSI_OPCODE_ENDPRIM:
@@ -10616,7 +10614,6 @@ emit_instruction(struct svga_shader_emitter_v10 *emit,
    case TGSI_OPCODE_BGNLOOP:
    case TGSI_OPCODE_BRK:
    case TGSI_OPCODE_CEIL:
-   case TGSI_OPCODE_CONT:
    case TGSI_OPCODE_DDX:
    case TGSI_OPCODE_DDY:
    case TGSI_OPCODE_DIV:

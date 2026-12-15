@@ -94,7 +94,7 @@ OPCODE(1, 2, COMP, XOR)
 OPCODE_GAP(93) /* removed */
 OPCODE(1, 2, OTHR, TXF, .is_tex = 1)
 OPCODE(1, 2, OTHR, TXQ, .is_tex = 1)
-OPCODE(0, 0, NONE, CONT)
+OPCODE_GAP(96) /* removed */
 OPCODE(0, 1, NONE, EMIT)
 OPCODE(0, 1, NONE, ENDPRIM)
 OPCODE(0, 0, NONE, BGNLOOP, .is_branch = 1, .post_indent = 1)

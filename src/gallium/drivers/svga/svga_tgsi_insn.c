@@ -2528,10 +2528,6 @@ svga_emit_instruction(struct svga_shader_emitter *emit,
    case TGSI_OPCODE_RCP:
       return emit_scalar_op1(emit, SVGA3DOP_RCP, insn);
 
-   case TGSI_OPCODE_CONT:
-      /* not expected (we return pipe_shader_caps.cont_supported = 0) */
-      return false;
-
    case TGSI_OPCODE_RET:
       /* This is a noop -- we tell mesa that we can't support RET
        * within a function (early return), so this will always be

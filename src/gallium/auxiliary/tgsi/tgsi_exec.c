@@ -5221,13 +5221,6 @@ exec_instruction(
       exec_break(mach);
       break;
 
-   case TGSI_OPCODE_CONT:
-      /* turn off cont channels for each enabled exec channel */
-      mach->ContMask &= ~mach->ExecMask;
-      /* Todo: if mach->LoopMask == 0, jump to end of loop */
-      UPDATE_EXEC_MASK(mach);
-      break;
-
    case TGSI_OPCODE_BGNSUB:
       /* no-op */
       break;

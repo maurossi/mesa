@@ -808,16 +808,6 @@ nvfx_fragprog_parse_instruction(struct nvfx_fpc *fpc,
       nv40_fp_brk(fpc);
       break;
 
-   case TGSI_OPCODE_CONT:
-   {
-      static int warned = 0;
-      if(!warned) {
-         NOUVEAU_ERR("Sorry, the continue keyword is not implemented: ignoring it.\n");
-         warned = 1;
-      }
-      break;
-   }
-
         default:
       NOUVEAU_ERR("invalid opcode %d\n", finst->Instruction.Opcode);
       return false;

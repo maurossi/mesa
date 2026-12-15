@@ -789,15 +789,6 @@ nvfx_vertprog_parse_instruction(struct nvfx_vpc *vpc,
 
       nvfx_vp_emit(vpc, arith(0, SCA, BRA, none.reg, 0, none, none, none));
       break;
-   case TGSI_OPCODE_CONT:
-      loop = util_dynarray_top(&vpc->loop_stack, struct nvfx_loop_entry);
-
-      reloc.location = vpc->vp->nr_insns;
-      reloc.target = loop.cont_target;
-      util_dynarray_append(&vpc->vp->branch_relocs, reloc);
-
-      nvfx_vp_emit(vpc, arith(0, SCA, BRA, none.reg, 0, none, none, none));
-      break;
    case TGSI_OPCODE_BRK:
       {
          struct nvfx_loop_entry *loop_ptr = util_dynarray_top_ptr(&vpc->loop_stack, struct nvfx_loop_entry);

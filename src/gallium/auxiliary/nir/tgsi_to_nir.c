@@ -1654,8 +1654,6 @@ static const nir_op op_trans[TGSI_OPCODE_LAST] = {
    [TGSI_OPCODE_TXF] = 0,
    [TGSI_OPCODE_TXQ] = 0,
 
-   [TGSI_OPCODE_CONT] = 0,
-
    [TGSI_OPCODE_EMIT] = 0, /* XXX */
    [TGSI_OPCODE_ENDPRIM] = 0, /* XXX */
 
@@ -1916,10 +1914,6 @@ ttn_emit_instruction(struct ttn_compile *c)
 
    case TGSI_OPCODE_BRK:
       nir_jump(b, nir_jump_break);
-      break;
-
-   case TGSI_OPCODE_CONT:
-      nir_jump(b, nir_jump_continue);
       break;
 
    case TGSI_OPCODE_ENDLOOP:

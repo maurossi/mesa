@@ -2894,10 +2894,6 @@ ntt_emit_jump(struct ntt_compile *c, nir_jump_instr *jump)
       ntt_BRK(c);
       break;
 
-   case nir_jump_continue:
-      ntt_CONT(c);
-      break;
-
    default:
       fprintf(stderr, "Unknown jump instruction: ");
       nir_print_instr(&jump->instr, stderr);
