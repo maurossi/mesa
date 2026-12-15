@@ -209,7 +209,7 @@ static void pvr_occlusion_query_begin(struct pvr_cmd_buffer *cmd_buffer,
 
    /* Add the index to the list for this render. */
    for (uint32_t i = 0; i < view_count; i++) {
-      util_dynarray_append(&state->query_indices, query);
+      util_dynarray_append(&state->query_indices, query + i);
    }
 }
 
