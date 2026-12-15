@@ -470,6 +470,7 @@ u_vbuf_translate_buffers(struct u_vbuf *mgr, struct translate_key *key,
    struct pipe_resource *out_buffer = NULL;
    uint8_t *out_map;
    unsigned out_offset, mask;
+   enum pipe_error ret = PIPE_OK;
 
    /* Get a translate object. */
    tr = translate_cache_find(mgr->translate_cache, key);
@@ -552,8 +553,10 @@ u_vbuf_translate_buffers(struct u_vbuf *mgr, struct translate_key *key,
                      key->output_stride * draw->count, 4,
                      &out_offset, &out_buffer, releasebuf,
                      (void**)&out_map);
-      if (!out_buffer)
-         return PIPE_ERROR_OUT_OF_MEMORY;
+      if (!out_buffer) {
+         ret = PIPE_ERROR_OUT_OF_MEMORY;
+         goto out;
+      }
 
       if (info->has_user_indices) {
          map = (uint8_t*)info->index.user + offset;
@@ -586,14 +589,17 @@ u_vbuf_translate_buffers(struct u_vbuf *mgr, struct translate_key *key,
                      key->output_stride * num_vertices, 4,
                      &out_offset, &out_buffer, releasebuf,
                      (void**)&out_map);
-      if (!out_buffer)
-         return PIPE_ERROR_OUT_OF_MEMORY;
+      if (!out_buffer) {
+         ret = PIPE_ERROR_OUT_OF_MEMORY;
+         goto out;
+      }
 
       out_offset -= key->output_stride * start_vertex;
 
       tr->run(tr, 0, num_vertices, 0, 0, out_map);
    }
 
+out:
    /* Unmap all buffers. */
    mask = vb_mask;
    while (mask) {
@@ -603,6 +609,9 @@ u_vbuf_translate_buffers(struct u_vbuf *mgr, struct translate_key *key,
          pipe_buffer_unmap(mgr->pipe, vb_transfer[i]);
       }
    }
+
+   if (ret != PIPE_OK)
+      return ret;
 
    /* Setup the new vertex buffer. */
    mgr->real_vertex_buffer[out_vb].buffer_offset = out_offset;
