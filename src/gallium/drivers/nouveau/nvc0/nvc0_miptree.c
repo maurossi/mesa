@@ -515,9 +515,9 @@ nvc0_miptree_create(struct pipe_screen *pscreen,
    } else {
       /* When modifiers are supplied, usage is zero. TODO: detect the
        * modifiers+cursor case. */
-      if (pt->usage & PIPE_BIND_CURSOR)
+      if (pt->bind & PIPE_BIND_CURSOR)
          pitch_align = 1;
-      else if ((pt->usage & PIPE_BIND_SCANOUT) || count > 0)
+      else if ((pt->bind & PIPE_BIND_SCANOUT) || count > 0)
          pitch_align = 256;
       else
          pitch_align = 128;

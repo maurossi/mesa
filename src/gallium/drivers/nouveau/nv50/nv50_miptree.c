@@ -363,9 +363,9 @@ nv50_miptree_create(struct pipe_screen *pscreen,
    if (bo_config.nv50.memtype != 0) {
       nv50_miptree_init_layout_tiled(mt);
    } else {
-      if (pt->usage & PIPE_BIND_CURSOR)
+      if (pt->bind & PIPE_BIND_CURSOR)
          pitch_align = 1;
-      else if (pt->usage & PIPE_BIND_SCANOUT)
+      else if (pt->bind & PIPE_BIND_SCANOUT)
          pitch_align = 256;
       else
          pitch_align = 64;
