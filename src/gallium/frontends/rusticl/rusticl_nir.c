@@ -178,6 +178,52 @@ create_libclc_config_func_impl(nir_shader *shader, const char *name, bool value)
     nir_store_deref(&b, deref, nir_imm_bool(&b, value), 0x1);
 }
 
+#define SIGNBIT_SP32 0x80000000
+#define EXPBITS_SP32 0x7f800000
+#define MANTBITS_SP32 0x007fffff
+
+static bool
+create_clc_flush_denormal_if_not_supported(nir_function *func, bool dp32)
+{
+    assert(func->num_params == 2);
+
+    nir_function_impl_create(func);
+    nir_builder b = nir_builder_at(nir_before_impl(func->impl));
+    nir_def *out = nir_load_param(&b, 0);
+    nir_def *in = nir_load_param(&b, 1);
+
+    /* From libclc sources:
+     * _CLC_OVERLOAD _CLC_INLINE float __clc_flush_denormal_if_not_supported(float x) {
+     *     int ix = __clc_as_int(x);
+     *     if (!__clc_fp32_subnormals_supported() && ((ix & EXPBITS_SP32) == 0) && ((ix & MANTBITS_SP32) != 0)) {
+     *         ix &= SIGNBIT_SP32;
+     *         x = __clc_as_float(ix);
+     *     }
+     *     return x;
+     * }
+     */
+
+    nir_def *is_denorm = nir_iand(&b,
+        nir_ieq_imm(&b, nir_iand_imm(&b, in, EXPBITS_SP32), 0),
+        nir_ine_imm(&b, nir_iand_imm(&b, in, MANTBITS_SP32), 0));
+    nir_def *is_denorm_supported = nir_inot(&b, nir_imm_bool(&b, dp32));
+
+    nir_def *flushed;
+    nir_if *nif = nir_push_if(&b, nir_iand(&b, is_denorm_supported, is_denorm));
+    {
+        /* fcanonicalize sadly does not work reliably, maybe a driver bug? */
+        flushed = nir_iand_imm(&b, in, SIGNBIT_SP32);
+    }
+    nir_pop_if(&b, nif);
+
+    nir_def *res = nir_if_phi(&b, flushed, in);
+
+    nir_deref_instr *deref = nir_build_deref_cast(&b, out, nir_var_function_temp, glsl_float_type(), 0);
+    nir_store_deref(&b, deref, res, 0x1);
+
+    return nir_progress(true, func->impl, nir_metadata_none);
+}
+
 bool
 rusticl_insert_libclc_config(nir_shader *shader)
 {
@@ -204,4 +250,22 @@ rusticl_insert_libclc_config(nir_shader *shader)
     create_libclc_config_func_impl(shader, "__clc_denormals_are_zero_fp64", daz64);
 
     return true;
+}
+
+bool rusticl_fix_libclc(nir_shader *shader)
+{
+    bool dp32 = nir_is_denorm_preserve(shader->info.float_controls_execution_mode, 32);
+
+    bool progress = false;
+    nir_foreach_function(func, shader) {
+        if (func->impl) {
+            nir_no_progress(func->impl);
+            continue;
+        }
+
+        if (strcmp(func->name, "_Z37__clc_flush_denormal_if_not_supportedf") == 0)
+            progress |= create_clc_flush_denormal_if_not_supported(func, dp32);
+    }
+
+    return progress;
 }
