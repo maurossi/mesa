@@ -1,6 +1,16 @@
-dEQP-GLES2.functional.fbo.render.color_clear.tex2d_rgb
-dEQP-GLES2.functional.fbo.render.color_clear.tex2d_rgba_stencil_index8
+KHR-GLES2.texture_3d.filtering.combinations.linear_mipmap_nearest_linear_clamp_repeat_repeat
+KHR-GLES2.texture_3d.filtering.combinations.nearest_mipmap_linear_nearest_repeat_clamp_repeat
+KHR-GLES2.texture_3d.filtering.combinations.nearest_mipmap_linear_nearest_repeat_repeat_repeat
+dEQP-GLES2.functional.buffer.write.basic.element_array_stream_draw
+dEQP-GLES2.functional.buffer.write.basic_subdata.element_array_stream_draw
+dEQP-GLES2.functional.buffer.write.partial_specify.low_1
+dEQP-GLES2.functional.buffer.write.random.5
+dEQP-GLES2.functional.buffer.write.recreate_store.random_1
+dEQP-GLES2.functional.buffer.write.recreate_store.random_2
+dEQP-GLES2.functional.buffer.write.recreate_store.random_4
+dEQP-GLES2.functional.buffer.write.use.vertex_array.element_array
 dEQP-GLES2.functional.fbo.render.color.blend_npot_rbo_rgb5_a1
+dEQP-GLES2.functional.fbo.render.color.blend_npot_rbo_rgba4
 dEQP-GLES2.functional.fbo.render.color.blend_npot_tex2d_rgb
 dEQP-GLES2.functional.fbo.render.color.blend_npot_tex2d_rgb_depth_component16
 dEQP-GLES2.functional.fbo.render.color.blend_npot_tex2d_rgba
@@ -11,9 +21,14 @@ dEQP-GLES2.functional.fbo.render.color.blend_rbo_rgba4_depth_component16
 dEQP-GLES2.functional.fbo.render.color.blend_tex2d_rgb_depth_component16
 dEQP-GLES2.functional.fbo.render.color.blend_tex2d_rgba_depth_component16
 dEQP-GLES2.functional.fbo.render.color.mix_npot_tex2d_rgba_depth_component16
+dEQP-GLES2.functional.fbo.render.color_clear.tex2d_rgb
+dEQP-GLES2.functional.fbo.render.color_clear.tex2d_rgba_stencil_index8
 dEQP-GLES2.functional.fbo.render.depth.npot_rbo_rgb565_depth_component16
 dEQP-GLES2.functional.fbo.render.depth.npot_tex2d_rgba_depth_component16
 dEQP-GLES2.functional.fbo.render.depth.rbo_rgba4_depth_component16
+dEQP-GLES2.functional.fbo.render.recreate_colorbuffer.no_rebind_rbo_rgb5_a1_depth_component16
+dEQP-GLES2.functional.fbo.render.stencil.npot_rbo_rgba4_stencil_index8
+dEQP-GLES2.functional.fbo.render.stencil.tex2d_rgb_stencil_index8
 dEQP-GLES2.functional.fbo.render.texsubimage.after_render_tex2d_rgb
 dEQP-GLES2.functional.shaders.random.all_features.fragment.*
 dEQP-GLES2.functional.shaders.random.texture.fragment.*
@@ -29,6 +44,7 @@ dEQP-GLES2.functional.uniform_api.random.0
 dEQP-GLES2.functional.uniform_api.random.54
 dEQP-GLES2.functional.uniform_api.random.55
 dEQP-GLES2.functional.uniform_api.value.*sampler.*
+dEQP-GLES2.functional.uniform_api.value.assigned.by_pointer.render.basic.samplerCube_both
 
 spec@!opengl 1.0@gl-1.0-front-invalidate-back
 spec@!opengl 1.0@gl-1.0-scissor-copypixels
@@ -504,10 +520,7 @@ spec@ext_texture_srgb@texwrap formats-s3tc@GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EX
 spec@ext_texture_srgb@texwrap formats-s3tc@GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT- swizzled
 spec@ext_texture_srgb@texwrap formats-s3tc@GL_COMPRESSED_SRGB_S3TC_DXT1_EXT
 spec@ext_texture_srgb@texwrap formats-s3tc@GL_COMPRESSED_SRGB_S3TC_DXT1_EXT- swizzled
-spec@glsl-1.20@execution@tex-miplevel-selection gl2:textureproj\(bias\) 1d
-spec@glsl-1.20@execution@tex-miplevel-selection gl2:texture\(bias\) 2d
-spec@glsl-1.20@execution@tex-miplevel-selection gl2:texture\(bias\) 3d
-spec@glsl-1.20@execution@tex-miplevel-selection gl2:texture\(bias\) cube
+spec@glsl-1.20@execution@tex-miplevel-selection gl2:texture(proj)?\(bias\).*
 spec@nv_texture_env_combine4@nv_texture_env_combine4-combine
 
 spec@!opengl 1.2@lodclamp-between

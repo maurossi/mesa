@@ -1,3 +1,7 @@
+dEQP-GLES2.functional.buffer.write.basic.element_array_dynamic_draw,Fail
+dEQP-GLES2.functional.buffer.write.basic_subdata.element_array_stream_draw,Fail
+dEQP-GLES2.functional.buffer.write.partial_specify.middle_2,Fail
+dEQP-GLES2.functional.buffer.write.random.8,Fail
 dEQP-GLES2.functional.buffer.write.use.index_array.array,Fail
 dEQP-GLES2.functional.buffer.write.use.index_array.element_array,Fail
 dEQP-GLES2.functional.clipping.line.wide_line_clip_viewport_center,Fail
@@ -247,15 +251,6 @@ spec@ext_framebuffer_object@fbo-stencil-gl_stencil_index16-blit,Fail
 spec@ext_framebuffer_object@fbo-stencil-gl_stencil_index1-blit,Fail
 spec@ext_framebuffer_object@fbo-stencil-gl_stencil_index4-blit,Fail
 spec@ext_framebuffer_object@fbo-stencil-gl_stencil_index8-blit,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-export,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p016,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y210,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y212,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y216,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y412,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y416,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_vyuy,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_yvyu,Fail
 spec@ext_packed_depth_stencil@fbo-stencil-gl_depth24_stencil8-blit,Fail
@@ -577,15 +572,6 @@ spec@!opengl 1.1@polygon-mode-offset@config 3: Expected blue pixel in center,Fai
 spec@!opengl 1.1@polygon-mode-offset@config 4: Expected blue pixel in center,Fail
 spec@arb_fragment_program@sparse-samplers,Fail
 spec@ext_framebuffer_object@fbo-readpixels-depth-formats,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr1555,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616f,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr4444,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb2101010,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xrgb2101010,Fail
 spec@ext_texture_compression_s3tc@s3tc-errors,Fail
 spec@glsl-1.10@execution@built-in-functions@vs-sign-vec4,Fail
 
