@@ -172,16 +172,22 @@ unlock:
 
 int amdvgpu_cs_ctx_free(amdvgpu_device_handle dev, uint32_t ctx_id)
 {
+   simple_mtx_lock(&dev->contexts_mutex);
+
    struct hash_entry *he = _mesa_hash_table_search(&dev->contexts,
                                                    (void*)(uintptr_t)ctx_id);
 
-   if (!he)
+   if (!he) {
+      simple_mtx_unlock(&dev->contexts_mutex);
       return -1;
+   }
 
    if (!dev->allow_multiple_amdgpu_ctx) {
       struct amdvgpu_context *ctx = he->data;
-      if (p_atomic_dec_return(&ctx->refcount))
+      if (p_atomic_dec_return(&ctx->refcount)) {
+         simple_mtx_unlock(&dev->contexts_mutex);
          return 0;
+      }
    }
 
    struct amdgpu_ccmd_create_ctx_req req = {
@@ -197,8 +203,13 @@ int amdvgpu_cs_ctx_free(amdvgpu_device_handle dev, uint32_t ctx_id)
    struct amdgpu_ccmd_create_ctx_rsp *rsp;
    rsp = vdrm_alloc_rsp(dev->vdev, &req.hdr, sizeof(struct amdgpu_ccmd_create_ctx_rsp));
 
-   return vdrm_send_req_wrapper(dev, &req.hdr, &rsp->hdr, false);
+   int r = vdrm_send_req_wrapper(dev, &req.hdr, &rsp->hdr, false);
+
+   simple_mtx_unlock(&dev->contexts_mutex);
+
+   return r;
 }
+
 
 int
 amdvgpu_device_get_fd(amdvgpu_device_handle dev) {
