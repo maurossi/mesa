@@ -474,12 +474,7 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p016,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_uyvy,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_vyuy,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y210,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y212,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y216,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y410,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y412,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y416,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_yuv420,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_yuyv,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_yvu420,Fail
@@ -1000,19 +995,11 @@ spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
 spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
 spec@arb_texture_cube_map@copyteximage cube,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr1555,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616f,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr2101010,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr4444,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb1555,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb4444,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr88,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_rgb565,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr2101010,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xrgb2101010,Fail
 
 # Nightly run expectations update
 spec@glsl-1.10@execution@samplers@glsl-fs-shadow2d-consecutive-draws,Fail
