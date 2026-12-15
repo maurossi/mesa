@@ -132,6 +132,7 @@ int amdvgpu_device_initialize(int fd, uint32_t *drm_major, uint32_t *drm_minor,
    struct vdrm_device *vdev = vdrm_device_connect(fd, VIRTGPU_DRM_CONTEXT_AMDGPU);
    if (vdev == NULL) {
       mesa_loge("vdrm_device_connect failed\n");
+      close(fd);
       simple_mtx_unlock(&dev_mutex);
       return -1;
    }
