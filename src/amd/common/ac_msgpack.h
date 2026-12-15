@@ -27,8 +27,6 @@ void ac_msgpack_init(struct ac_msgpack *msgpack);
 void ac_msgpack_destroy(struct ac_msgpack *msgpack);
 bool ac_msgpack_resize_if_required(struct ac_msgpack *msgpack,
                                    uint32_t data_size);
-void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n);
-void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n);
 void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str);
 void ac_msgpack_add_uint(struct ac_msgpack *msgpack, uint64_t val);
 

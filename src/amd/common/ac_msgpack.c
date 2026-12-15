@@ -102,56 +102,6 @@ add_value(struct ac_msgpack *msgpack)
    }
 }
 
-void ac_msgpack_add_fixmap_op(struct ac_msgpack *msgpack, uint32_t n)
-{
-   uint8_t *dst = grow(msgpack, 1, n, 0xf, 0, 0xffff, -1);
-   if (!dst)
-      return;
-
-   add_value(msgpack);
-   if (n <= 0xf) {
-      dst[0] = MSGPACK_FIXMAP_OP | n;
-   } else if (n <= 0xffff) {
-      dst[0] = MSGPACK_MAP16_OP;
-      uint16_t data = util_cpu_to_be16(n);
-      memcpy(dst + 1, &data, 2);
-   } else {
-      dst[0] = MSGPACK_MAP32_OP;
-      uint32_t data = util_cpu_to_be32(n);
-      memcpy(dst + 1, &data, 4);
-   }
-
-   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
-   entry->size = n * 2;
-   entry->is_array = false;
-   entry->is_fixed_size = true;
-}
-
-void ac_msgpack_add_fixarray_op(struct ac_msgpack *msgpack, uint32_t n)
-{
-   uint8_t *dst = grow(msgpack, 1, n, 0xf, 0, 0xffff, -1);
-   if (!dst)
-      return;
-
-   add_value(msgpack);
-   if (n <= 0xf) {
-      dst[0] = MSGPACK_FIXARRAY_OP | n;
-   } else if (n <= 0xffff) {
-      dst[0] = MSGPACK_ARRAY16_OP;
-      uint16_t data = util_cpu_to_be16(n);
-      memcpy(dst + 1, &data, 2);
-   } else {
-      dst[0] = MSGPACK_ARRAY32_OP;
-      uint32_t data = util_cpu_to_be32(n);
-      memcpy(dst + 1, &data, 4);
-   }
-
-   struct ac_msgpack_stack_entry *entry = &msgpack->stack[++msgpack->stack_idx];
-   entry->size = n;
-   entry->is_array = true;
-   entry->is_fixed_size = true;
-}
-
 void ac_msgpack_add_fixstr(struct ac_msgpack *msgpack, const char *str)
 {
    uint32_t n = strlen(str);
