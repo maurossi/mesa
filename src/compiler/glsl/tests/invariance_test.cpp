@@ -48,7 +48,7 @@ protected:
                   continue;
                nir_alu_instr *alu = nir_instr_as_alu(instr);
                if (alu->op != nir_op_fmul && alu->op != nir_op_fadd &&
-                   alu->op != nir_op_ffma)
+                   alu->op != nir_op_ffma && alu->op != nir_op_fdot4)
                   continue;
                EXPECT_EQ(exact, nir_alu_instr_is_exact(alu))
                   << nir_op_infos[alu->op].name;

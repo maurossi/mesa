@@ -61,8 +61,6 @@ public:
 private:
    unsigned lower; /** Bitfield of which operations to lower */
 
-   void double_dot_to_fma(ir_expression *);
-   void double_lrp(ir_expression *);
    void find_lsb_to_float_cast(ir_expression *ir);
    void find_msb_to_float_cast(ir_expression *ir);
    void imul_high_to_mul(ir_expression *ir);
@@ -99,62 +97,6 @@ lower_instructions(ir_exec_list *instructions, bool force_abs_sqrt,
 
    visit_list_elements(&v, instructions);
    return v.progress;
-}
-
-void
-lower_instructions_visitor::double_dot_to_fma(ir_expression *ir)
-{
-   ir_variable *temp = new(ir->node_linalloc) ir_variable(glsl_get_base_glsl_type(ir->operands[0]->type), "dot_res",
-					   ir_var_temporary);
-   this->base_ir->insert_before(temp);
-
-   int nc = glsl_get_components(ir->operands[0]->type);
-   for (int i = nc - 1; i >= 1; i--) {
-      ir_assignment *assig;
-      if (i == (nc - 1)) {
-         assig = assign(temp, mul(swizzle(ir->operands[0]->clone(ir->node_linalloc, NULL), i, 1),
-                                  swizzle(ir->operands[1]->clone(ir->node_linalloc, NULL), i, 1)));
-      } else {
-         assig = assign(temp, fma(swizzle(ir->operands[0]->clone(ir->node_linalloc, NULL), i, 1),
-                                  swizzle(ir->operands[1]->clone(ir->node_linalloc, NULL), i, 1),
-                                  temp));
-      }
-      this->base_ir->insert_before(assig);
-   }
-
-   ir->operation = ir_triop_fma;
-   ir->init_num_operands();
-   ir->operands[0] = swizzle(ir->operands[0], 0, 1);
-   ir->operands[1] = swizzle(ir->operands[1], 0, 1);
-   ir->operands[2] = new(ir->node_linalloc) ir_dereference_variable(temp);
-
-   this->progress = true;
-
-}
-
-void
-lower_instructions_visitor::double_lrp(ir_expression *ir)
-{
-   int swizval;
-   ir_rvalue *op0 = ir->operands[0], *op2 = ir->operands[2];
-   ir_constant *one = new(ir->node_linalloc) ir_constant(1.0, op2->type->vector_elements);
-
-   switch (op2->type->vector_elements) {
-   case 1:
-      swizval = SWIZZLE_XXXX;
-      break;
-   default:
-      assert(op0->type->vector_elements == op2->type->vector_elements);
-      swizval = SWIZZLE_XYZW;
-      break;
-   }
-
-   ir->operation = ir_triop_fma;
-   ir->init_num_operands();
-   ir->operands[0] = swizzle(op2, swizval, op0->type->vector_elements);
-   ir->operands[2] = mul(sub(one, op2->clone(ir->node_linalloc, NULL)), op0);
-
-   this->progress = true;
 }
 
 void
@@ -495,15 +437,6 @@ ir_visitor_status
 lower_instructions_visitor::visit_leave(ir_expression *ir)
 {
    switch (ir->operation) {
-   case ir_binop_dot:
-      if (glsl_type_is_double(ir->operands[0]->type))
-         double_dot_to_fma(ir);
-      break;
-   case ir_triop_lrp:
-      if (glsl_type_is_double(ir->operands[0]->type))
-         double_lrp(ir);
-      break;
-
    case ir_unop_find_lsb:
       if (lowering(FIND_LSB_TO_FLOAT_CAST))
          find_lsb_to_float_cast(ir);
