@@ -267,9 +267,14 @@ d3d12_replace_buffer_storage(struct pipe_context *pctx,
    p_atomic_inc(&dst->generation_id);
 #ifdef HAVE_GALLIUM_D3D12_GRAPHICS
    struct d3d12_context *ctx = d3d12_context(pctx);
-   if ((d3d12_screen(pctx->screen)->max_feature_level >= D3D_FEATURE_LEVEL_11_0)
-      && !(ctx->flags & PIPE_CONTEXT_MEDIA_ONLY))
+   struct d3d12_screen *screen = d3d12_screen(pctx->screen);
+   unsigned new_counter = (unsigned)p_atomic_inc_return(&screen->dirty_buf_counter);
+   if ((screen->max_feature_level >= D3D_FEATURE_LEVEL_11_0) &&
+       !(ctx->flags & PIPE_CONTEXT_MEDIA_ONLY)) {
       d3d12_rebind_buffer(ctx, dst);
+      if (new_counter == ctx->last_dirty_buf_counter + 1)
+         ctx->last_dirty_buf_counter = new_counter;
+   }
 #endif // HAVE_GALLIUM_D3D12_GRAPHICS
    d3d12_bo_unreference(old_bo);
 }
@@ -647,6 +652,7 @@ d3d12_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
       ctx->missing_dual_src_outputs = false;
       ctx->manual_depth_range = false;
       ctx->initial_api_prim = MESA_PRIM_COUNT;
+      ctx->last_dirty_buf_counter = p_atomic_read(&screen->dirty_buf_counter);
       
       d3d12_compute_pipeline_state_cache_init(ctx);
       d3d12_root_signature_cache_init(ctx);

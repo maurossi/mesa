@@ -270,6 +270,7 @@ struct d3d12_context {
    ID3D12PipelineState *current_gfx_pso;
    ID3D12PipelineState *current_compute_pso;
    uint16_t reverse_depth_range;
+   unsigned last_dirty_buf_counter;
 
    struct list_head active_queries;
 

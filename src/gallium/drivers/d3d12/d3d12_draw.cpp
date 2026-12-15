@@ -911,6 +911,18 @@ update_draw_auto(struct d3d12_context *ctx,
    return D3D12_INDIRECT_TRANSFORM_APPLIED;
 }
 
+static void
+d3d12_check_dirty_buffers(struct d3d12_context *ctx)
+{
+   struct d3d12_screen *screen = d3d12_screen(ctx->base.screen);
+   unsigned dirty_buf_counter = p_atomic_read(&screen->dirty_buf_counter);
+
+   if (unlikely(dirty_buf_counter != ctx->last_dirty_buf_counter)) {
+      ctx->last_dirty_buf_counter = dirty_buf_counter;
+      d3d12_rebind_buffer(ctx, NULL);
+   }
+}
+
 void
 d3d12_draw_vbo(struct pipe_context *pctx,
                const struct pipe_draw_info *dinfo,
@@ -1099,6 +1111,7 @@ d3d12_draw_vbo(struct pipe_context *pctx,
       assert(ctx->current_gfx_pso);
    }
 
+   d3d12_check_dirty_buffers(ctx);
    ctx->cmdlist_dirty |= ctx->state_dirty;
 
    if (!check_descriptors_left(ctx, false))
@@ -1481,6 +1494,7 @@ d3d12_launch_grid_internal(struct d3d12_context *ctx, const struct pipe_grid_inf
    }
    struct d3d12_shader *shader = ctx->compute_pipeline_state.stage;
 
+   d3d12_check_dirty_buffers(ctx);
    ctx->cmdlist_dirty |= ctx->state_dirty;
 
    if (!check_descriptors_left(ctx, true))

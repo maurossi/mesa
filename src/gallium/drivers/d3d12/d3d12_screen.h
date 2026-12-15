@@ -118,6 +118,9 @@ struct d3d12_screen {
 #endif // HAVE_GALLIUM_D3D12_GRAPHICS
 
    volatile uint32_t ctx_count;
+#ifdef HAVE_GALLIUM_D3D12_GRAPHICS
+   unsigned dirty_buf_counter;
+#endif // HAVE_GALLIUM_D3D12_GRAPHICS
    volatile uint64_t resource_id_generator;
 
    D3D12_COMMAND_LIST_TYPE queue_type;
