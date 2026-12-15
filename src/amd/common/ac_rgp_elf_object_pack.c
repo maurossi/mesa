@@ -387,10 +387,10 @@ void ac_rgp_file_write_elf_object(FILE *output, size_t file_elf_start,
                                   struct rgp_code_object_record *record, uint32_t *written_size,
                                   uint32_t flags)
 {
-   Elf64_Ehdr elf_hdr;
+   Elf64_Ehdr elf_hdr = {0};
    Elf64_Shdr sec_hdr[5];
    uint32_t elf_size_calc;
-   struct ac_rgp_elf_note_msgpack_hdr note_hdr;
+   struct ac_rgp_elf_note_msgpack_hdr note_hdr = {0};
    uint32_t text_size = 0;
    uint32_t symbol_table_size = 0;
    uint32_t msgpack_size = 0;
