@@ -318,6 +318,12 @@ int amdvgpu_bo_cpu_map(amdvgpu_device_handle dev, amdvgpu_bo_handle bo_handle,
       }
    }
 
+   /* Check the mapped address matches the fixed address from the caller. */
+   if (*cpu && bo_handle->host_blob->cpu_addr != *cpu) {
+      simple_mtx_unlock(&bo_handle->host_blob->cpu_access_mutex);
+      return -EBUSY;
+   }
+
    *cpu = bo_handle->host_blob->cpu_addr;
    p_atomic_inc(&bo_handle->host_blob->map_count);
 
