@@ -33,6 +33,7 @@
 #include "d3d12_surface.h"
 
 #include "indices/u_primconvert.h"
+#include "util/u_atomic.h"
 #include "util/u_debug.h"
 #include "util/u_draw.h"
 #include "util/u_helpers.h"
@@ -104,9 +105,11 @@ fill_srv_descriptors(struct d3d12_context *ctx,
 
          struct d3d12_resource *res = d3d12_resource(view->base.texture);
          /* If this is a buffer that's been replaced, re-create the descriptor */
-         if (view->texture_generation_id != res->generation_id) {
+         unsigned gen_id = p_atomic_read(&res->generation_id);
+         if (view->texture_generation_id != gen_id) {
             d3d12_init_sampler_view_descriptor(view);
-            view->texture_generation_id = res->generation_id;
+            view->texture_generation_id = gen_id;
+            d3d12_batch_reference_resource(batch, res, false);
          }
 
          D3D12_RESOURCE_STATES state = (stage == MESA_SHADER_FRAGMENT) ?
