@@ -218,13 +218,13 @@ static bool
 mesa_db_write_header(struct mesa_cache_db_file *db_file,
                      uint64_t uuid, bool reset)
 {
-   struct mesa_db_file_header header;
+   struct mesa_db_file_header header = {
+      .magic = MESA_CACHE_DB_MAGIC,
+      .version = MESA_CACHE_DB_VERSION,
+      .uuid = uuid,
+   };
 
    rewind(db_file->file);
-
-   sprintf(header.magic, "MESA_DB");
-   header.version = MESA_CACHE_DB_VERSION;
-   header.uuid = uuid;
 
    if (!mesa_db_write(db_file->file, &header))
       return false;
