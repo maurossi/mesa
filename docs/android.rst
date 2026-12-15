@@ -73,10 +73,14 @@ For nvk, below rust toolchain preparation and cross file additions are needed:
 .. code-block:: ini
 
     [properties]
-    bindgen_clang_arguments = ['-target', 'aarch64-linux-android', '--sysroot', ndk_path / 'toolchains/llvm/prebuilt/linux-x86_64/sysroot']
+    bindgen_clang_arguments = ['-target', 'aarch64-linux-android34', '--sysroot', ndk_path / 'toolchains/llvm/prebuilt/linux-x86_64/sysroot']
 
     [binaries]
     rust = ['rustc', '--target', 'aarch64-linux-android']
+
+The API level can be specified in the compiler name (e.g.
+``aarch64-linux-android34``). This is optional with older NDK versions
+(at least r29), but mandatory starting with r30.
 
 Now, use that cross file for your Android build directory (as in this
 one cross-compiling the turnip driver for a stock Pixel phone)
