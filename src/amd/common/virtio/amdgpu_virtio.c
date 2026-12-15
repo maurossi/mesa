@@ -316,11 +316,12 @@ amdvgpu_cs_submit_raw2(amdvgpu_device_handle dev, uint32_t ctx_id,
          }
 
 
-         *syncobjs = realloc(*syncobjs, (*count + new_syncobj_count) * sizeof(struct drm_virtgpu_execbuffer_syncobj));
-         if (*syncobjs == NULL) {
+         void *new_objs = realloc(*syncobjs, (*count + new_syncobj_count) * sizeof(struct drm_virtgpu_execbuffer_syncobj));
+         if (!new_objs) {
             ret = -ENOMEM;
             goto error;
          }
+         *syncobjs = new_objs;
 
          int start = *count;
          for (int j = 0; j < new_syncobj_count; j++) {
