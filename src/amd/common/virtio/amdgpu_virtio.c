@@ -344,6 +344,13 @@ amdvgpu_cs_submit_raw2(amdvgpu_device_handle dev, uint32_t ctx_id,
          mesa_loge("Unhandled chunk_id: %d\n", cid);
          continue;
       }
+
+      /* Do not truncate the BO list if the maximum is reached. */
+      if (extra[extra_idx].size / 4 > UINT16_MAX) {
+         ret = -E2BIG;
+         goto error;
+      }
+
       descriptors[chunk_count].chunk_id = cid;
       descriptors[chunk_count].offset = offset;
       descriptors[chunk_count].length_dw = extra[extra_idx].size / 4;
