@@ -60,6 +60,7 @@ spec@ext_framebuffer_multisample@accuracy all_samples stencil_draw small depthst
 spec@ext_framebuffer_multisample@accuracy all_samples stencil_resolve small depthstencil
 spec@ext_framebuffer_object@getteximage-formats init-by-rendering
 spec@ext_texture_array@fbo-depth-array fs-writes-stencil
+spec@ext_texture_array@fbo-depth-array stencil-draw
 spec@ext_texture_snorm@multisample-formats 4 gl_ext_texture_snorm
 spec@ext_timer_query@time-elapsed
 spec@glsl-1.10@execution@built-in-functions@fs-op-selection-bool-vec4-vec4
