@@ -826,7 +826,6 @@ struct pipe_shader_caps {
    unsigned max_hw_atomic_counter_buffers;
    unsigned supported_irs;
 
-   bool cont_supported;
    bool indirect_temp_addr;
    bool indirect_const_addr;
    bool subroutines; /* BGNSUB, ENDSUB, CAL, RET */

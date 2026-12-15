@@ -133,7 +133,6 @@ nvc0_init_shader_caps(struct nvc0_screen *screen)
       caps->indirect_temp_addr = true;
       caps->indirect_const_addr = true;
       caps->max_temps = NVC0_CAP_MAX_PROGRAM_TEMPS;
-      caps->cont_supported = true;
       caps->tgsi_sqrt_supported = true;
       caps->subroutines = true;
       caps->integers = true;

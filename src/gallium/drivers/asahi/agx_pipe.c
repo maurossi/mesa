@@ -2129,8 +2129,6 @@ agx_init_shader_caps(struct pipe_screen *pscreen)
 
       caps->max_const_buffers = 16;
 
-      caps->cont_supported = true;
-
       caps->indirect_temp_addr = true;
       caps->indirect_const_addr = true;
       caps->integers = true;

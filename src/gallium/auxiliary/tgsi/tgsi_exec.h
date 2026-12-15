@@ -445,7 +445,6 @@ tgsi_exec_init_shader_caps(struct pipe_shader_caps *caps)
    caps->max_const_buffer0_size = TGSI_EXEC_MAX_CONST_BUFFER_SIZE;
    caps->max_const_buffers = PIPE_MAX_CONSTANT_BUFFERS;
    caps->max_temps = TGSI_EXEC_NUM_TEMPS;
-   caps->cont_supported = true;
    caps->indirect_temp_addr = true;
    caps->indirect_const_addr = true;
    caps->subroutines = true;

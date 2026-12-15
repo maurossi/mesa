@@ -123,7 +123,6 @@ nv50_init_shader_caps(struct nv50_screen *screen)
       caps->indirect_temp_addr = true;
       caps->indirect_const_addr = true;
       caps->max_temps = screen->max_tls_space / ONE_TEMP_SIZE;
-      caps->cont_supported = true;
       caps->tgsi_sqrt_supported = true;
       caps->integers = true;
       caps->max_texture_samplers =

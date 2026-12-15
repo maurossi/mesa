@@ -265,8 +265,6 @@ fd_init_shader_caps(struct fd_screen *screen)
 
       caps->max_const_buffers = is_ir3(screen) ? 16 : 1;
 
-      caps->cont_supported = true;
-
       /* a2xx compiler doesn't handle indirect: */
       caps->indirect_temp_addr =
       caps->indirect_const_addr = is_ir3(screen);

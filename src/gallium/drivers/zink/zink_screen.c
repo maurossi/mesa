@@ -678,8 +678,6 @@ zink_init_shader_caps(struct zink_screen *screen)
             MIN2(screen->info.props.limits.maxPerStageDescriptorStorageImages,
                  ZINK_MAX_SHADER_IMAGES);
       }
-
-      caps->cont_supported = true;
    }
 }
 

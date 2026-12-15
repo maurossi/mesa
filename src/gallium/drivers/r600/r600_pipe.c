@@ -302,7 +302,6 @@ static void r600_init_shader_caps(struct r600_screen *rscreen)
 			R600_MAX_CONST_BUFFER_SIZE;
 
 		caps->max_const_buffers = R600_MAX_USER_CONST_BUFFERS;
-		caps->cont_supported = true;
 		caps->tgsi_sqrt_supported = true;
 		caps->indirect_temp_addr = true;
 		caps->indirect_const_addr = true;

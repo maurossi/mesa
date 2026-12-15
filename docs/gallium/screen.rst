@@ -737,7 +737,6 @@ support different features.
     MOV OUT[0], CONST[0][3]  # copy vector 3 of constbuf 0
 
 * ``pipe_shader_caps.max_temps``: The maximum number of temporary registers.
-* ``pipe_shader_caps.cont_supported``: Whether continue is supported.
 * ``pipe_shader_caps.indirect_temp_addr``: Whether indirect addressing
   of the temporary file is supported.
 * ``pipe_shader_caps.indirect_const_addr``: Whether indirect addressing

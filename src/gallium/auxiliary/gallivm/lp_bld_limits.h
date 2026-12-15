@@ -102,7 +102,6 @@ gallivm_init_shader_caps(struct pipe_shader_caps *caps)
    caps->max_const_buffer0_size = LP_MAX_TGSI_CONST_BUFFER_SIZE;
    caps->max_const_buffers = LP_MAX_TGSI_CONST_BUFFERS;
    caps->max_temps = LP_MAX_TGSI_TEMPS;
-   caps->cont_supported = true;
    caps->indirect_temp_addr = true;
    caps->indirect_const_addr = true;
    caps->subroutines = true;
