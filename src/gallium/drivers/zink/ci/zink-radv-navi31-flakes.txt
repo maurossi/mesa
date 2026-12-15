@@ -1,3 +1,27 @@
+KHR-GL46.texture_cube_map_array.image_op_fragment_sh
+asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_red_rgtc1_format_rgb
+asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_red_rgtc1_format_bgra
+asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_bgr
+asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_rgb
+asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_rgba
+asan-KHR-GL46.packed_pixels.rectangle.compressed_rg_format_bgr
+asan-KHR-GL46.packed_pixels.rectangle.compressed_signed_red_rgtc1_format_red
+asan-KHR-GL46.packed_pixels.rectangle.compressed_signed_red_rgtc1_format_rgba
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_red_rgtc1_format_bgr
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_red_rgtc1_format_rg
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_bgr
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_bgra
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_red
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_rgb
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_rgba
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_rgtc2_format_bgra
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_rgtc2_format_red
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_bgr
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_bgra
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_rgb
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_rg_rgtc2_format_bgr
+asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_rg_rgtc2_format_bgra
+asan-KHR-GL46.sparse_texture_tests.SparseTextureCommitment_texture_rectangle_rg8i
 asan-dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba_astc_12x10_khr_rgba32f.cubemap_to_texture3d
 asan-dEQP-GLES31.functional.copy_image.non_compressed.viewclass_128_bits.rgba32ui_rgba32i.renderbuffer_to_texture3d
 asan-dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_equal_spacing_ccw_point_mode
@@ -6,29 +30,6 @@ asan-dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_frac
 asan-dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractional_even_spacing_cw_point_mode
 asan-dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractional_odd_spacing_ccw_point_mode
 asan-dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractional_odd_spacing_cw_point_mode
-asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_red_rgtc1_format_rgb
-asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_red_rgtc1_format_bgra
-asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_bgr
-asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_rgba
-asan-KHR-GL46.packed_pixels.pbo_rectangle.compressed_signed_rg_rgtc2_format_rgb
-asan-KHR-GL46.packed_pixels.rectangle.compressed_rg_format_bgr
-asan-KHR-GL46.packed_pixels.rectangle.compressed_signed_red_rgtc1_format_red
-asan-KHR-GL46.packed_pixels.rectangle.compressed_signed_red_rgtc1_format_rgba
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_red_rgtc1_format_bgr
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_red_rgtc1_format_rg
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_bgra
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_bgr
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_red
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_rgba
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_format_rgb
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_rgtc2_format_bgra
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_rg_rgtc2_format_red
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_bgra
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_bgr
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_red_rgtc1_format_rgb
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_rg_rgtc2_format_bgra
-asan-KHR-GL46.packed_pixels.varied_rectangle.compressed_signed_rg_rgtc2_format_bgr
-asan-KHR-GL46.sparse_texture_tests.SparseTextureCommitment_texture_rectangle_rg8i
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba32ui_rgba_astc_10x6_khr.texture2d_to_texture3d
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.rgba32ui_rgba_astc_6x6_khr.texture2d_to_texture3d
 dEQP-GLES31.functional.copy_image.mixed.viewclass_128_bits_mixed.srgb8_alpha8_astc_10x10_khr_rgba32f.texture3d_to_texture3d
@@ -44,7 +45,10 @@ dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractiona
 dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractional_odd_spacing_ccw_point_mode
 dEQP-GLES31.functional.tessellation.invariance.primitive_set.triangles_fractional_odd_spacing_cw_point_mode
 glx@glx-multithread-texture
-KHR-GL46.texture_cube_map_array.image_op_fragment_sh
+spec@!opengl 1.1@depthstencil-default_fb-blit
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=2
+spec@!opengl 1.1@depthstencil-default_fb-blit samples=4
+spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=6
 spec@arb_depth_buffer_float@fbo-depthstencil-gl_depth32f_stencil8-blit
 spec@arb_depth_texture@fbo-depth-gl_depth_component16-blit
 spec@arb_fragment_shader_interlock@arb_fragment_shader_interlock-image-load-store
@@ -57,11 +61,6 @@ spec@glsl-1.30@execution@texelfetch fs sampler3d 1x129x9-98x129x9
 spec@glsl-1.30@execution@texelfetch fs sampler3d 98x1x9-98x129x9
 spec@glsl-1.50@execution@geometry@point-size-out
 spec@glsl-1.50@execution@redeclare-pervertex-out-subset-gs
-spec@!opengl 1.1@depthstencil-default_fb-blit
-spec@!opengl 1.1@depthstencil-default_fb-blit samples=2
-spec@!opengl 1.1@depthstencil-default_fb-blit samples=4
-spec@!opengl 1.1@depthstencil-default_fb-copypixels samples=6
 
 # uprev Piglit in Mesa
 dEQP-GLES31.functional.copy_image.non_compressed.viewclass_32_bits.rgba8ui_r32f.texture3d_to_cubemap
-
