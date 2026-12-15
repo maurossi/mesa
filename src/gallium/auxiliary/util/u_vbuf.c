@@ -1294,17 +1294,26 @@ u_vbuf_upload_buffers(struct u_vbuf *mgr,
       ptr = (const uint8_t *)mgr->vertex_buffer[i].buffer.user +
             mgr->vertex_buffer[i].buffer_offset;
 
+      /* Preserve 4-byte alignment of buffer_offset when the first attribute in
+       * an interleaved buffer has a smaller alignment (e.g. 1-byte at offset 1)
+       * alongside 2-byte or 4-byte aligned attributes.
+       */
+      unsigned align_offset = start & 3;
+      void *map = NULL;
       real_vb->buffer.resource = NULL;
-      u_upload_data(mgr->pipe->stream_uploader,
-                    mgr->has_signed_vb_offset ? 0 : start,
-                    end - start, 4,
-                    ptr + start, &real_vb->buffer_offset,
-                    &real_vb->buffer.resource, &releasebuf);
+      u_upload_alloc(mgr->pipe->stream_uploader,
+                     mgr->has_signed_vb_offset ? 0 : start - align_offset,
+                     end - start + align_offset, 4,
+                     &real_vb->buffer_offset, &real_vb->buffer.resource,
+                     &releasebuf, &map);
       if (!u_vbuf_add_releasebuf(mgr->pipe, releasebufs, releasebuf) ||
-          !real_vb->buffer.resource)
+          !real_vb->buffer.resource || !map)
          return PIPE_ERROR_OUT_OF_MEMORY;
 
-      real_vb->buffer_offset -= start;
+      assert(map != PIPE_TRANSFER_CLIENT_POINTER);
+      memcpy((uint8_t *)map + align_offset, ptr + start, end - start);
+
+      real_vb->buffer_offset -= start - align_offset;
    }
 
    return PIPE_OK;
