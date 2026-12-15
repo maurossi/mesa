@@ -235,7 +235,7 @@ static bool one_dcc_address_test(const char *name, const char *test, ADDR_HANDLE
    in.pipeXor = xout.pipeBankXor;
 
    /* Validate that the packed gfx9_meta_equation structure can fit all fields. */
-   const struct gfx9_meta_equation eq;
+   const struct gfx9_meta_equation eq = {0};
    if (info->gfx_level == GFX9) {
       /* The bit array is smaller in gfx9_meta_equation than in addrlib. */
       assert(dout.equation.gfx9.num_bits <= ARRAY_SIZE(eq.u.gfx9.bit));
