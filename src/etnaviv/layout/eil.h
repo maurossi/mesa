@@ -36,6 +36,7 @@ struct eil_format {
    enum etna_feature pe_gate;
    uint8_t zs; /* VIVS_PE_DEPTH_CONFIG_DEPTH_FORMAT_* */
    enum etna_feature zs_gate;
+   uint8_t ts; /* COMPRESSION_FORMAT_* */
    uint8_t rs; /* RS_FORMAT_ */
    enum etna_feature rs_gate;
    uint8_t blt; /* BLT_FORMAT_ */
@@ -44,6 +45,7 @@ struct eil_format {
    bool has_tex    : 1;
    bool has_pe     : 1;
    bool has_zs     : 1;
+   bool has_ts     : 1;
    bool has_rs     : 1;
    bool has_blt    : 1;
    bool vtx_gated  : 1;

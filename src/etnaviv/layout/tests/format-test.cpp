@@ -146,6 +146,15 @@ TEST(FormatTable, get_entry_zs_gate)
    EXPECT_EQ(ETNA_FEATURE_S8, s8_uint->zs_gate);
 }
 
+TEST(FormatTable, get_entry_ts)
+{
+   auto b4g4r4a4_unorm = eil_get_format_entry(PIPE_FORMAT_B4G4R4A4_UNORM);
+   EXPECT_TRUE(b4g4r4a4_unorm->has_ts);
+
+   auto r16_unorm = eil_get_format_entry(PIPE_FORMAT_R16_UNORM);
+   EXPECT_FALSE(r16_unorm->has_ts);
+}
+
 TEST(FormatTable, get_entry_rs_gate)
 {
    auto r16_uint = eil_get_format_entry(PIPE_FORMAT_R16_UINT);

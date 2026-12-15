@@ -47,6 +47,7 @@ def main():
             pe_gate = f"ETNA_FEATURE_{format['pe_gate']}" if "pe_gate" in format else "0"
             zs = f"VIVS_PE_DEPTH_CONFIG_DEPTH_FORMAT_{format['zs']}" if "zs" in format else "0"
             zs_gate = f"ETNA_FEATURE_{format['zs_gate']}" if "zs_gate" in format else "0"
+            ts = f"COMPRESSION_FORMAT_{format['ts']}" if "ts" in format else "0"
             rs = f"RS_FORMAT_{format['rs']}" if "rs" in format else "0"
             rs_gate = f"ETNA_FEATURE_{format['rs_gate']}" if "rs_gate" in format else "0"
             blt = f"BLT_FORMAT_{format['blt']}" if "blt" in format else "0"
@@ -63,6 +64,7 @@ def main():
             file.write(f".pe_gate = {pe_gate},\n")
             file.write(f".zs = {zs},\n")
             file.write(f".zs_gate = {zs_gate},\n")
+            file.write(f".ts = {ts},\n")
             file.write(f".rs = {rs},\n")
             file.write(f".rs_gate = {rs_gate},\n")
             file.write(f".blt = {blt},\n")
@@ -72,6 +74,7 @@ def main():
             file.write(f".has_tex = {'tex' in format:d},\n")
             file.write(f".has_pe = {'pe' in format:d},\n")
             file.write(f".has_zs = {'zs' in format:d},\n")
+            file.write(f".has_ts = {'ts' in format:d},\n")
             file.write(f".has_rs = {'rs' in format:d},\n")
             file.write(f".has_blt = {'blt' in format:d},\n")
             file.write(f".vtx_gated = {'vtx_gate' in format:d},\n")

@@ -11,6 +11,7 @@
 # pe_gate: GPU feature required to support the format as render target, prefixed with ETNA_FEATURE_.
 # zs: PE depth format that gets mapped, prefixed with VIVS_PE_DEPTH_CONFIG_DEPTH_FORMAT_.
 # zs_gate: GPU feature required to support the format as depth/stencil buffer, prefixed with ETNA_FEATURE_.
+# ts: TS MSAA format that get's mapped, prefixed with COMPRESSION_FORMAT_.
 # rs: RS format that get's mapped, prefixed with RS_FORMAT_.
 # rs_gate: GPU feature required for the resolve engine to support the format, prefixed with ETNA_FEATURE_.
 # blt: BLT format that get's mapped, prefixed with BLT_FORMAT_.
@@ -113,12 +114,14 @@
 - pipe: B4G4R4A4_UNORM
   tex: A4R4G4B4
   pe: A4R4G4B4
+  ts: A4R4G4B4
   rs: A4R4G4B4
   blt: A4R4G4B4
 
 - pipe: B4G4R4X4_UNORM
   tex: X4R4G4B4
   pe: X4R4G4B4
+  ts: A4R4G4B4
   rs: X4R4G4B4
   blt: X4R4G4B4
 
@@ -129,6 +132,7 @@
 - pipe: Z16_UNORM
   tex: D16
   zs: D16
+  ts: D16
   rs: D16
   rs_gate: HALTI5                       # D16 needs HALTI5
   blt: D16
@@ -136,18 +140,21 @@
 - pipe: B5G6R5_UNORM
   tex: R5G6B5
   pe: R5G6B5
+  ts: R5G6B5
   rs: R5G6B5
   blt: R5G6B5
 
 - pipe: B5G5R5A1_UNORM
   tex: A1R5G5B5
   pe: A1R5G5B5
+  ts: A1R5G5B5
   rs: A1R5G5B5
   blt: A1R5G5B5
 
 - pipe: B5G5R5X1_UNORM
   tex: X1R5G5B5
   pe: X1R5G5B5
+  ts: A1R5G5B5
   rs: X1R5G5B5
   blt: X1R5G5B5
 
@@ -314,6 +321,7 @@
   vtx: UNSIGNED_BYTE
   tex: A8R8G8B8
   pe: A8R8G8B8
+  ts: A8R8G8B8
   rs: A8R8G8B8
   blt: A8R8G8B8
   rb_swap: true
@@ -326,6 +334,7 @@
 - pipe: R8G8B8X8_UNORM
   tex: X8R8G8B8
   pe: X8R8G8B8
+  ts: X8R8G8B8
   rs: X8R8G8B8
   blt: X8R8G8B8
   rb_swap: true
@@ -367,12 +376,14 @@
 - pipe: B8G8R8A8_UNORM
   tex: A8R8G8B8
   pe: A8R8G8B8
+  ts: A8R8G8B8
   rs: A8R8G8B8
   blt: A8R8G8B8
 
 - pipe: B8G8R8X8_UNORM
   tex: X8R8G8B8
   pe: X8R8G8B8
+  ts: X8R8G8B8
   rs: X8R8G8B8
   blt: X8R8G8B8
 
@@ -432,6 +443,7 @@
 - pipe: X8Z24_UNORM
   tex: D24X8
   zs: D24S8
+  ts: D24X8
   rs: D32
   rs_gate: HALTI5                       # D32 needs HALTI5
   blt: X24S8
@@ -439,6 +451,7 @@
 - pipe: S8_UINT_Z24_UNORM
   tex: D24X8
   zs: D24S8
+  ts: D24S8
   rs: D32
   rs_gate: HALTI5                       # D32 needs HALTI5
   blt: X24S8

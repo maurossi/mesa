@@ -263,35 +263,20 @@ translate_ts_format(enum pipe_format fmt)
 {
    fmt = eil_format_emulated(fmt);
 
-   /* Note: Pipe format convention is LSB to MSB, VIVS is MSB to LSB */
    switch (fmt) {
-   case PIPE_FORMAT_B4G4R4X4_UNORM:
-   case PIPE_FORMAT_B4G4R4A4_UNORM:
-      return COMPRESSION_FORMAT_A4R4G4B4;
-   case PIPE_FORMAT_B5G5R5X1_UNORM:
-      return COMPRESSION_FORMAT_A1R5G5B5;
-   case PIPE_FORMAT_B5G5R5A1_UNORM:
-      return COMPRESSION_FORMAT_A1R5G5B5;
-   case PIPE_FORMAT_B5G6R5_UNORM:
-      return COMPRESSION_FORMAT_R5G6B5;
-   case PIPE_FORMAT_B8G8R8X8_UNORM:
    case PIPE_FORMAT_B8G8R8X8_SRGB:
-   case PIPE_FORMAT_R8G8B8X8_UNORM:
-      return COMPRESSION_FORMAT_X8R8G8B8;
-   case PIPE_FORMAT_B8G8R8A8_UNORM:
    case PIPE_FORMAT_B8G8R8A8_SRGB:
-   case PIPE_FORMAT_R8G8B8A8_UNORM:
-      return COMPRESSION_FORMAT_A8R8G8B8;
-   case PIPE_FORMAT_S8_UINT_Z24_UNORM:
-      return COMPRESSION_FORMAT_D24S8;
-   case PIPE_FORMAT_X8Z24_UNORM:
-      return COMPRESSION_FORMAT_D24X8;
-   case PIPE_FORMAT_Z16_UNORM:
-      return COMPRESSION_FORMAT_D16;
-   /* MSAA with YUYV not supported */
+      fmt = util_format_linear(fmt);
+      break;
    default:
-      return ETNA_NO_MATCH;
+      break;
    }
+
+   const struct eil_format *entry = eil_get_format_entry(fmt);
+   if (entry->has_ts)
+      return entry->ts;
+
+   return ETNA_NO_MATCH;
 }
 
 /* formats directly supported in the RS engine */
