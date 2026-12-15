@@ -466,7 +466,8 @@ vpipe_bo_map(struct vdrm_device *vdev, uint32_t handle, size_t size, void *place
    MESA_TRACE_FUNC();
 
    int fd = vpipe_bo_export_dmabuf(vdev, handle);
-   void *ret = mmap(placed_addr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+   void *ret = mmap(placed_addr, size, PROT_READ | PROT_WRITE, MAP_SHARED |
+                    (placed_addr ? MAP_FIXED : 0), fd, 0);
    close(fd);
 
    return ret == MAP_FAILED ? NULL : ret;
