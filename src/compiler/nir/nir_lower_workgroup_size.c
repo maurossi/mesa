@@ -112,6 +112,11 @@ typedef struct
     */
    struct u_vector extracted_cf_vec;
 
+   /* Vector of original local variables (before the lowering).
+    * We remember these so that we can delete them at the end.
+    */
+   struct u_vector original_locals;
+
    /* A piece of CF that needs to be reinserted at the start
     * when the pass is finished. This is extracted to make sure
     * the pass excludes it from its CF manipulations.
@@ -945,6 +950,11 @@ static void
 nlwgs_init_function_impl(nir_builder *b, nlwgs_state *s, uint32_t target_wg_size)
 {
    u_vector_init(&s->extracted_cf_vec, 4, sizeof(nir_cf_list *));
+   u_vector_init(&s->original_locals, 4, sizeof(nir_variable *));
+
+   nir_foreach_variable_in_list(var, &b->impl->locals) {
+      *(nir_variable **)u_vector_add(&s->original_locals) = var;
+   }
 
    b->cursor = nir_before_impl(b->impl);
 
@@ -973,6 +983,14 @@ nlwgs_init_function_impl(nir_builder *b, nlwgs_state *s, uint32_t target_wg_size
       nlwgs_logical_sg_state *ls = &s->logical[i];
       ls->remap_table = _mesa_pointer_hash_table_create(b->shader);
       u_vector_init(&ls->instrs_lowered_later, 16, sizeof(nir_instr **));
+
+      /* Clone the local variables of the function for each logical subgroup. */
+      nir_variable **original_local;
+      u_vector_foreach(original_local, &s->original_locals) {
+         nir_variable *logical_sg_var = nir_variable_clone(*original_local, b->shader);
+         nir_function_impl_add_variable(b->impl, logical_sg_var);
+         _mesa_hash_table_insert(ls->remap_table, *original_local, logical_sg_var);
+      }
 
       nir_def *logical_sg_id =
          nir_iadd(b, nir_imul_imm(b, real_num_sg, i), real_sg_id);
@@ -1019,6 +1037,14 @@ nlwgs_finish_function_impl(nir_builder *b, nlwgs_state *s)
       ralloc_free(*extracted_cf);
    }
 
+   nir_variable **original_local;
+   u_vector_foreach(original_local, &s->original_locals) {
+      nir_variable *var = *original_local;
+      var->data.mode = 0;
+      exec_node_remove(&var->node);
+   }
+
+   u_vector_finish(&s->original_locals);
    u_vector_finish(&s->extracted_cf_vec);
 }
 
