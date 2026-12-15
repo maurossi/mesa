@@ -68,10 +68,14 @@ vk_synchronization_helpers_gen = files('vk_synchronization_helpers_gen.py')
 
 files_vulkan_util = files(
   'vk_alloc.c',
-  'vk_async_event.c',
   'vk_format.c',
   'vk_util.c',
 )
+
+# vk_async_event requires either Win32 events or eventfd
+if host_machine.system() == 'windows' or cc.has_header('sys/eventfd.h')
+  files_vulkan_util += files('vk_async_event.c')
+endif
 
 vk_dispatch_table = custom_target(
   'vk_dispatch_table',
