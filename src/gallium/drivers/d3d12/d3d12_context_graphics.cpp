@@ -2363,18 +2363,17 @@ d3d12_rebind_buffer(struct d3d12_context *ctx, struct d3d12_resource *res)
       struct pipe_vertex_buffer *buf = &ctx->vbs[i];
 
       if (!buf->is_user_buffer && &res->base.b == buf->buffer.resource) {
-         ctx->vbvs[i].BufferLocation = d3d12_resource_gpu_virtual_address(res) + buf->buffer_offset;
          ctx->state_dirty |= D3D12_DIRTY_VERTEX_BUFFERS;
+         break;
       }
    }
 
    for (unsigned i = 0; i < ctx->gfx_pipeline_state.num_so_targets; ++i) {
-      struct d3d12_stream_output_target *target = (struct d3d12_stream_output_target *)ctx->so_targets[i];
+      struct d3d12_stream_output_target *target =
+         (struct d3d12_stream_output_target *)ctx->so_targets[i];
       assert(!target || target->fill_buffer != &res->base.b);
-      if (target && target->base.buffer == &res->base.b) {
-         fill_stream_output_buffer_view(&ctx->so_buffer_views[i], target);
+      if (target && target->base.buffer == &res->base.b)
          ctx->state_dirty |= D3D12_DIRTY_STREAM_OUTPUT;
-      }
 
       assert(!ctx->fake_so_targets[i] || ctx->fake_so_targets[i]->buffer != &res->base.b);
    }

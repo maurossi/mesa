@@ -1180,8 +1180,10 @@ d3d12_draw_vbo(struct pipe_context *pctx,
       if (ctx->vbs[i].buffer.resource) {
          struct d3d12_resource *res = d3d12_resource(ctx->vbs[i].buffer.resource);
          d3d12_transition_resource_state(ctx, res, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_TRANSITION_FLAG_ACCUMULATE_STATE);
-         if (ctx->cmdlist_dirty & D3D12_DIRTY_VERTEX_BUFFERS)
+         if (ctx->cmdlist_dirty & D3D12_DIRTY_VERTEX_BUFFERS) {
+            ctx->vbvs[i].BufferLocation = d3d12_resource_gpu_virtual_address(res) + ctx->vbs[i].buffer_offset;
             d3d12_batch_reference_resource(batch, res, false);
+         }
       }
    }
    if (ctx->cmdlist_dirty & (D3D12_DIRTY_VERTEX_BUFFERS | D3D12_DIRTY_VERTEX_ELEMENTS)) {
@@ -1248,6 +1250,8 @@ d3d12_draw_vbo(struct pipe_context *pctx,
       struct d3d12_resource *fill_buffer = d3d12_resource(target->fill_buffer);
 
       if (ctx->cmdlist_dirty & D3D12_DIRTY_STREAM_OUTPUT) {
+         if (!ctx->fake_so_buffer_factor)
+            so_buffer_views[i].BufferLocation = d3d12_resource_gpu_virtual_address(so_buffer) + target->base.buffer_offset;
          d3d12_batch_reference_resource(batch, so_buffer, true);
          d3d12_batch_reference_resource(batch, fill_buffer, true);
          /* Workaround for a D3D12 driver bug (observed on NVIDIA) where
