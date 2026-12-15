@@ -175,8 +175,8 @@ debian/s390x_build:
     ANDROID_VERSION: 17
     # Bump both DEBIAN_BUILD_TAG and DEBIAN_TEST_ANDROID_TAG when updating
     # NDK and SDK versions.
-    ANDROID_NDK_VERSION: "r29"
-    ANDROID_SDK_VERSION: 35  # Android 17 would be 37, but NDK only supports up to 35
+    ANDROID_NDK_VERSION: "r30"
+    ANDROID_SDK_VERSION: 37
     ANDROID_LLVM_VERSION: llvmorg-19.1.7
     ANDROID_LLVM_ARTIFACT_NAME: android-x86_64-llvm-20250822
     # This can be confusing: LLVM_VERSION refers to the host LLVM toolchain
