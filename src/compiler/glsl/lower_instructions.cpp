@@ -39,42 +39,33 @@
 
 #include <math.h>
 
-/* Operations for lower_instructions() */
-#define SQRT_TO_ABS_SQRT          0x200000
-
 using namespace ir_builder;
 
 namespace {
 
 class lower_instructions_visitor : public ir_hierarchical_visitor {
 public:
-   lower_instructions_visitor(unsigned lower)
-      : progress(false), lower(lower) { }
+   lower_instructions_visitor(void)
+      : progress(false) { }
 
    ir_visitor_status visit_leave(ir_expression *);
 
    bool progress;
 
 private:
-   unsigned lower; /** Bitfield of which operations to lower */
 
    void sqrt_to_abs_sqrt(ir_expression *ir);
 };
 
 } /* anonymous namespace */
 
-/**
- * Determine if a particular type of lowering should occur
- */
-#define lowering(x) (this->lower & x)
-
 bool
-lower_instructions(ir_exec_list *instructions, bool force_abs_sqrt,
-                   bool have_gpu_shader5)
+lower_instructions(ir_exec_list *instructions, bool force_abs_sqrt)
 {
-   unsigned what_to_lower = force_abs_sqrt ? SQRT_TO_ABS_SQRT : 0;
+   if (!force_abs_sqrt)
+      return false;
 
-   lower_instructions_visitor v(what_to_lower);
+   lower_instructions_visitor v;
 
    visit_list_elements(&v, instructions);
    return v.progress;
@@ -93,8 +84,7 @@ lower_instructions_visitor::visit_leave(ir_expression *ir)
    switch (ir->operation) {
    case ir_unop_rsq:
    case ir_unop_sqrt:
-      if (lowering(SQRT_TO_ABS_SQRT))
-         sqrt_to_abs_sqrt(ir);
+      sqrt_to_abs_sqrt(ir);
       break;
 
    default:

@@ -755,8 +755,6 @@ ir_expression_operation = [
    #
    # A vector conditional select instruction (like ?:, but operating per-
    # component on vectors).
-   #
-   # See also lower_instructions_visitor::ldexp_to_arith
    operation("csel", 3,
              all_signatures=zip(all_types, zip(len(all_types) * (bool_type,), all_types, all_types)),
              c_expression="{src0} ? {src1} : {src2}"),

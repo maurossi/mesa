@@ -2340,8 +2340,7 @@ opt_shader(const struct pipe_screen *screen,
    lower_packing_builtins(shader->ir, consts->GLSLHasHalfFloatPacking);
    do_mat_op_to_vec(shader->ir);
 
-   lower_instructions(shader->ir, consts->ForceGLSLAbsSqrt,
-                      exts->ARB_gpu_shader5);
+   lower_instructions(shader->ir, consts->ForceGLSLAbsSqrt);
 
    do_vec_index_to_cond_assign(shader->ir);
 

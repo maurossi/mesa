@@ -47,7 +47,7 @@ bool do_minmax_prune(ir_exec_list *instructions);
 bool do_tree_grafting(ir_exec_list *instructions);
 bool do_vec_index_to_cond_assign(ir_exec_list *instructions);
 bool lower_instructions(ir_exec_list *instructions,
-                        bool force_abs_sqrt, bool have_gpu_shader5);
+                        bool force_abs_sqrt);
 bool lower_packing_builtins(ir_exec_list *instructions,
                             bool has_half_float_packing);
 bool lower_vector_derefs(gl_shader *shader, linear_ctx *linalloc);
