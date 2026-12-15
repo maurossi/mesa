@@ -197,7 +197,7 @@ static void ac_rgp_write_msgpack(FILE *output, struct rgp_code_object_record *re
       }
    }
 
-   uint32_t pad = 4 - (msgpack.offset % 4);
+   uint32_t pad = align(msgpack.offset, 4) - msgpack.offset;
    ac_msgpack_resize_if_required(&msgpack, pad);
    memset((uint8_t *)msgpack.mem.data + msgpack.offset, 0, pad);
    msgpack.offset += pad;
