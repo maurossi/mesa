@@ -1183,7 +1183,7 @@ if with_platform_android
   endif
   pre_args += '-DANDROID_API_LEVEL=' + get_option('platform-sdk-version').to_string()
   if get_option('android-strict')
-    pre_args += '-DANDROID_STRICT'
+    pre_args += '-DMESA_ANDROID_STRICT'
   endif
 endif
 

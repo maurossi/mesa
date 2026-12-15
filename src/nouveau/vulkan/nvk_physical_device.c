@@ -65,7 +65,7 @@ nvk_get_vk_version(const struct nv_device_info *info)
    if (version_override)
       return version_override;
 
-#if defined(ANDROID_STRICT) && ANDROID_API_LEVEL <= 32
+#if defined(MESA_ANDROID_STRICT) && ANDROID_API_LEVEL <= 32
    return VK_MAKE_VERSION(1, 1, VK_HEADER_VERSION);
 #endif
 

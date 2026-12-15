@@ -1848,7 +1848,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
       copy_memory_indirect_queues |= VK_QUEUE_COMPUTE_BIT;
 
    pdev->vk.properties = (struct vk_properties){
-#ifdef ANDROID_STRICT
+#ifdef MESA_ANDROID_STRICT
       .apiVersion = RADV_API_VERSION,
 #else
       .apiVersion = pdev->info.gfx_level >= GFX8 ? RADV_API_VERSION : RADV_API_VERSION_1_3,

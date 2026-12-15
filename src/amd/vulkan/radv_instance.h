@@ -17,7 +17,7 @@
 #include "radv_radeon_winsys.h"
 #include "vk_instance.h"
 
-#ifdef ANDROID_STRICT
+#ifdef MESA_ANDROID_STRICT
 #define RADV_API_VERSION VK_MAKE_VERSION(1, 1, VK_HEADER_VERSION)
 #else
 #define RADV_API_VERSION     VK_MAKE_VERSION(1, 4, VK_HEADER_VERSION)
