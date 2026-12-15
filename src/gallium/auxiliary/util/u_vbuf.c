@@ -623,16 +623,49 @@ out:
    return PIPE_OK;
 }
 
+static void
+u_vbuf_restore_real_vertex_buffer(struct u_vbuf *mgr, unsigned vb)
+{
+   if (vb < mgr->num_vertex_buffers &&
+       (mgr->enabled_vb_mask & BITFIELD_BIT(vb)) &&
+       !(mgr->user_vb_mask & BITFIELD_BIT(vb)) &&
+       !(mgr->incompatible_vb_mask & BITFIELD_BIT(vb))) {
+      mgr->real_vertex_buffer[vb] = mgr->vertex_buffer[vb];
+   } else {
+      memset(&mgr->real_vertex_buffer[vb], 0,
+             sizeof(mgr->real_vertex_buffer[vb]));
+   }
+}
+
+static void
+u_vbuf_restore_fallback_vbs(struct u_vbuf *mgr)
+{
+   for (unsigned i = 0; i < VB_NUM; i++) {
+      unsigned vb = mgr->fallback_vbs[i];
+      if (vb != ~0u) {
+         u_vbuf_restore_real_vertex_buffer(mgr, vb);
+         mgr->fallback_vbs[i] = ~0;
+      }
+   }
+   /* This will cause the fallback buffers above num_vertex_buffers to be
+    * unbound.
+    */
+   mgr->num_real_vertex_buffers = mgr->num_vertex_buffers;
+   mgr->vertex_buffers_dirty = true;
+   mgr->fallback_vbs_mask = 0;
+}
+
 static bool
 u_vbuf_translate_find_free_vb_slots(struct u_vbuf *mgr,
-                                    unsigned mask[VB_NUM])
+                                    unsigned mask[VB_NUM],
+                                    uint32_t retained_vb_mask)
 {
    unsigned type;
    unsigned fallback_vbs[VB_NUM];
-   /* Set the bit for each buffer which is incompatible, or isn't set. */
-   uint32_t unused_vb_mask =
-      mgr->ve->incompatible_vb_mask_all | mgr->incompatible_vb_mask | mgr->ve->incompatible_vb_mask |
-      ~mgr->enabled_vb_mask;
+   /* Set the bit for each allowed hardware slot not retained by any
+    * untranslated vertex element.
+    */
+   uint32_t unused_vb_mask = mgr->allowed_vb_mask & ~retained_vb_mask;
    uint32_t unused_vb_mask_orig;
    bool insufficient_buffers = false;
    uint32_t prev_mask = mgr->fallback_vbs_mask;
@@ -660,8 +693,8 @@ u_vbuf_translate_find_free_vb_slots(struct u_vbuf *mgr,
          if (prev_mask & BITFIELD_BIT(index)) {
             memset(&mgr->real_vertex_buffer[index], 0, sizeof(mgr->real_vertex_buffer[index]));
          }
-         mgr->fallback_vbs_mask |= 1 << index;
-         unused_vb_mask &= ~(1 << index);
+         mgr->fallback_vbs_mask |= BITFIELD_BIT(index);
+         unused_vb_mask &= ~BITFIELD_BIT(index);
          /*printf("found slot=%i for type=%i\n", index, type);*/
       }
    }
@@ -671,14 +704,22 @@ u_vbuf_translate_find_free_vb_slots(struct u_vbuf *mgr,
        * buffer */
       uint32_t index = ffs(unused_vb_mask_orig) - 1;
       /* When sharing one vertex buffer use per-vertex frequency for everything. */
+      memset(fallback_vbs, ~0, sizeof(fallback_vbs));
       fallback_vbs[VB_VERTEX] = index;
       if (prev_mask & BITFIELD_BIT(index)) {
          memset(&mgr->real_vertex_buffer[index], 0, sizeof(mgr->real_vertex_buffer[index]));
       }
-      mgr->fallback_vbs_mask = 1 << index;
+      mgr->fallback_vbs_mask = BITFIELD_BIT(index);
       mask[VB_VERTEX] = mask[VB_VERTEX] | mask[VB_CONST] | mask[VB_INSTANCE];
       mask[VB_CONST] = 0;
       mask[VB_INSTANCE] = 0;
+   }
+
+   uint32_t stale_mask = prev_mask & ~mgr->fallback_vbs_mask;
+   while (stale_mask) {
+      unsigned vb = u_bit_scan(&stale_mask);
+      u_vbuf_restore_real_vertex_buffer(mgr, vb);
+      mgr->vertex_buffers_dirty = true;
    }
 
    for (type = 0; type < VB_NUM; type++) {
@@ -721,6 +762,7 @@ u_vbuf_translate_begin(struct u_vbuf *mgr,
                        uint32_t misaligned, struct util_dynarray *releasebufs)
 {
    unsigned mask[VB_NUM] = {0};
+   uint32_t retained_vb_mask = 0;
    struct translate_key key[VB_NUM];
    unsigned elem_index[VB_NUM][PIPE_MAX_ATTRIBS]; /* ... into key.elements */
    unsigned i, type;
@@ -750,12 +792,14 @@ u_vbuf_translate_begin(struct u_vbuf *mgr,
       if (!mgr->ve->ve[i].src_stride) {
          if (!(mgr->ve->incompatible_elem_mask & (1 << i)) &&
              !(incompatible_vb_mask & (1 << vb_index))) {
+            retained_vb_mask |= BITFIELD_BIT(vb_index);
             continue;
          }
          mask[VB_CONST] |= 1 << vb_index;
       } else if (mgr->ve->ve[i].instance_divisor) {
          if (!(mgr->ve->incompatible_elem_mask & (1 << i)) &&
              !(incompatible_vb_mask & (1 << vb_index))) {
+            retained_vb_mask |= BITFIELD_BIT(vb_index);
             continue;
          }
          mask[VB_INSTANCE] |= 1 << vb_index;
@@ -763,6 +807,7 @@ u_vbuf_translate_begin(struct u_vbuf *mgr,
          if (!unroll_indices &&
              !(mgr->ve->incompatible_elem_mask & (1 << i)) &&
              !(incompatible_vb_mask & (1 << vb_index))) {
+            retained_vb_mask |= BITFIELD_BIT(vb_index);
             continue;
          }
          mask[VB_VERTEX] |= 1 << vb_index;
@@ -772,7 +817,7 @@ u_vbuf_translate_begin(struct u_vbuf *mgr,
    assert(mask[VB_VERTEX] || mask[VB_INSTANCE] || mask[VB_CONST]);
 
    /* Find free vertex buffer slots. */
-   if (!u_vbuf_translate_find_free_vb_slots(mgr, mask)) {
+   if (!u_vbuf_translate_find_free_vb_slots(mgr, mask, retained_vb_mask)) {
       return false;
    }
 
@@ -883,28 +928,13 @@ u_vbuf_translate_begin(struct u_vbuf *mgr,
 
 static void u_vbuf_translate_end(struct u_vbuf *mgr)
 {
-   unsigned i;
-
    /* Restore vertex elements. */
    if (mgr->using_translate) {
       mgr->pipe->bind_vertex_elements_state(mgr->pipe, mgr->ve->driver_cso);
       mgr->using_translate = false;
    }
 
-   /* Release the now-unused VBOs. */
-   for (i = 0; i < VB_NUM; i++) {
-      unsigned vb = mgr->fallback_vbs[i];
-      if (vb != ~0u) {
-         memset(&mgr->real_vertex_buffer[vb], 0, sizeof(mgr->real_vertex_buffer[vb]));
-         mgr->fallback_vbs[i] = ~0;
-      }
-   }
-   /* This will cause the fallback buffers above num_vertex_buffers to be
-    * unbound.
-    */
-   mgr->num_real_vertex_buffers = mgr->num_vertex_buffers;
-   mgr->vertex_buffers_dirty = true;
-   mgr->fallback_vbs_mask = 0;
+   u_vbuf_restore_fallback_vbs(mgr);
 }
 
 static void *
