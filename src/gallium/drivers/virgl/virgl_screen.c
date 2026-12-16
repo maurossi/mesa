@@ -1166,6 +1166,9 @@ virgl_create_screen(struct virgl_winsys *vws, const struct pipe_screen_config *c
    screen->compiler_options.lower_image_offset_to_range_base = true;
    screen->compiler_options.lower_atomic_offset_to_range_base = true;
    screen->compiler_options.support_indirect_outputs = BITFIELD_BIT(MESA_SHADER_TESS_CTRL);
+   screen->compiler_options.lower_ifind_msb = screen->base.caps.glsl_feature_level < 400;
+   screen->compiler_options.lower_ufind_msb = screen->base.caps.glsl_feature_level < 400;
+   screen->compiler_options.lower_find_lsb = screen->base.caps.glsl_feature_level < 400;
 
    if (screen->caps.caps.v2.capability_bits & VIRGL_CAP_INDIRECT_INPUT_ADDR) {
       screen->compiler_options.support_indirect_inputs |= BITFIELD_BIT(MESA_SHADER_TESS_CTRL) |
