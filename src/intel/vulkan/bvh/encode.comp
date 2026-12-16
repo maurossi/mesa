@@ -151,7 +151,7 @@ determine_internal_node_type(anv_cluster cluster, uint32_t child, uint child_cou
 }
 
 vk_aabb
-quantize_bounds(vk_aabb aabb, vec3 base, i8vec3 exp)
+quantize_bounds(vk_aabb aabb, vec3 base, ivec3 exp)
 {
    vk_aabb quant_aabb;
    vec3 lower = aabb.min - base;
@@ -199,11 +199,7 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
       exp.x += int((mant.x > (255.0f / 256.0f)));
       exp.y += int((mant.y > (255.0f / 256.0f)));
       exp.z += int((mant.z > (255.0f / 256.0f)));
-
-      i8vec3 exponent_i8 = i8vec3(exp);
-      i8vec3 exp_i8 = {max(int8_t(-128), exponent_i8.x),
-                       max(int8_t(-128), exponent_i8.y),
-                       max(int8_t(-128), exponent_i8.z)};
+      exp = clamp(exp, -128, 127);
 
       uint8_t node_type = determine_internal_node_type(cluster, child, child_count);
 
@@ -212,9 +208,9 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
          DEREF(dst_node).lower[0] = conservative_child_aabb.min.x;
          DEREF(dst_node).lower[1] = conservative_child_aabb.min.y;
          DEREF(dst_node).lower[2] = conservative_child_aabb.min.z;
-         DEREF(dst_node).exp_x = exp_i8[0];
-         DEREF(dst_node).exp_y = exp_i8[1];
-         DEREF(dst_node).exp_z = exp_i8[2];
+         DEREF(dst_node).exp_x = int8_t(exp[0]);
+         DEREF(dst_node).exp_y = int8_t(exp[1]);
+         DEREF(dst_node).exp_z = int8_t(exp[2]);
          DEREF(dst_node).node_mask = uint8_t(0xff);
          DEREF(dst_node).node_type = node_type;
          DEREF(dst_node).pad = uint8_t(0);
@@ -227,7 +223,8 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
       }
 
       child_aabb = conservative_aabb(child_aabb);
-      vk_aabb quantize_aabb = quantize_bounds(child_aabb, conservative_child_aabb.min, exp_i8);
+      vk_aabb quantize_aabb = quantize_bounds(child_aabb,
+            conservative_child_aabb.min, exp);
 
       DEREF(dst_node).lower_x[cluster.idx] = uint8_t(quantize_aabb.min.x);
       DEREF(dst_node).lower_y[cluster.idx] = uint8_t(quantize_aabb.min.y);
