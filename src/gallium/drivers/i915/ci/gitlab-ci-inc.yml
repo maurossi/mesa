@@ -7,6 +7,10 @@
     FDO_CI_CONCURRENT: 2
     GPU_VERSION: i915-g33
     RUNNER_FARM_LOCATION: ondracka
-    CI_TRON_KERNEL__URL: https://gitlab.freedesktop.org/gfx-ci/boot2container/-/releases/v0.9.12.3/downloads/linux-x86_64
+    KERNEL_TAG: "v7.3-mesa-1cea"
+    CI_TRON_KERNEL__URL: "$KERNEL_IMAGE_BASE/x86_64/bzImage"
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__URL: '$KERNEL_IMAGE_BASE/x86_64/modules.tar'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
+    CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=i915'
     CI_TRON_DUT_SETUP_TAGS: intelgpu:codename:G33
 

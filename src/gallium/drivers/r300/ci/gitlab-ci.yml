@@ -7,10 +7,14 @@ include:
   variables:
     FDO_CI_CONCURRENT: 2
     RUNNER_FARM_LOCATION: ondracka
-    CI_TRON_INITRAMFS__DEPMOD__URL: "https://gitlab.freedesktop.org/gfx-ci/boot2container/-/releases/$B2C_VERSION/downloads/linux-x86_64.depmod.cpio.xz"
-    CI_TRON_INITRAMFS__GPU__URL: "https://gitlab.freedesktop.org/gfx-ci/boot2container/-/releases/$B2C_VERSION/downloads/linux-x86_64.gpu.cpio"
-    CI_TRON_INITRAMFS__GPU__FORMAT__0__ARCHIVE__KEEP__0__PATH: "(lib/(modules|firmware/radeon)/.*)"
+    KERNEL_TAG: "v7.3-mesa-1cea"
+    FIRMWARE_TAG: "fa484585"
+    CI_TRON_KERNEL__URL: "$KERNEL_IMAGE_BASE/x86_64/bzImage"
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__URL: '$KERNEL_IMAGE_BASE/x86_64/modules.tar'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
     CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=radeon'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__FW__URL: 'https://${S3_BASE_PATH}/${FIRMWARE_REPO}/radeon-${FIRMWARE_TAG}.tar'
+    CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__FW__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
 
 .ondracka-rv530:
   extends:
