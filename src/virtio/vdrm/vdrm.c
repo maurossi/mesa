@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <assert.h>
+
 #include "util/u_math.h"
 #include "util/perf/cpu_trace.h"
 
@@ -66,6 +68,8 @@ void *
 vdrm_alloc_rsp(struct vdrm_device *vdev, struct vdrm_ccmd_req *req, uint32_t sz)
 {
    unsigned off;
+
+   assert(req->cmd != 0 && "req->cmd must be set before calling vdrm_alloc_rsp");
 
    simple_mtx_lock(&vdev->rsp_lock);
 
