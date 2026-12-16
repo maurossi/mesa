@@ -112,7 +112,7 @@ VkResult PVR_PER_ARCH(CreateImageView)(VkDevice _device,
    info.is_cube = (info.type == VK_IMAGE_VIEW_TYPE_CUBE ||
                    info.type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY);
    info.array_size = iview->vk.layer_count;
-   info.offset = iview->vk.base_array_layer * plane->layer_size;
+   info.offset = plane->offset + iview->vk.base_array_layer * plane->layer_size;
    info.mipmaps_present = (image->vk.mip_levels > 1) ? true : false;
    info.stride = plane->physical_extent.width;
    info.tex_state_type = PVR_TEXTURE_STATE_SAMPLE;
