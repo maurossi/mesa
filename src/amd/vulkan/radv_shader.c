@@ -1031,7 +1031,7 @@ radv_shader_wait_for_upload(struct radv_device *device, uint64_t seq)
 
    const VkSemaphoreWaitInfo wait_info = {
       .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
-      .pSemaphores = &device->shader_upload_sem,
+      .pSemaphores = &device->shader_upload.sem,
       .semaphoreCount = 1,
       .pValues = &seq,
    };
@@ -1449,14 +1449,14 @@ radv_init_shader_upload_queue(struct radv_device *device)
    const struct vk_device_dispatch_table *disp = &device->vk.dispatch_table;
    VkResult result = VK_SUCCESS;
 
-   result = ws->ctx_create(ws, RADEON_CTX_PRIORITY_MEDIUM, &device->shader_upload_hw_ctx);
+   result = ws->ctx_create(ws, RADEON_CTX_PRIORITY_MEDIUM, &device->shader_upload.hw_ctx);
    if (result != VK_SUCCESS)
       return result;
-   mtx_init(&device->shader_upload_hw_ctx_mutex, mtx_plain);
+   mtx_init(&device->shader_upload.hw_ctx_mutex, mtx_plain);
 
-   mtx_init(&device->shader_dma_submission_list_mutex, mtx_plain);
-   cnd_init(&device->shader_dma_submission_list_cond);
-   list_inithead(&device->shader_dma_submissions);
+   mtx_init(&device->shader_upload.dma_submission_list_mutex, mtx_plain);
+   cnd_init(&device->shader_upload.dma_submission_list_cond);
+   list_inithead(&device->shader_upload.dma_submissions);
 
    for (unsigned i = 0; i < RADV_SHADER_UPLOAD_CS_COUNT; i++) {
       struct radv_shader_dma_submission *submission = calloc(1, sizeof(struct radv_shader_dma_submission));
@@ -1467,7 +1467,7 @@ radv_init_shader_upload_queue(struct radv_device *device)
          return result;
       }
 
-      list_addtail(&submission->list, &device->shader_dma_submissions);
+      list_addtail(&submission->list, &device->shader_upload.dma_submissions);
    }
 
    const VkSemaphoreTypeCreateInfo sem_type = {
@@ -1479,7 +1479,7 @@ radv_init_shader_upload_queue(struct radv_device *device)
       .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
       .pNext = &sem_type,
    };
-   result = disp->CreateSemaphore(vk_device, &sem_create, NULL, &device->shader_upload_sem);
+   result = disp->CreateSemaphore(vk_device, &sem_create, NULL, &device->shader_upload.sem);
    if (result != VK_SUCCESS)
       return result;
 
@@ -1496,10 +1496,10 @@ radv_destroy_shader_upload_queue(struct radv_device *device)
    struct radeon_winsys *ws = device->ws;
 
    /* Upload queue should be idle assuming that shaders are not leaked */
-   if (device->shader_upload_sem)
-      disp->DestroySemaphore(radv_device_to_handle(device), device->shader_upload_sem, NULL);
+   if (device->shader_upload.sem)
+      disp->DestroySemaphore(radv_device_to_handle(device), device->shader_upload.sem, NULL);
 
-   list_for_each_entry_safe (struct radv_shader_dma_submission, submission, &device->shader_dma_submissions, list) {
+   list_for_each_entry_safe (struct radv_shader_dma_submission, submission, &device->shader_upload.dma_submissions, list) {
       if (submission->cs)
          radv_destroy_cmd_stream(device, submission->cs);
       if (submission->bo)
@@ -1508,12 +1508,12 @@ radv_destroy_shader_upload_queue(struct radv_device *device)
       free(submission);
    }
 
-   cnd_destroy(&device->shader_dma_submission_list_cond);
-   mtx_destroy(&device->shader_dma_submission_list_mutex);
+   cnd_destroy(&device->shader_upload.dma_submission_list_cond);
+   mtx_destroy(&device->shader_upload.dma_submission_list_mutex);
 
-   if (device->shader_upload_hw_ctx) {
-      mtx_destroy(&device->shader_upload_hw_ctx_mutex);
-      ws->ctx_destroy(device->shader_upload_hw_ctx);
+   if (device->shader_upload.hw_ctx) {
+      mtx_destroy(&device->shader_upload.hw_ctx_mutex);
+      ws->ctx_destroy(device->shader_upload.hw_ctx);
    }
 }
 
@@ -2257,15 +2257,15 @@ radv_shader_dma_pop_submission(struct radv_device *device)
 {
    struct radv_shader_dma_submission *submission;
 
-   mtx_lock(&device->shader_dma_submission_list_mutex);
+   mtx_lock(&device->shader_upload.dma_submission_list_mutex);
 
-   while (list_is_empty(&device->shader_dma_submissions))
-      cnd_wait(&device->shader_dma_submission_list_cond, &device->shader_dma_submission_list_mutex);
+   while (list_is_empty(&device->shader_upload.dma_submissions))
+      cnd_wait(&device->shader_upload.dma_submission_list_cond, &device->shader_upload.dma_submission_list_mutex);
 
-   submission = list_first_entry(&device->shader_dma_submissions, struct radv_shader_dma_submission, list);
+   submission = list_first_entry(&device->shader_upload.dma_submissions, struct radv_shader_dma_submission, list);
    list_del(&submission->list);
 
-   mtx_unlock(&device->shader_dma_submission_list_mutex);
+   mtx_unlock(&device->shader_upload.dma_submission_list_mutex);
 
    return submission;
 }
@@ -2275,12 +2275,12 @@ radv_shader_dma_push_submission(struct radv_device *device, struct radv_shader_d
 {
    submission->seq = seq;
 
-   mtx_lock(&device->shader_dma_submission_list_mutex);
+   mtx_lock(&device->shader_upload.dma_submission_list_mutex);
 
-   list_addtail(&submission->list, &device->shader_dma_submissions);
-   cnd_signal(&device->shader_dma_submission_list_cond);
+   list_addtail(&submission->list, &device->shader_upload.dma_submissions);
+   cnd_signal(&device->shader_upload.dma_submission_list_cond);
 
-   mtx_unlock(&device->shader_dma_submission_list_mutex);
+   mtx_unlock(&device->shader_upload.dma_submission_list_mutex);
 }
 
 static struct radv_shader_dma_submission *
@@ -2322,7 +2322,7 @@ fail:
 
 /*
  * If upload_seq_out is NULL, this function blocks until the DMA is complete. Otherwise, the
- * semaphore value to wait on device->shader_upload_sem is stored in *upload_seq_out.
+ * semaphore value to wait on device->shader_upload.sem is stored in *upload_seq_out.
  */
 static bool
 radv_shader_dma_submit(struct radv_device *device, struct radv_shader_dma_submission *submission,
@@ -2332,11 +2332,11 @@ radv_shader_dma_submit(struct radv_device *device, struct radv_shader_dma_submis
    struct radeon_winsys *ws = device->ws;
    VkResult result;
 
-   mtx_lock(&device->shader_upload_hw_ctx_mutex);
+   mtx_lock(&device->shader_upload.hw_ctx_mutex);
 
-   uint64_t upload_seq = device->shader_upload_seq + 1;
+   uint64_t upload_seq = device->shader_upload.seq + 1;
 
-   struct vk_semaphore *semaphore = vk_semaphore_from_handle(device->shader_upload_sem);
+   struct vk_semaphore *semaphore = vk_semaphore_from_handle(device->shader_upload.sem);
    struct vk_sync *sync = vk_semaphore_get_active_sync(semaphore);
    const struct vk_sync_signal signal_info = {
       .sync = sync,
@@ -2351,14 +2351,14 @@ radv_shader_dma_submit(struct radv_device *device, struct radv_shader_dma_submis
       .cs_count = 1,
    };
 
-   result = ws->cs_submit(device->shader_upload_hw_ctx, &submit, 0, NULL, 1, &signal_info);
+   result = ws->cs_submit(device->shader_upload.hw_ctx, &submit, 0, NULL, 1, &signal_info);
    if (result != VK_SUCCESS) {
-      mtx_unlock(&device->shader_upload_hw_ctx_mutex);
+      mtx_unlock(&device->shader_upload.hw_ctx_mutex);
       radv_shader_dma_push_submission(device, submission, 0);
       return false;
    }
-   device->shader_upload_seq = upload_seq;
-   mtx_unlock(&device->shader_upload_hw_ctx_mutex);
+   device->shader_upload.seq = upload_seq;
+   mtx_unlock(&device->shader_upload.hw_ctx_mutex);
 
    radv_shader_dma_push_submission(device, submission, upload_seq);
 

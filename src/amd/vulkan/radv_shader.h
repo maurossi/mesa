@@ -667,6 +667,17 @@ struct radv_compiler_info {
 
    struct radv_ps_epilog_format_info ps_epilog_formats[PIPE_FORMAT_COUNT];
 };
+
+struct radv_shader_upload {
+   mtx_t hw_ctx_mutex;
+   struct radeon_winsys_ctx *hw_ctx;
+   VkSemaphore sem;
+   uint64_t seq;
+   struct list_head dma_submissions;
+   mtx_t dma_submission_list_mutex;
+   cnd_t dma_submission_list_cond;
+};
+
 struct radv_shader_stage;
 
 void radv_optimize_nir(struct nir_shader *shader, bool optimize_conservatively);
