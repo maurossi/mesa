@@ -48,6 +48,12 @@ struct anv_cluster {
 
    /* size = 8 */
    uint32_t size;
+
+   /* Base lane for the cluster: 8 * cluster_id */
+   uint32_t base;
+
+   /* Bit mask of lanes corresponding to this cluster: 0xff << base */
+   uint32_t mask;
 };
 
 /* cluster_size has to be a power of two and <32. */
@@ -57,10 +63,16 @@ anv_cluster_init(out anv_cluster cluster, uint32_t size)
    cluster.idx = gl_SubgroupInvocationID & (size - 1);
    cluster.cluster_id = gl_SubgroupInvocationID / size;
    cluster.size = size;
+   cluster.base = 8 * cluster.cluster_id;
+   cluster.mask = 0xff << cluster.base;
 }
+
 
 #define anv_shuffle(cluster, cluster_idx, value) \
    subgroupShuffle(value, (gl_SubgroupInvocationID & (~(cluster.size - 1))) + cluster_idx)
+
+#define anv_ballot(cluster, cond) \
+   (subgroupBallot(cond)[0] & cluster.mask)
 
 void
 encode_leaf_node(uint32_t type, IR_NODE child, uint64_t dst_node, REF(anv_accel_struct_header) dst_header)
@@ -114,11 +126,13 @@ determine_internal_node_type(anv_cluster cluster, uint32_t child, uint child_cou
    if (child_count == 0)
       return uint8_t(ANV_NODE_TYPE_INVALID);
 
+   /* Get the type for the first active lane of the cluster */
    uint32_t type = ir_id_to_type(child);
-   uint32_t first_type_of_child = subgroupClusteredMin(type, 8);
-   uint32_t second_type_of_child = subgroupClusteredMax(type, 8);
+   uint32_t first_active_lane = findLSB(anv_ballot(cluster, true));
+   uint32_t first_type_of_child = subgroupShuffle(type, first_active_lane);
 
-   if (first_type_of_child != second_type_of_child)
+   /* Check if there is some lane in the cluster with a different mask */
+   if (anv_ballot(cluster, type != first_type_of_child) != 0)
       return uint8_t(ANV_NODE_TYPE_MIXED);
 
    /* All children have same type. Now check what type they are. */
@@ -428,7 +442,7 @@ main()
     * informs them whether they are a valid child (valid bvh offset written)
     * or were collapsed (VK_NULL_BVH_OFFSET written) and have no work to do.
     */
-   for (;;) {
+   do {
       /* Make changes to the current node's BVH offset value visible. */
       memoryBarrier(gl_ScopeDevice, gl_StorageSemanticsBuffer,
                     gl_SemanticsAcquire | gl_SemanticsMakeVisible);
@@ -486,15 +500,16 @@ main()
                        gl_SemanticsRelease | gl_SemanticsMakeAvailable);
       }
 
+
       /* While all work prior was performed with each simd lane working on
        * separate nodes, encoding is achieved with all simd lanes in cluster
        * working together on same internal node. Walk through each ready node
        * and encode in concert.
        */
-      while (READY_TO_WRITE(subgroupClusteredMin(bvh_block_offset, 8))) {
+      while (anv_ballot(cluster, READY_TO_WRITE(bvh_block_offset)) != 0) {
          /* Select next ready simd lane to write */
-         uint32_t idx = (READY_TO_WRITE(bvh_block_offset)) ? cluster.idx : -1;
-         idx = subgroupClusteredMin(idx, 8);
+         bool ready = READY_TO_WRITE(bvh_block_offset);
+         uint32_t idx = findLSB(anv_ballot(cluster, ready)) - cluster.base;
 
          /* Propagate src child and dest blocks of next simd lane to other lanes */
          IR_NODE child = VK_BVH_INVALID_NODE;
@@ -569,11 +584,7 @@ main()
                               anv_shuffle(cluster, idx, found_child_count),
                               child_aabb, internal_node_block, cluster);
       }
-
-      uint32_t is_done = (bvh_block_offset == VK_NULL_BVH_OFFSET) ? 1 : 0;
-      if (subgroupClusteredAdd(is_done, 8) == 8)
-         break;
-   }
+   } while(anv_ballot(cluster, bvh_block_offset != VK_NULL_BVH_OFFSET) != 0);
 
    if (is_root_node) {
       DEREF(header).aabb = src.base.aabb;
