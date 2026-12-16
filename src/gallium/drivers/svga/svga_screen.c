@@ -185,6 +185,9 @@ static const nir_shader_compiler_options svga_vgpu10_compiler_options = {
    COMMON_OPTIONS,
    VGPU10_OPTIONS,
    .force_indirect_unrolling_sampler = true,
+   .lower_ifind_msb = true,
+   .lower_ufind_msb = true,
+   .lower_find_lsb = true,
 };
 
 static const nir_shader_compiler_options svga_gl4_compiler_options = {
