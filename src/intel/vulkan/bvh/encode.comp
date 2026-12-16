@@ -126,10 +126,9 @@ determine_internal_node_type(anv_cluster cluster, uint32_t child, uint child_cou
    if (child_count == 0)
       return uint8_t(ANV_NODE_TYPE_INVALID);
 
-   /* Get the type for the first active lane of the cluster */
+   /* Get the type for the first lane of the cluster, it must be active */
    uint32_t type = ir_id_to_type(child);
-   uint32_t first_active_lane = findLSB(anv_ballot(cluster, true));
-   uint32_t first_type_of_child = subgroupShuffle(type, first_active_lane);
+   uint32_t first_type_of_child = subgroupShuffle(type, cluster.base);
 
    /* Check if there is some lane in the cluster with a different mask */
    if (anv_ballot(cluster, type != first_type_of_child) != 0)
