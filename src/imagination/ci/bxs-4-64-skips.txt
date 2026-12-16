@@ -14,3 +14,12 @@ dEQP-VK.pipeline.fast_linked_library.extended_dynamic_state.misc.dynamic_sample_
 dEQP-VK.pipeline.pipeline_library.extended_dynamic_state.misc.dynamic_sample_shading_static_1_dynamic_2
 dEQP-VK.pipeline.pipeline_library.extended_dynamic_state.misc.dynamic_sample_shading_static_1_dynamic_4
 dEQP-VK.pipeline.pipeline_library.extended_dynamic_state.misc.dynamic_sample_shading_static_2_dynamic_4
+
+# These tests aren't properly gated for disjoint support in Vulkan CTS 1.4.7.2
+# and shouldn't be run, but by coincidence they're passing now.
+# Pending VK-GL-CTS PR: https://github.com/KhronosGroup/VK-GL-CTS/pull/677
+dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane0
+dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane1
+dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane2
+dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.disjoint.plane0
+dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.disjoint.plane1

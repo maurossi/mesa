@@ -306,13 +306,3 @@ dEQP-VK.renderpasses.dynamic_rendering.primary_cmd_buff.suballocation.ignore_ds_
 dEQP-VK.renderpasses.renderpass1.suballocation.multisample_resolve.resolve_into_3d_image.render_pass_resolve_3_1_1_0,Fail
 dEQP-VK.renderpasses.renderpass1.suballocation.multisample_resolve.resolve_into_3d_image.render_pass_resolve_4_2_4_2,Fail
 dEQP-VK.renderpasses.renderpass1.suballocation.multisample_resolve.resolve_into_3d_image.render_pass_resolve_8_7_1_0,Fail
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane0,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane1,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.disjoint.plane2,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.joint.plane0,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.joint.plane1,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8_r8_3plane_420_unorm.joint.plane2,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.disjoint.plane0,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.disjoint.plane1,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.joint.plane0,Crash
-dEQP-VK.ycbcr.render_attachment.g8_b8r8_2plane_420_unorm.joint.plane1,Crash
