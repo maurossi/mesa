@@ -52,7 +52,6 @@
     CI_TRON_INITRAMFS_CATEGORY__50_PLATFORM__MODULES__FORMAT__0__ARCHIVE__EXTENSION: 'cpio'
 
     # GSP is not loaded by default
-    B2C_VERSION: v0.11.0  # zst-compressed modules support
     CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=nouveau'
     CI_TRON_KERNEL_CMDLINE__NOUVEAU_LOAD_GSP: 'nouveau.config=NvGspRm=1'
 
