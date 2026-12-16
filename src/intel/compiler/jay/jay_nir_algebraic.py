@@ -55,9 +55,17 @@ lower_algebraic = [
     (('unpack_32_2x16_split_y', a), ('unpack_32_2x16.y', a)),
 
     # TODO: Optimize
+    (('pack_32_4x8_split', ('u2u8', 'a@32'), ('u2u8', 'b@32'),
+                           ('u2u8', 'c@32'), ('u2u8', 'd@32')),
+     ('bfi', 0xff000000,   d,
+      ('bfi', 0x00ff0000,  c,
+       ('bfi', 0x0000ff00, b,
+                           a)))),
     (('pack_32_4x8_split', a, b, c, d),
-     ('pack_32_2x16_split', ('ior', ('ishl', ('u2u16', b), 8), ('u2u16', a)),
-                            ('ior', ('ishl', ('u2u16', d), 8), ('u2u16', c)))),
+     ('bfi', 0xff000000,   ('u2u32', d),
+      ('bfi', 0x00ff0000,  ('u2u32', c),
+       ('bfi', 0x0000ff00, ('u2u32', b),
+                           ('u2u32', a))))),
 ]
 
 # HW masks non-64-bit shift counts with 31.  NIR assumes mask is bit_size-1.
