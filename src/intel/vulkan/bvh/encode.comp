@@ -183,6 +183,12 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
 
    uint8_t block_incr_and_start_prim = uint8_t(0);
 
+   /* Initialize with values for an invalid leaf */
+   vk_aabb quantize_aabb;
+   quantize_aabb.min = vec3(0.0);
+   quantize_aabb.max = vec3(0.0);
+   quantize_aabb.min.x = 128.0;
+
    if (valid_leaf) {
       vk_aabb box;
       box.min = subgroupClusteredMin(child_aabb.min, 8);
@@ -223,15 +229,7 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
       }
 
       child_aabb = conservative_aabb(child_aabb);
-      vk_aabb quantize_aabb = quantize_bounds(child_aabb,
-            conservative_child_aabb.min, exp);
-
-      DEREF(dst_node).lower_x[cluster.idx] = uint8_t(quantize_aabb.min.x);
-      DEREF(dst_node).lower_y[cluster.idx] = uint8_t(quantize_aabb.min.y);
-      DEREF(dst_node).lower_z[cluster.idx] = uint8_t(quantize_aabb.min.z);
-      DEREF(dst_node).upper_x[cluster.idx] = uint8_t(quantize_aabb.max.x);
-      DEREF(dst_node).upper_y[cluster.idx] = uint8_t(quantize_aabb.max.y);
-      DEREF(dst_node).upper_z[cluster.idx] = uint8_t(quantize_aabb.max.z);
+      quantize_aabb = quantize_bounds(child_aabb, conservative_child_aabb.min, exp);
 
       /* blockIncr and child_block_offset are how HW used to find children during traversal.
        * If not set properly, gpu could hang.
@@ -257,14 +255,14 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
             block_incr_and_start_prim |= uint8_t(ANV_NODE_TYPE_INVALID) << 2;
             break;
       }
-   } else {
-      DEREF(dst_node).lower_x[cluster.idx] = uint8_t(0x80);
-      DEREF(dst_node).lower_y[cluster.idx] = uint8_t(0);
-      DEREF(dst_node).lower_z[cluster.idx] = uint8_t(0);
-      DEREF(dst_node).upper_x[cluster.idx] = uint8_t(0);
-      DEREF(dst_node).upper_y[cluster.idx] = uint8_t(0);
-      DEREF(dst_node).upper_z[cluster.idx] = uint8_t(0);
    }
+
+   DEREF(dst_node).lower_x[cluster.idx] = uint8_t(quantize_aabb.min.x);
+   DEREF(dst_node).lower_y[cluster.idx] = uint8_t(quantize_aabb.min.y);
+   DEREF(dst_node).lower_z[cluster.idx] = uint8_t(quantize_aabb.min.z);
+   DEREF(dst_node).upper_x[cluster.idx] = uint8_t(quantize_aabb.max.x);
+   DEREF(dst_node).upper_y[cluster.idx] = uint8_t(quantize_aabb.max.y);
+   DEREF(dst_node).upper_z[cluster.idx] = uint8_t(quantize_aabb.max.z);
    DEREF(dst_node).data[cluster.idx].block_incr_and_start_prim = block_incr_and_start_prim;
 }
 
