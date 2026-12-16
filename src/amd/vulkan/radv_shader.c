@@ -2252,7 +2252,7 @@ radv_shader_dma_resize_upload_buf(struct radv_device *device, struct radv_shader
    return VK_SUCCESS;
 }
 
-struct radv_shader_dma_submission *
+static struct radv_shader_dma_submission *
 radv_shader_dma_pop_submission(struct radv_device *device)
 {
    struct radv_shader_dma_submission *submission;
@@ -2270,7 +2270,7 @@ radv_shader_dma_pop_submission(struct radv_device *device)
    return submission;
 }
 
-void
+static void
 radv_shader_dma_push_submission(struct radv_device *device, struct radv_shader_dma_submission *submission, uint64_t seq)
 {
    submission->seq = seq;
@@ -2283,7 +2283,7 @@ radv_shader_dma_push_submission(struct radv_device *device, struct radv_shader_d
    mtx_unlock(&device->shader_dma_submission_list_mutex);
 }
 
-struct radv_shader_dma_submission *
+static struct radv_shader_dma_submission *
 radv_shader_dma_get_submission(struct radv_device *device, struct radeon_winsys_bo *bo, uint64_t va, uint64_t size)
 {
    struct radv_shader_dma_submission *submission = radv_shader_dma_pop_submission(device);
@@ -2324,7 +2324,7 @@ fail:
  * If upload_seq_out is NULL, this function blocks until the DMA is complete. Otherwise, the
  * semaphore value to wait on device->shader_upload_sem is stored in *upload_seq_out.
  */
-bool
+static bool
 radv_shader_dma_submit(struct radv_device *device, struct radv_shader_dma_submission *submission,
                        uint64_t *upload_seq_out)
 {

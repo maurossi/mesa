@@ -719,17 +719,6 @@ char *radv_dump_nir_shaders(const struct radv_compiler_info *compiler_info, stru
 
 VkResult radv_shader_wait_for_upload(struct radv_device *device, uint64_t seq);
 
-struct radv_shader_dma_submission *radv_shader_dma_pop_submission(struct radv_device *device);
-
-void radv_shader_dma_push_submission(struct radv_device *device, struct radv_shader_dma_submission *submission,
-                                     uint64_t seq);
-
-struct radv_shader_dma_submission *
-radv_shader_dma_get_submission(struct radv_device *device, struct radeon_winsys_bo *bo, uint64_t va, uint64_t size);
-
-bool radv_shader_dma_submit(struct radv_device *device, struct radv_shader_dma_submission *submission,
-                            uint64_t *upload_seq_out);
-
 union radv_shader_arena_block *radv_alloc_shader_memory(struct radv_device *device, uint32_t size, bool replayable,
                                                         void *ptr);
 
