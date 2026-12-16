@@ -505,6 +505,11 @@ main()
          bool ready = READY_TO_WRITE(bvh_block_offset);
          uint32_t idx = findLSB(anv_ballot(cluster, ready)) - cluster.base;
 
+         IR_NODE their_children[6];
+         for (uint i = 0; i < 6; ++i) {
+            their_children[i] = anv_shuffle(cluster, idx, children[i]);
+         }
+
          /* Propagate src child and dest blocks of next simd lane to other lanes */
          IR_NODE child = VK_BVH_INVALID_NODE;
          BLOCK child_block = anv_shuffle(cluster, idx, first_child_block);
@@ -515,18 +520,21 @@ main()
          if (cluster.idx >= 6)
             continue;
          if (cluster.idx < anv_shuffle(cluster, idx, found_child_count)) {
-            for (uint32_t i = 0; ; i++) {
-               child = anv_shuffle(cluster, idx, children[i]);
-               if (i == cluster.idx)
-                  break;
+            child = their_children[cluster.idx];
 
-               /* Invalid node should not contribute to child_block count */
-               if (child == VK_BVH_INVALID_NODE)
-                  continue;
+            /* This is an open-coded prefix sum, where all elements are 0, 1 or
+             * 2. This can be calculated cheaply with ballots.
+             */
+            uint32_t valid = subgroupBallot(child != VK_BVH_INVALID_NODE)[0];
+            valid &= ((1u << cluster.idx) - 1) << cluster.base;
 
-               uint32_t type = ir_id_to_type(child);
-               child_block += (type == vk_ir_node_instance) ? 2 : 1;
-            }
+            bool is_instance = ir_id_to_type(child) == vk_ir_node_instance;
+
+            /* Invalid node should not contribute to child_block count. Instance
+             * nodes count double.
+             */
+            child_block += bitCount(valid);
+            child_block += bitCount(valid & subgroupBallot(is_instance)[0]);
 
             if (child != VK_BVH_INVALID_NODE)
                child_aabb = DEREF(REF(vk_ir_node)NODE_OFFSET(child)).aabb;
