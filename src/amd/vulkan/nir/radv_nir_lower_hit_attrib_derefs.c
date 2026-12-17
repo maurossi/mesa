@@ -75,6 +75,9 @@ lower_rt_var_deref(nir_builder *b, nir_instr *instr, void *data)
       uint32_t bit_size = value->bit_size;
 
       for (uint32_t comp = 0; comp < num_components; comp++) {
+         if (!(nir_intrinsic_write_mask(intrin) & (1u << comp)))
+            continue;
+
          uint32_t offset = location + comp * DIV_ROUND_UP(bit_size, 8);
          uint32_t base = offset / 4;
          uint32_t comp_offset = offset % 4;
