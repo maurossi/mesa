@@ -604,11 +604,10 @@ anv_encode_as(VkCommandBuffer commandBuffer, struct vk_device *vk_device, struct
    VK_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
    trace_intel_begin_as_encode(&cmd_buffer->trace);
 
-   /* TODO: Current encode.comp spilling a lot. Once we flip the swtich to Jay,
-    * let's set the subgroup size to 32 on Xe2+.
-    */
    struct anv_device *device = cmd_buffer->device;
    device->accel_struct_build.build_args.subgroup_size =
+      (device->info->ver >= 30 &&
+       intel_use_jay_for_stage(device->info, MESA_SHADER_COMPUTE)) ? 32 :
       device->info->ver >= 20 ? 16 : 8;
 
    struct encode_batch *batch = anv_encode_init_batch(cmd_buffer, states, build_count, build_flags);
