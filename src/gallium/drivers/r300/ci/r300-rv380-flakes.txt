@@ -2,9 +2,8 @@ dEQP-GLES2.functional.texture.specification.basic_copyteximage2d.cube_rgb
 dEQP-GLES2.functional.texture.specification.basic_texsubimage2d.rgba16f_cube
 
 glx@glx-buffer-age
+glx@glx-front-flush-after-swap
 glx@glx-multithread-clearbuffer
-
-glx@glx-visuals-stencil
-
-# uprev Piglit in Mesa
+glx@glx-read-back-after-swap
 glx@glx-visuals-depth
+glx@glx-visuals-stencil

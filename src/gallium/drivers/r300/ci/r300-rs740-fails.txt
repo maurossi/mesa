@@ -619,4 +619,3 @@ glx@glx-make-current,Fail
 glx@glx-multi-window-single-context,Fail
 glx@glx-swap-pixmap-bad,Fail
 glx@glx_arb_sync_control@waitformsc,Fail
-spec@egl 1.4@largest possible eglcreatepbuffersurface and then glclear,Fail
