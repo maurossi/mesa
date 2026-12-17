@@ -86,6 +86,12 @@
 #include "lp_bld_misc.h"
 #include "lp_bld_debug.h"
 
+#if LP_USE_MAP_JIT
+#include <errno.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
 static void lp_run_atexit_for_destructors(void);
 
 namespace {
@@ -732,6 +738,117 @@ LPJITWriteWindow::end()
       jit_write_protect(true);
 }
 
+static size_t
+block_size(const llvm::sys::MemoryBlock &Block)
+{
+#if LLVM_VERSION_MAJOR >= 9
+   return Block.allocatedSize();
+#else
+   return Block.size();
+#endif
+}
+
+/*
+ * Under the hardened runtime, com.apple.security.cs.allow-jit permits
+ * executable memory only in MAP_JIT regions.  LLVM makes code executable with
+ * mprotect() on ordinary pages, and the kernel kills the process when it runs
+ * that code.  os_jit_allowed() probes MAP_JIT, so use MAP_JIT if and only if
+ * it returns true.
+ */
+class MapJITMemoryMapper : public llvm::SectionMemoryManager::MemoryMapper {
+   public:
+      llvm::sys::MemoryBlock
+      allocateMappedMemory(llvm::SectionMemoryManager::AllocationPurpose Purpose,
+                           size_t NumBytes,
+                           const llvm::sys::MemoryBlock *const NearBlock,
+                           unsigned Flags, std::error_code &EC) override {
+         if (Purpose != llvm::SectionMemoryManager::AllocationPurpose::Code ||
+             !os_jit_allowed())
+            return llvm::sys::Memory::allocateMappedMemory(NumBytes, NearBlock,
+                                                           Flags, EC);
+
+         const size_t PageSize = getpagesize();
+         const size_t Size = llvm::alignTo(NumBytes, PageSize);
+         void *Hint = NULL;
+
+         /* Allocate near the previous block, as LLVM does. */
+         if (NearBlock && NearBlock->base()) {
+            uintptr_t Start = (uintptr_t)NearBlock->base() +
+                              block_size(*NearBlock);
+            Hint = (void *)llvm::alignTo(Start, PageSize);
+         }
+
+         void *Addr = mmap(Hint, Size, PROT_READ | PROT_WRITE | PROT_EXEC,
+                           MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+         if (Addr == MAP_FAILED) {
+            EC = std::error_code(errno, std::generic_category());
+            return llvm::sys::MemoryBlock();
+         }
+
+         EC = std::error_code();
+         return llvm::sys::MemoryBlock(Addr, Size);
+      }
+
+      std::error_code
+      protectMappedMemory(const llvm::sys::MemoryBlock &Block,
+                          unsigned Flags) override {
+         /*
+          * The code group asks for MF_EXEC.  Before LLVM 12, read-only data
+          * asked for it too.  mprotect() cannot change MAP_JIT pages, so
+          * flush the instruction cache here.  SectionMemoryManager relies on
+          * this call for the flush.
+          */
+         if ((Flags & llvm::sys::Memory::MF_EXEC) && os_jit_allowed()) {
+            llvm::sys::Memory::InvalidateInstructionCache(Block.base(),
+                                                          block_size(Block));
+            return std::error_code();
+         }
+         return llvm::sys::Memory::protectMappedMemory(Block, Flags);
+      }
+
+      std::error_code
+      releaseMappedMemory(llvm::sys::MemoryBlock &Block) override {
+         return llvm::sys::Memory::releaseMappedMemory(Block);
+      }
+};
+
+/*
+ * RuntimeDyld writes code and relocations on the calling thread between the
+ * first code allocation and finalizeMemory().
+ */
+class MapJITSectionMemoryManager : public llvm::SectionMemoryManager {
+   LPJITWriteWindow Window;
+
+   static MapJITMemoryMapper *mapper() {
+      /* Never freed: memory managers that static destructors release still use it. */
+      static MapJITMemoryMapper *Mapper = new MapJITMemoryMapper();
+      return Mapper;
+   }
+
+   public:
+      MapJITSectionMemoryManager() : llvm::SectionMemoryManager(mapper()) {}
+
+      /* A failed link does not call finalizeMemory(). */
+      ~MapJITSectionMemoryManager() override {
+         Window.end();
+      }
+
+      uint8_t *allocateCodeSection(uintptr_t Size, unsigned Alignment,
+                                   unsigned SectionID,
+                                   llvm::StringRef SectionName) override {
+         Window.begin();
+         return llvm::SectionMemoryManager::allocateCodeSection(Size, Alignment,
+                                                                SectionID,
+                                                                SectionName);
+      }
+
+      bool finalizeMemory(std::string *ErrMsg = NULL) override {
+         bool Ret = llvm::SectionMemoryManager::finalizeMemory(ErrMsg);
+         Window.end();
+         return Ret;
+      }
+};
+
 #endif /* LP_USE_MAP_JIT */
 
 extern "C"
@@ -739,7 +856,11 @@ LLVMMCJITMemoryManagerRef
 lp_get_default_memory_manager()
 {
    BaseMemoryManager *mm;
+#if LP_USE_MAP_JIT
+   mm = new MapJITSectionMemoryManager();
+#else
    mm = new llvm::SectionMemoryManager();
+#endif
    return reinterpret_cast<LLVMMCJITMemoryManagerRef>(mm);
 }
 
