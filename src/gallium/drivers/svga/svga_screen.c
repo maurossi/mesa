@@ -333,7 +333,6 @@ vgpu10_init_shader_caps(struct svga_screen *svgascreen)
        /* XXX verify */
        caps->indirect_temp_addr = true;
        caps->indirect_const_addr = true;
-       caps->tgsi_sqrt_supported = true;
        caps->subroutines = true;
        caps->integers = true;
        caps->max_texture_samplers =

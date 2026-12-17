@@ -269,8 +269,6 @@ fd_init_shader_caps(struct fd_screen *screen)
       caps->indirect_temp_addr =
       caps->indirect_const_addr = is_ir3(screen);
 
-      caps->tgsi_sqrt_supported = true;
-
       caps->integers = is_ir3(screen);
 
       caps->int16 =

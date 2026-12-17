@@ -407,7 +407,6 @@ static void si_init_shader_caps(struct si_screen *sscreen)
       caps->supported_irs = (1 << PIPE_SHADER_IR_TGSI) | (1 << PIPE_SHADER_IR_NIR);
 
       /* Supported boolean features. */
-      caps->tgsi_sqrt_supported = true;
       caps->indirect_temp_addr = true;
       caps->indirect_const_addr = true;
       caps->integers = true;

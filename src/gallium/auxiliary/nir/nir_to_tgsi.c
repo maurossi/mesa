@@ -3676,8 +3676,6 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
                     const struct nir_to_tgsi_options *ntt_options)
 {
    const struct nir_shader_compiler_options *options = s->options;
-   bool lower_fsqrt =
-      !screen->shader_caps[s->info.stage].tgsi_sqrt_supported;
 
    bool force_indirect_unrolling_sampler =
       screen->caps.glsl_feature_level < 400;
@@ -3705,7 +3703,6 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
        options->has_rotate8 ||
        options->has_rotate16 ||
        options->has_rotate32 ||
-       options->lower_fsqrt != lower_fsqrt ||
        options->force_indirect_unrolling != no_indirects_mask ||
        force_indirect_unrolling_sampler) {
       nir_shader_compiler_options *new_options = ralloc(s, nir_shader_compiler_options);
@@ -3729,7 +3726,6 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
       new_options->lower_pack_snorm_4x8 = true;
       new_options->lower_unpack_unorm_4x8 = true;
       new_options->lower_unpack_snorm_4x8 = true;
-      new_options->lower_fsqrt = lower_fsqrt;
       new_options->has_rotate8 = false;
       new_options->has_rotate16 = false;
       new_options->has_rotate32 = false;

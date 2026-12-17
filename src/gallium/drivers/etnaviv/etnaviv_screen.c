@@ -184,7 +184,6 @@ etna_init_single_shader_caps(struct etna_screen *screen, mesa_shader_stage shade
    caps->max_const_buffers = ubo_enable ? ETNA_MAX_CONST_BUF : 1;
    caps->indirect_temp_addr = true;
    caps->indirect_const_addr = true;
-   caps->tgsi_sqrt_supported = VIV_FEATURE(screen, ETNA_FEATURE_HAS_SQRT_TRIG);
    caps->integers = screen->info->halti >= 2;
 
    caps->max_texture_samplers =
