@@ -1018,7 +1018,7 @@ opcode("ushr", 0, tuint, [0, 0], [tuint, tuint32], False, "",
        "src0 >> (src1 & (sizeof(src0) * 8 - 1))",
        description = "Unsigned right-shift." + shift_note)
 
-opcode("udiv_aligned_4", 0, tuint, [0], [tuint], False, "", """
+opcode("udiv_aligned_4", 0, tuint32, [0], [tuint32], False, "", """
 dst = src0 >> 2;
 if (src0 & 3)
    poison = true;
