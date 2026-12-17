@@ -116,6 +116,7 @@ static const nir_shader_compiler_options i915_compiler_options = {
    .lower_fdph = true,
    .lower_flrp32 = true,
    .lower_fmod = true,
+   .lower_fsqrt = true,
    .lower_sincos = true,
    .lower_uniforms_to_ubo = true,
    .force_indirect_unrolling = nir_var_all,
