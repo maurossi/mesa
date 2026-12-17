@@ -34,6 +34,7 @@
 #if defined(GLX_USE_APPLEGL)
 
 #include <stdbool.h>
+#include <string.h>
 
 #include "glxclient.h"
 #include "glxextensions.h"
@@ -269,11 +270,20 @@ applegl_create_context(struct glx_screen *psc,
    return gc;
 }
 
+static char *
+applegl_get_driver_name(struct glx_screen *psc)
+{
+   (void) psc;
+
+   return strdup("applegl");
+}
+
 static const struct glx_screen_vtable applegl_screen_vtable = {
    .create_context         = applegl_create_context,
    .create_context_attribs = applegl_create_context_attribs,
    .query_renderer_integer = NULL,
    .query_renderer_string  = NULL,
+   .get_driver_name        = applegl_get_driver_name,
 };
 
 static GLXPbuffer
