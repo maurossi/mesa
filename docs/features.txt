@@ -86,7 +86,7 @@ GL 3.2, GLSL 1.50 --- all DONE: freedreno, nv50, nvc0, r600, radeonsi, llvmpipe,
 
   Core/compatibility profiles                           DONE
   Geometry shaders                                      DONE (freedreno/a6xx, crocus)
-  GL_ARB_vertex_array_bgra (BGRA vertex order)          DONE (v3d, panfrost, crocus)
+  GL_ARB_vertex_array_bgra (BGRA vertex order)          DONE (v3d, panfrost, crocus, etnaviv/HALTI0)
   GL_ARB_draw_elements_base_vertex (Base vertex offset) DONE (v3d, vc4, panfrost, lima, crocus, etnaviv)
   GL_ARB_fragment_coord_conventions (Frag shader coord) DONE (v3d, vc4, panfrost, lima, crocus, etnaviv)
   GL_ARB_provoking_vertex (Provoking vertex)            DONE (v3d, vc4, panfrost, lima, crocus, etnaviv)

@@ -374,6 +374,8 @@
   rb_swap: true
 
 - pipe: B8G8R8A8_UNORM
+  vtx: UNSIGNED_BYTE_BGRA
+  vtx_gate: HALTI0                      # untested before HALTI0
   tex: A8R8G8B8
   pe: A8R8G8B8
   ts: A8R8G8B8
