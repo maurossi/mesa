@@ -1519,8 +1519,8 @@ radv_destroy_device(struct radv_device *device, const VkAllocationCallbacks *pAl
    simple_mtx_destroy(&device->fault.mtx);
 
    radv_destroy_shader_arenas(device);
-   if (device->capture_replay_arena_vas)
-      _mesa_hash_table_u64_destroy(device->capture_replay_arena_vas);
+   if (device->shader_arenas.capture_replay_vas)
+      _mesa_hash_table_u64_destroy(device->shader_arenas.capture_replay_vas);
 
    if (device->ws)
       device->ws->destroy(device->ws);
@@ -1845,7 +1845,7 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
    radv_device_init_accel_struct_build_state(device);
 
    if (device->vk.enabled_features.rayTracingPipelineShaderGroupHandleCaptureReplay) {
-      device->capture_replay_arena_vas = _mesa_hash_table_u64_create(NULL);
+      device->shader_arenas.capture_replay_vas = _mesa_hash_table_u64_create(NULL);
    }
 
    radv_device_init_rdp(device);

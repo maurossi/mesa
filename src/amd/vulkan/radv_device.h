@@ -185,14 +185,7 @@ struct radv_device {
    /* Backup in-memory cache to be used if the app doesn't provide one */
    struct vk_pipeline_cache *mem_cache;
 
-   struct list_head shader_arenas;
-   struct hash_table_u64 *capture_replay_arena_vas;
-   unsigned shader_arena_shift;
-   uint8_t shader_free_list_mask;
-   struct radv_shader_free_list shader_free_list;
-   struct radv_shader_free_list capture_replay_free_list;
-   struct list_head shader_block_obj_pool;
-   mtx_t shader_arena_mutex;
+   struct radv_shader_arenas shader_arenas;
 
    struct radv_shader_upload shader_upload;
 

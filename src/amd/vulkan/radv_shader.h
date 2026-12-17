@@ -668,6 +668,17 @@ struct radv_compiler_info {
    struct radv_ps_epilog_format_info ps_epilog_formats[PIPE_FORMAT_COUNT];
 };
 
+struct radv_shader_arenas {
+   struct list_head arenas;
+   struct hash_table_u64 *capture_replay_vas;
+   unsigned shift;
+   uint8_t free_list_mask;
+   struct radv_shader_free_list free_list;
+   struct radv_shader_free_list capture_replay_free_list;
+   struct list_head block_obj_pool;
+   mtx_t mutex;
+};
+
 struct radv_shader_upload {
    mtx_t hw_ctx_mutex;
    struct radeon_winsys_ctx *hw_ctx;
