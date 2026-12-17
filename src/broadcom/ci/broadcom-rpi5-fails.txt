@@ -341,11 +341,7 @@ TransferPixelsTest,Fail
 
 # OpenCL CTS tests
 API,Fail
-API@get_command_queue_info,Fail
-API@get_command_queue_info_compatibility,Fail
 API@negative_set_immutable_memory_to_writeable_kernel_arg,Fail
-API@queue_properties,Fail
-API@queue_properties_queries,Fail
 Basic,Fail
 Basic@bufferreadwriterect,Fail
 Basic@enqueued_local_size,Fail
@@ -358,12 +354,9 @@ Contractions@contractions_float_4,Fail
 Contractions@contractions_float_5,Fail
 Contractions@contractions_float_6,Fail
 Contractions@contractions_float_7,Fail
-Device timer,Fail
-Device timer@device_and_host_timers,Fail
 Math,Fail
 Math@atan2,Fail
 Math@atan2pi,Fail
-Profiling,Fail
 
 # https://gitlab.khronos.org/Tracker/vk-gl-cts/-/work_items/7122
 KHR-GLES31.core.geometry_shader.layered_fbo.fb_texture_invalid_level_number,Fail
