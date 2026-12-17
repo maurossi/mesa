@@ -76,6 +76,9 @@
 #endif
 
 #include "c11/threads.h"
+#include "util/detect_arch.h"
+#include "util/detect_os.h"
+#include "util/os_misc.h"
 #include "util/u_debug.h"
 #include "util/u_cpu_detect.h"
 #include "util/u_string.h"
@@ -669,6 +672,67 @@ lp_free_generated_code(struct lp_generated_code *code)
 {
    ShaderMemoryManager::freeGeneratedCode(code);
 }
+
+#if LP_USE_MAP_JIT
+
+/*
+ * On arm64, each thread sees MAP_JIT pages as writable or as executable,
+ * never both.  x86_64 has no per-thread toggle.  No API reads the state, so
+ * this code cannot restore a state that another JIT on this thread set.
+ */
+static void
+jit_write_protect(bool enable)
+{
+#if DETECT_ARCH_AARCH64
+   /*
+    * arm64 implies macOS 11.  The check only satisfies
+    * -Wunguarded-availability for older deployment targets.
+    */
+   if (__builtin_available(macOS 11.0, *)) {
+      if (os_jit_allowed())
+         pthread_jit_write_protect_np(enable);
+   }
+#endif
+}
+
+/* Count of write windows open on this thread. */
+static thread_local unsigned jit_write_depth;
+
+/* If a window spans two threads, one thread stays writable.  Abort. */
+void
+LPJITWriteWindow::checkWriter()
+{
+   if (!pthread_equal(Writer, pthread_self())) {
+      _debug_printf("JIT code is linked on two threads\n");
+      os_abort();
+   }
+}
+
+void
+LPJITWriteWindow::begin()
+{
+   if (Writing) {
+      checkWriter();
+      return;
+   }
+   Writing = true;
+   Writer = pthread_self();
+   if (jit_write_depth++ == 0)
+      jit_write_protect(false);
+}
+
+void
+LPJITWriteWindow::end()
+{
+   if (!Writing)
+      return;
+   checkWriter();
+   Writing = false;
+   if (--jit_write_depth == 0)
+      jit_write_protect(true);
+}
+
+#endif /* LP_USE_MAP_JIT */
 
 extern "C"
 LLVMMCJITMemoryManagerRef

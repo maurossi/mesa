@@ -35,6 +35,19 @@
 #include <llvm-c/ExecutionEngine.h>
 #include <llvm-c/Target.h>
 
+#include "util/detect_os.h"
+
+#if DETECT_OS_APPLE
+#include <TargetConditionals.h>
+#endif
+
+/* Under the hardened runtime, macOS runs JIT code only from MAP_JIT memory. */
+#if DETECT_OS_APPLE && TARGET_OS_OSX
+#define LP_USE_MAP_JIT 1
+#else
+#define LP_USE_MAP_JIT 0
+#endif
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -105,6 +118,31 @@ void
 lp_build_dump_mattrs(std::vector<std::string> &MAttrs);
 
 }
+
+#if LP_USE_MAP_JIT
+#include <pthread.h>
+
+/*
+ * Write access to MAP_JIT memory for one link.  On arm64, each thread sees
+ * MAP_JIT pages as writable or as executable, never both.  The linker must
+ * write the code, and end the window, on the thread that began it.  Windows
+ * nest on one thread.
+ */
+class LPJITWriteWindow {
+   bool Writing = false;
+   pthread_t Writer;
+
+   void checkWriter();
+
+   public:
+      LPJITWriteWindow() = default;
+      LPJITWriteWindow(const LPJITWriteWindow &) = delete;
+      LPJITWriteWindow &operator=(const LPJITWriteWindow &) = delete;
+
+      void begin();
+      void end();
+};
+#endif
 #endif
 
 
