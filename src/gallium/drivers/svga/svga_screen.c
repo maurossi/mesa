@@ -166,6 +166,7 @@ get_bool_cap(struct svga_winsys_screen *sws, SVGA3dDevCapIndex cap,
 static const nir_shader_compiler_options svga_vgpu9_fragment_compiler_options = {
    COMMON_OPTIONS,
    .lower_bitops = true,
+   .lower_fsqrt = true,
    .force_indirect_unrolling = nir_var_all,
    .force_indirect_unrolling_sampler = true,
    .no_integers = true,
@@ -174,6 +175,7 @@ static const nir_shader_compiler_options svga_vgpu9_fragment_compiler_options = 
 static const nir_shader_compiler_options svga_vgpu9_vertex_compiler_options = {
    COMMON_OPTIONS,
    .lower_bitops = true,
+   .lower_fsqrt = true,
    .force_indirect_unrolling = nir_var_function_temp,
    .force_indirect_unrolling_sampler = true,
    .no_integers = true,

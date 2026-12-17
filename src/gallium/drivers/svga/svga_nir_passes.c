@@ -1330,8 +1330,6 @@ void
 svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
 {
    const struct nir_shader_compiler_options *options = nir->options;
-   bool lower_fsqrt =
-      !screen->shader_caps[nir->info.stage].tgsi_sqrt_supported;
    bool force_indirect_unrolling_sampler =
       screen->caps.glsl_feature_level < 400;
    nir_variable_mode no_indirects_mask =
@@ -1352,7 +1350,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
        options->has_rotate8 ||
        options->has_rotate16 ||
        options->has_rotate32 ||
-       options->lower_fsqrt != lower_fsqrt ||
        options->force_indirect_unrolling != no_indirects_mask ||
        force_indirect_unrolling_sampler) {
       nir_shader_compiler_options *new_options =
@@ -1370,7 +1367,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
       new_options->lower_uadd_sat = true;
       new_options->lower_usub_sat = true;
       new_options->lower_uniforms_to_ubo = true;
-      new_options->lower_fsqrt = lower_fsqrt;
       new_options->has_rotate8 = false;
       new_options->has_rotate16 = false;
       new_options->has_rotate32 = false;
