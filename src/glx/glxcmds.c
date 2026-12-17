@@ -2370,7 +2370,7 @@ static const struct name_address_pair GLX_functions[] = {
    GLX_FUNCTION(glXQueryCurrentRendererStringMESA),
 
    /*** GLX_MESA_gl_interop ***/
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
+#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
    GLX_FUNCTION2(glXGLInteropQueryDeviceInfoMESA, MesaGLInteropGLXQueryDeviceInfo),
    GLX_FUNCTION2(glXGLInteropExportObjectMESA, MesaGLInteropGLXExportObject),
    GLX_FUNCTION2(glXGLInteropFlushObjectsMESA, MesaGLInteropGLXFlushObjects),
@@ -2430,7 +2430,7 @@ GLX_ALIAS(__GLXextFuncPtr, glXGetProcAddress,
           (const GLubyte * procName),
           (procName), glXGetProcAddressARB)
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
+#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
 
 PUBLIC int
 MesaGLInteropGLXQueryDeviceInfo(Display *dpy, GLXContext context,
@@ -2441,7 +2441,7 @@ MesaGLInteropGLXQueryDeviceInfo(Display *dpy, GLXContext context,
 
    __glXLock();
 
-   if (!gc || gc->xid == None || !gc->isDirect) {
+   if (!gc || gc->xid == None || !gc->isDirect || !gc->psc->frontend_screen) {
       __glXUnlock();
       return MESA_GLINTEROP_INVALID_CONTEXT;
    }
@@ -2461,7 +2461,7 @@ MesaGLInteropGLXExportObject(Display *dpy, GLXContext context,
 
    __glXLock();
 
-   if (!gc || gc->xid == None || !gc->isDirect) {
+   if (!gc || gc->xid == None || !gc->isDirect || !gc->psc->frontend_screen) {
       __glXUnlock();
       return MESA_GLINTEROP_INVALID_CONTEXT;
    }
@@ -2482,7 +2482,7 @@ MesaGLInteropGLXFlushObjects(Display *dpy, GLXContext context,
 
    __glXLock();
 
-   if (!gc || gc->xid == None || !gc->isDirect) {
+   if (!gc || gc->xid == None || !gc->isDirect || !gc->psc->frontend_screen) {
       __glXUnlock();
       return MESA_GLINTEROP_INVALID_CONTEXT;
    }
@@ -2492,4 +2492,4 @@ MesaGLInteropGLXFlushObjects(Display *dpy, GLXContext context,
    return ret;
 }
 
-#endif /* defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) */
+#endif /* defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL) */
