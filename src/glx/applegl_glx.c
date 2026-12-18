@@ -292,7 +292,10 @@ applegl_create_pbuffer(Display *dpy, GLXFBConfig config, const int *attrib_list)
    int i, width = 0, height = 0, errorcode;
    GLXPbuffer result;
 
-   for (i = 0; attrib_list[i]; ++i) {
+   if (config == NULL)
+      return None;
+
+   for (i = 0; attrib_list && attrib_list[i]; ++i) {
       switch (attrib_list[i]) {
       case GLX_PBUFFER_WIDTH:
          width = attrib_list[i + 1];
